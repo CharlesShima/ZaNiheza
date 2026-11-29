@@ -1,5 +1,5 @@
 -- ZaNiheza community platform: Trips, Hosts, Bookings (Stripe), Stories, Reviews, FAQ, member profiles.
--- Run ONCE in Supabase > SQL Editor > New query > Run. Safe to run on top of schema.sql.
+-- Run in Supabase > SQL Editor > New query > Run. Safe to run again: it skips what already exists.
 -- It keeps every existing table (packages, hotels, inquiries...) so nothing you added is lost.
 
 -- ============ 1. MEMBER PROFILES ============
@@ -72,11 +72,15 @@ create table if not exists hosts (
   created_at timestamptz not null default now()
 );
 alter table hosts enable row level security;
+drop policy if exists "read approved hosts" on hosts;
 create policy "read approved hosts" on hosts for select
   using (status = 'approved' or user_id = auth.uid() or has_role(array['advisor','admin']));
+drop policy if exists "member applies to host" on hosts;
 create policy "member applies to host" on hosts for insert
   with check (user_id = auth.uid() and status = 'pending' and admin_notes is null);
+drop policy if exists "host edits own profile" on hosts;
 create policy "host edits own profile" on hosts for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "staff manage hosts" on hosts;
 create policy "staff manage hosts" on hosts for all
   using (has_role(array['advisor','admin'])) with check (has_role(array['advisor','admin']));
 
@@ -130,13 +134,16 @@ create table if not exists trips (
   updated_at timestamptz not null default now()
 );
 alter table trips enable row level security;
+drop policy if exists "read live trips" on trips;
 create policy "read live trips" on trips for select
   using (status in ('approved', 'completed') or submitted_by = auth.uid() or has_role(array['advisor','admin']));
+drop policy if exists "approved host proposes trip" on trips;
 create policy "approved host proposes trip" on trips for insert
   with check (
     submitted_by = auth.uid() and status = 'pending' and price is null and is_pilot = false and seats_booked = 0
     and exists (select 1 from hosts h where h.id = host_id and h.user_id = auth.uid() and h.status = 'approved')
   );
+drop policy if exists "staff manage trips" on trips;
 create policy "staff manage trips" on trips for all
   using (has_role(array['advisor','admin'])) with check (has_role(array['advisor','admin']));
 
@@ -147,6 +154,7 @@ create table if not exists trip_private (
   internal_notes text
 );
 alter table trip_private enable row level security;
+drop policy if exists "staff manage trip_private" on trip_private;
 create policy "staff manage trip_private" on trip_private for all
   using (has_role(array['advisor','admin'])) with check (has_role(array['advisor','admin']));
 
@@ -168,9 +176,12 @@ create table if not exists bookings (
   paid_at timestamptz
 );
 alter table bookings enable row level security;
+drop policy if exists "read own bookings" on bookings;
 create policy "read own bookings" on bookings for select using (user_id = auth.uid() or has_role(array['advisor','admin']));
+drop policy if exists "staff update bookings" on bookings;
 create policy "staff update bookings" on bookings for update using (has_role(array['advisor','admin']));
 
+drop policy if exists "paid travellers read chat link" on trip_private;
 create policy "paid travellers read chat link" on trip_private for select
   using (exists (select 1 from bookings b where b.trip_id = trip_private.trip_id and b.user_id = auth.uid() and b.status = 'paid'));
 
@@ -205,8 +216,10 @@ create table if not exists reviews (
   unique (trip_id, user_id)
 );
 alter table reviews enable row level security;
+drop policy if exists "read published reviews" on reviews;
 create policy "read published reviews" on reviews for select
   using (status = 'published' or user_id = auth.uid() or has_role(array['advisor','admin']));
+drop policy if exists "travellers who went can review" on reviews;
 create policy "travellers who went can review" on reviews for insert
   with check (
     user_id = auth.uid() and status = 'published'
@@ -215,7 +228,9 @@ create policy "travellers who went can review" on reviews for insert
       where b.trip_id = reviews.trip_id and b.user_id = auth.uid() and b.status = 'paid' and t.starts_at < now()
     )
   );
+drop policy if exists "staff moderate reviews" on reviews;
 create policy "staff moderate reviews" on reviews for update using (has_role(array['advisor','admin']));
+drop policy if exists "admin delete reviews" on reviews;
 create policy "admin delete reviews" on reviews for delete using (has_role(array['admin']));
 
 create or replace function review_host_from_trip() returns trigger
@@ -249,7 +264,9 @@ create table if not exists stories (
   created_at timestamptz not null default now()
 );
 alter table stories enable row level security;
+drop policy if exists "read stories" on stories;
 create policy "read stories" on stories for select using (status in ('coming_soon', 'published') or has_role(array['advisor','admin']));
+drop policy if exists "staff manage stories" on stories;
 create policy "staff manage stories" on stories for all
   using (has_role(array['advisor','admin'])) with check (has_role(array['advisor','admin']));
 
@@ -263,7 +280,9 @@ create table if not exists faqs (
   created_at timestamptz not null default now()
 );
 alter table faqs enable row level security;
+drop policy if exists "read faqs" on faqs;
 create policy "read faqs" on faqs for select using (is_published or has_role(array['advisor','admin']));
+drop policy if exists "staff manage faqs" on faqs;
 create policy "staff manage faqs" on faqs for all
   using (has_role(array['advisor','admin'])) with check (has_role(array['advisor','admin']));
 

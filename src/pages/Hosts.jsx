@@ -28,10 +28,10 @@ export default function Hosts() {
           )}
           <div className="grid-3">
             {(data || []).map((h) => (
-              <Link key={h.id} to={`/hosts/${h.id}`} className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'grid', gap: '.6rem' }}>
+              <Link key={h.id} to={`/hosts/${h.slug || h.id}`} className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'grid', gap: '.6rem' }}>
                 <div className="host-head">
-                  <Avatar src={h.photo_url} name={h.name} />
-                  <span><strong style={{ color: 'var(--navy)', fontFamily: 'var(--font-display)', fontSize: '1.2rem' }}>{h.name}</strong><br /><span className="small">{h.town}</span></span>
+                  <Avatar src={h.photo_url} name={h.name} size="avatar--xl" />
+                  <span><strong style={{ color: 'var(--navy)', fontFamily: 'var(--font-display)', fontSize: '1.2rem' }}>{h.name}</strong><br /><span className="small">Hosts in {h.town}{h.home_country ? `, from ${h.home_country}` : ''}</span></span>
                 </div>
                 <div className="chips">{h.formats?.map((f) => <span key={f} className="chip">{f}</span>)}</div>
                 <span className="small">Speaks {h.languages?.join(', ') || '—'}</span>

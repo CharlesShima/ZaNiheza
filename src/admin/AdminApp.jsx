@@ -38,10 +38,13 @@ function Layout() {
         <div className="admin-brand"><Logo /></div>
         <nav aria-label="Admin">
           {link('/admin', 'Overview')}
+          <span className="side-group">People</span>
+          {link('/admin/travellers', 'Travellers')}
+          {link('/admin/hosts', 'Hosts')}
+          {isAdmin && link('/admin/team', 'Team')}
           <span className="side-group">Community</span>
           {link('/admin/trips', 'Trips')}
           {link('/admin/bookings', 'Bookings')}
-          {link('/admin/hosts', 'Hosts')}
           {link('/admin/trip_private', 'Trip chat links')}
           {link('/admin/stories', 'Stories')}
           {link('/admin/reviews', 'Reviews')}
@@ -53,7 +56,7 @@ function Layout() {
           {link('/admin/hotels', 'Hotels')}
           {link('/admin/cars', 'Vehicles')}
           {link('/admin/attractions', 'Attractions')}
-          {isAdmin && <><span className="side-group">Admin</span>{link('/admin/settings', 'Website settings & text')}{link('/admin/team', 'Team & roles')}</>}
+          {isAdmin && <><span className="side-group">Admin</span>{link('/admin/settings', 'Website settings & text')}</>}
           <a className="side-link" href="/" target="_blank" rel="noreferrer">View website ↗</a>
         </nav>
         <div className="admin-user">
@@ -74,7 +77,7 @@ export default function AdminApp() {
       <Route element={<RequireStaff><Layout /></RequireStaff>}>
         <Route index element={<Dashboard />} />
         <Route path="inquiries" element={<Inquiries />} />
-        {['trips', 'bookings', 'hosts', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
+        {['trips', 'bookings', 'hosts', 'travellers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
           <Route key={k} path={k} element={<CrudManager key={k} config={CONFIGS[k]} />} />
         ))}
         <Route path="settings" element={<RequireStaff adminOnly><Settings /></RequireStaff>} />

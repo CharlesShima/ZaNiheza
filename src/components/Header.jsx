@@ -1,10 +1,12 @@
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import Logo from './Logo';
 import { useAuth } from '../lib/auth';
 
 // One persistent top header on every page. Admin only shows for the ZaNiheza team.
 export default function Header() {
   const { user, isStaff } = useAuth();
+  const { pathname } = useLocation();
+  const inDash = pathname === '/me' || pathname === '/host';
   return (
     <header className="site-header">
       <div className="container header-inner">
@@ -14,7 +16,14 @@ export default function Header() {
           <NavLink to="/hosts">Hosts</NavLink>
           <NavLink to="/community">Community</NavLink>
           <NavLink to="/stories">Stories</NavLink>
-          <NavLink to={user ? '/me' : '/join'} className="nav-join">{user ? 'Dashboard' : 'Join'}</NavLink>
+          {user ? (
+            <NavLink to="/me" className={`nav-join${inDash ? ' active' : ''}`}>Dashboard</NavLink>
+          ) : (
+            <>
+              <NavLink to="/login" className="nav-login">Log in</NavLink>
+              <NavLink to="/join" className="nav-join">Join</NavLink>
+            </>
+          )}
           {isStaff && <NavLink to="/admin">Admin</NavLink>}
         </nav>
       </div>

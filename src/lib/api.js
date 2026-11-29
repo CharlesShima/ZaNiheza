@@ -1,6 +1,6 @@
-import { supabase, run, isConfigured, demoCheckout } from './supabase';
+import { supabase, run, isConfigured, demoCheckout, demoAiMatch } from './supabase';
 
-const TRIP_FIELDS = '*, host:hosts(id, name, photo_url, town, languages, formats)';
+const TRIP_FIELDS = '*, host:hosts(id, slug, name, photo_url, town, home_country, languages, formats)';
 
 export async function getTrips({ pilotsOnly = false, town, theme } = {}) {
   if (!isConfigured) return [];
@@ -13,7 +13,7 @@ export async function getTrips({ pilotsOnly = false, town, theme } = {}) {
 export const getTrip = (slug) => run(supabase.from('trips').select(TRIP_FIELDS).eq('slug', slug).maybeSingle());
 
 export const getHosts = () => run(supabase.from('hosts').select('*').eq('status', 'approved').order('created_at'));
-export const getHost = (id) => run(supabase.from('hosts').select('*').eq('id', id).maybeSingle());
+export const getHost = (slugOrId) => run(supabase.from('hosts').select('*').eq(/^[0-9a-f-]{36}$/i.test(slugOrId || '') ? 'id' : 'slug', slugOrId).maybeSingle());
 export const getHostTrips = (hostId) =>
   run(supabase.from('trips').select('*').eq('host_id', hostId).in('status', ['approved', 'completed']).order('starts_at'));
 
@@ -56,11 +56,22 @@ export async function startCheckout(tripId, seats) {
   window.location.href = body.url;
 }
 
-export async function sendInquiry(values) {
-  const { error } = await supabase.from('inquiries').insert(values);
-  if (error) throw error;
+// Inquiries go through the submit-inquiry function (captcha + bot checks), never straight to the database
+export async function sendInquiry(values, { token = '', website = '', elapsedMs = 0 } = {}) {
+  if (demoCheckout) {
+    const { error } = await supabase.from('inquiries').insert({ ...values, status: 'new' });
+    if (error) throw error;
+    return;
+  }
+  const res = await fetch('/.netlify/functions/submit-inquiry', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values, token, website, elapsed_ms: elapsedMs }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || 'Please try again.');
   const key = import.meta.env.VITE_WEB3FORMS_KEY;
-  if (key) {
+  if (key && !website) {
     try {
       await fetch('https://api.web3forms.com/submit', {
         method: 'POST',
@@ -72,3 +83,17 @@ export async function sendInquiry(values) {
 }
 
 export const STRIPE_ON = import.meta.env.VITE_STRIPE_ENABLED === 'true' || Boolean(demoCheckout);
+
+// ---------- AI matching ----------
+export const getAiMatches = (userId) => run(supabase.from('ai_matches').select('*').eq('user_id', userId).order('score', { ascending: false }));
+
+export async function requestAiMatches() {
+  if (demoAiMatch) return demoAiMatch();
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Please sign in.');
+  const res = await fetch('/.netlify/functions/ai-match', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) { const err = new Error(body.error || 'AI matching is unavailable right now.'); err.status = res.status; throw err; }
+  return body;
+}

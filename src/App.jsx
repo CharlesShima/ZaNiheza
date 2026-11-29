@@ -10,6 +10,7 @@ import Hosts from './pages/Hosts';
 import HostProfile from './pages/HostProfile';
 import Community from './pages/Community';
 import Join from './pages/Join';
+import Login from './pages/Login';
 import Me from './pages/Me';
 import HostApply from './pages/HostApply';
 import Stories from './pages/Stories';
@@ -49,9 +50,10 @@ export default function App() {
         <Route path="trips" element={<Trips />} />
         <Route path="trips/:slug" element={<TripDetail />} />
         <Route path="hosts" element={<Hosts />} />
-        <Route path="hosts/:id" element={<HostProfile />} />
+        <Route path="hosts/:slug" element={<HostProfile />} />
         <Route path="community" element={<Community />} />
         <Route path="join" element={<Join />} />
+        <Route path="login" element={<Login />} />
         <Route path="me" element={<Me />} />
         <Route path="host" element={<HostApply />} />
         <Route path="stories" element={<Stories />} />

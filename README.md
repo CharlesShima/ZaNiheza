@@ -59,6 +59,21 @@ Prices are per person in the Trip’s currency. RWF works too (Stripe treats it 
 - Hosts: vet applications (15-minute call/coffee), then set status to approved.
 - Stories: after each pilot, add real photos, video link and quotes, then set status to published.
 
+## Accounts update (log in, two dashboards, host pages with names)
+Run in Supabase > SQL Editor, in this order (each is safe to run again):
+1. `supabase/migration-2026-11-dashboards.sql` (if not run yet)
+2. `supabase/migration-2026-11-accounts.sql`: host page addresses (zaniheza.com/hosts/firstname-lastname), "from" fields, 5-step vetting
+3. `supabase/migration-2026-11-ai.sql` (if not run yet)
+4. `supabase/migration-2026-11-antispam.sql`: only AFTER the new code is deployed
+Admin: People > Travellers, Hosts (tick the 5 vetting steps, then approve), Team (staff only; add by email).
+
+## AI matching (Claude)
+1. Supabase > SQL Editor: run `supabase/migration-2026-11-ai.sql`.
+2. console.anthropic.com > API keys > create a key. Add billing credit.
+3. Netlify > Environment variables: `ANTHROPIC_API_KEY` = your key (mark as secret). Optional: `ANTHROPIC_MODEL` to change the model (default `claude-haiku-5-5`).
+4. Redeploy. When a traveller saves their profile, Claude matches them with upcoming Trips and approved hosts and explains why. Results show with a ✦ AI match badge in their dashboard. Without a key, the site quietly uses the rule-based matching.
+Privacy: only first names, towns, languages, interests, dates and host formats are sent. Never emails, phones or payments.
+
 ## Preview
 `npm run build:demo` makes `dist-demo/index.html`: one file with sample data (no fake prices or hosts) to click through as visitor, traveller or admin.
 

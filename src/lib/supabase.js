@@ -14,6 +14,7 @@ export const supabase = createClient(url || 'http://localhost:54321', key || 'mi
 export const demoCheckout = null;
 export const demoSignIn = null;
 export const resetDemo = null;
+export const demoAiMatch = null;
 
 export async function run(query) {
   const { data, error } = await query;

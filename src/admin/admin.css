@@ -115,3 +115,4 @@
 .admin-brand .logo-img { background: #fff; padding: 4px 8px; border-radius: 6px; }
 .admin .pick { margin-top: .2rem; }
 .admin-main input, .admin-main select, .admin-main textarea { min-height: 44px; }
+.count-pill { display: inline-block; vertical-align: middle; margin-left: .4rem; padding: .1rem .6rem; border-radius: 999px; background: var(--amber); color: var(--navy-deep); font: 700 .95rem var(--font-body); }

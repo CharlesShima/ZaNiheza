@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import Seo from '../components/Seo';
 import PhotoField from '../components/PhotoField';
-import DashHead from '../components/DashHead';
-import { Loading, Pick, TripCard } from '../components/Common';
+import DashLayout from '../components/DashLayout';
+import { IconHome, IconSparkle, IconTicket, IconUser } from '../components/Icons';
+import { Avatar, Loading, Pick, TripCard } from '../components/Common';
 import { useAuth } from '../lib/auth';
 import { supabase, uploadImage } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
-import { getChatLink, getMyBookings, getMyReviews, getTrips } from '../lib/api';
-import { matchedTrips } from '../lib/match';
+import { getAiMatches, getChatLink, getHosts, getMyBookings, getMyReviews, getTrips, requestAiMatches } from '../lib/api';
+import { bestTripMatches } from '../lib/match';
 import { INTERESTS, LANGUAGES, TOWNS, TRAVEL_STYLES } from '../lib/content';
 import { formatDate, formatPrice } from '../lib/format';
 
@@ -169,7 +170,7 @@ const PROFILE_PARTS = [
 ];
 const filled = (v) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
 
-function Overview({ matches, bookings, go }) {
+function Overview({ matches, bookings, go, hostMatches, ai }) {
   const { profile } = useAuth();
   const missing = PROFILE_PARTS.filter(([k]) => !filled(profile?.[k])).map(([, l]) => l);
   const pct = Math.round(((PROFILE_PARTS.length - missing.length) / PROFILE_PARTS.length) * 100);
@@ -203,12 +204,36 @@ function Overview({ matches, bookings, go }) {
       </div>
       <div>
         <div className="section-head section-head--row" style={{ marginBottom: '1rem' }}>
-          <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Matched for you</h2>
-          {matches.length > 3 && <button className="btn btn--text" onClick={() => go('matches')}>See all {matches.length}</button>}
+          <div>
+            <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Matched for you</h2>
+            <p className="small" style={{ margin: '.2rem 0 0' }}>{ai.on ? '✦ AI-matched to your profile, with the reasons why.' : 'Matched by your towns, dates, interests and languages.'}</p>
+          </div>
+          <span style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+            {ai.available && <button className="btn btn--outline btn--small" onClick={ai.run} disabled={ai.busy}>{ai.busy ? 'Matching…' : ai.on ? 'Refresh AI matches' : '✦ Get AI matches'}</button>}
+            {matches.length > 3 && <button className="btn btn--text" onClick={() => go('matches')}>See all {matches.length}</button>}
+          </span>
         </div>
-        {matches.length ? <div className="grid-3">{matches.slice(0, 3).map(({ trip, match }) => <TripCard key={trip.id} trip={trip} match={match} />)}</div>
+        {ai.msg && <p className="note" role="status">{ai.msg}</p>}
+        {matches.length ? <div className="grid-auto">{matches.slice(0, 3).map(({ trip, match }) => <TripCard key={trip.id} trip={trip} match={match} />)}</div>
           : <div className="empty"><strong>No matches yet</strong>Add towns, interests or your dates in Rwanda, or <Link to="/trips">browse all Trips</Link>.</div>}
       </div>
+      {hostMatches.length > 0 && (
+        <div>
+          <h2 style={{ fontSize: '1.6rem', marginBottom: '1rem' }}>Hosts matched for you</h2>
+          <div className="grid-auto">
+            {hostMatches.map(({ host, score, reasons }) => (
+              <Link key={host.id} to={`/hosts/${host.slug || host.id}`} className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'grid', gap: '.5rem' }}>
+                <div className="host-head">
+                  <Avatar src={host.photo_url} name={host.name} size="avatar--xl" />
+                  <span><strong style={{ color: 'var(--navy)', fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>{host.name}</strong><br /><span className="small">Hosts in {host.town}{host.home_country ? `, from ${host.home_country}` : ''}</span></span>
+                </div>
+                <span className="match-badge"><span aria-hidden="true">✦</span><b>{score}%</b> AI match</span>
+                <ul className="reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -243,6 +268,18 @@ export default function Me() {
   const [chosen, setChosen] = useState(false);
   const trips = useAsync(() => getTrips(), []);
   const bookings = useAsync(() => (user ? getMyBookings(user.id) : Promise.resolve([])), [user?.id]);
+  const [aiTick, setAiTick] = useState(0);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMsg, setAiMsg] = useState('');
+  const [aiAvailable, setAiAvailable] = useState(true);
+  const aiRows = useAsync(() => (user ? getAiMatches(user.id).catch(() => []) : Promise.resolve([])), [user?.id, aiTick]);
+  const hosts = useAsync(() => getHosts().catch(() => []), []);
+  async function runAi() {
+    setAiBusy(true); setAiMsg('');
+    try { await requestAiMatches(); setAiTick((t) => t + 1); }
+    catch (e) { if (e.status === 503) setAiAvailable(false); else setAiMsg(e.message); }
+    finally { setAiBusy(false); }
+  }
   if (loading) return <div className="container section"><Loading /></div>;
   if (!user) return <Navigate to="/join?next=/me" replace />;
 
@@ -250,31 +287,40 @@ export default function Me() {
 
   const current = tab || (profile?.profile_done ? 'overview' : 'profile');
   const upcoming = (trips.data || []).filter((t) => t.status === 'approved' && (!t.starts_at || new Date(t.starts_at) > new Date()));
-  const matches = matchedTrips(profile, upcoming);
+  const matches = bestTripMatches(profile, upcoming, aiRows.data);
+  const hostById = Object.fromEntries((hosts.data || []).map((h) => [h.id, h]));
+  const hostMatches = (aiRows.data || []).filter((r) => r.kind === 'host' && hostById[r.target_id])
+    .map((r) => ({ host: hostById[r.target_id], score: r.score, reasons: r.reasons }));
+  const ai = { on: (aiRows.data || []).some((r) => r.kind === 'trip'), available: aiAvailable, busy: aiBusy, msg: aiMsg, run: runAi };
   const go = (k) => { setTab(k); window.scrollTo(0, 0); };
+
+  const where = [profile?.home_city, profile?.country].filter(Boolean).join(', ');
+  const items = [
+    { key: 'overview', label: 'Overview', short: 'Home', icon: <IconHome /> },
+    { key: 'matches', label: 'Matched for you', short: 'Matches', icon: <IconSparkle /> },
+    { key: 'bookings', label: 'My bookings', short: 'Bookings', icon: <IconTicket /> },
+    { key: 'profile', label: 'My profile', short: 'Profile', icon: <IconUser /> },
+  ];
 
   return (
     <>
       <Seo title="Traveller dashboard" noindex />
-      <DashHead active="traveller" subtitle="Your matches, bookings and profile." />
-      <section className="section" style={{ paddingTop: '2rem' }}>
-        <div className="container">
-          <div className="tabs" role="tablist" aria-label="Traveller dashboard">
-            {[['overview', 'Overview'], ['matches', 'Matched for you'], ['bookings', 'My bookings'], ['profile', 'My profile']].map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={current === k} className={current === k ? 'is-on' : ''} onClick={() => setTab(k)}>{l}</button>
-            ))}
+      <DashLayout role="traveller" subtitle={where ? `Travelling from ${where}` : 'Your matches, bookings and profile.'} items={items} current={current} onSelect={setTab}>
+        {current === 'overview' && <Overview matches={matches} bookings={bookings.data} go={go} hostMatches={hostMatches} ai={ai} />}
+        {current === 'matches' && (
+          !profile?.profile_done ? <p className="note">Finish your profile first so we can match you. <button className="btn--text btn" onClick={() => setTab('profile')}>Finish my profile</button></p>
+            : trips.loading ? <Loading />
+            : matches.length ? <div className="grid-auto">{matches.map(({ trip, match }) => <TripCard key={trip.id} trip={trip} match={match} />)}</div>
+            : <div className="empty"><strong>No matches yet</strong>Add towns, interests or your dates in Rwanda to your profile, or <Link to="/trips">browse all Trips</Link>.</div>
+        )}
+        {current === 'bookings' && <Bookings />}
+        {current === 'profile' && (
+          <div style={{ maxWidth: 820 }} className="stack">
+            <ProfileForm onSaved={() => { go('overview'); runAi(); }} />
+            <Link className="btn btn--outline" to="/host">{host ? 'Switch to host dashboard' : 'Become a host in Rwanda'}</Link>
           </div>
-          {current === 'overview' && <Overview matches={matches} bookings={bookings.data} go={go} />}
-          {current === 'matches' && (
-            !profile?.profile_done ? <p className="note">Finish your profile first so we can match you. <button className="btn--text btn" onClick={() => setTab('profile')}>Finish my profile</button></p>
-              : trips.loading ? <Loading />
-              : matches.length ? <div className="grid-3">{matches.map(({ trip, match }) => <TripCard key={trip.id} trip={trip} match={match} />)}</div>
-              : <div className="empty"><strong>No matches yet</strong>Add towns, interests or your dates in Rwanda to your profile, or <Link to="/trips">browse all Trips</Link>.</div>
-          )}
-          {current === 'bookings' && <Bookings />}
-          {current === 'profile' && <div style={{ maxWidth: 820 }}><ProfileForm onSaved={() => go('overview')} /></div>}
-        </div>
-      </section>
+        )}
+      </DashLayout>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { formatDate, formatPrice } from '../lib/format';
-import { DIFFICULTY, HOST_FORMATS, INTERESTS, LANGUAGES, TOWNS } from '../lib/content';
+import { DIFFICULTY, HOST_FORMATS, HOST_TOWNS, INTERESTS, LANGUAGES, TOWNS, VETTING_STEPS } from '../lib/content';
 
 const yes = (v) => (v ? 'Yes' : 'No');
 const CURRENCIES = ['USD', 'RWF', 'EUR', 'GBP'];
@@ -72,26 +72,44 @@ export const CONFIGS = {
   },
   hosts: {
     table: 'hosts', title: 'Hosts', singular: 'host',
-    intro: 'Vet applications: 15-minute call or coffee, first Trip co-hosted. Set status to approved to publish the profile and let them add Trips.',
+    intro: 'Vet each host in 5 steps. Tick a step when it’s done, then set status to approved: that publishes their page at zaniheza.com/hosts/their-name and lets them add Trips.',
     columns: [
       { key: 'name', label: 'Host' },
-      { key: 'town', label: 'Town' },
-      { key: 'formats', label: 'Formats', render: (r) => (r.formats || []).join(', ') },
+      { key: 'town', label: 'Hosts in' },
+      { key: 'from', label: 'From', render: (r) => [r.home_city, r.home_country].filter(Boolean).join(', ') },
+      { key: 'vetting', label: 'Vetting', render: (r) => `${VETTING_STEPS.filter(([k]) => r[k]).length} of 5` },
       { key: 'status', label: 'Status' },
-      { key: 'created_at', label: 'Applied', render: (r) => formatDate(r.created_at) },
+      { key: 'slug', label: 'Page', render: (r) => (r.slug ? `/hosts/${r.slug}` : '') },
     ],
     fields: [
       { key: 'name', label: 'Name' },
-      { key: 'status', label: 'Status', type: 'select', options: ['pending', 'approved', 'paused', 'rejected'], default: 'pending' },
-      { key: 'town', label: 'Town', type: 'select', options: TOWNS, default: 'Kigali' },
+      { key: 'status', label: 'Status', type: 'select', options: ['pending', 'approved', 'paused', 'rejected'], default: 'pending', help: 'Approve only when all 5 vetting steps are ticked.' },
+      ...VETTING_STEPS.map(([key, label], i) => ({ key, label: `Vetting ${i + 1}: ${label}`, type: 'checkbox', default: i === 0 })),
+      { key: 'town', label: 'Hosts in', type: 'select', options: HOST_TOWNS, default: 'Kigali' },
+      { key: 'home_city', label: 'From: city' },
+      { key: 'home_country', label: 'From: country' },
       { key: 'availability', label: 'Availability' },
       { key: 'photo_url', label: 'Photo', type: 'image' },
       { key: 'bio', label: 'About', type: 'textarea', wide: true },
       { key: 'languages', label: 'Languages', type: 'checks', options: LANGUAGES, wide: true },
       { key: 'formats', label: 'Formats', type: 'checks', options: HOST_FORMATS, wide: true },
       { key: 'three_places', label: 'My town in 3 places', type: 'list', wide: true },
-      { key: 'admin_notes', label: 'Vetting notes (team only)', type: 'textarea', wide: true },
+      { key: 'admin_notes', label: 'Vetting notes (team only)', type: 'textarea', wide: true, help: 'Who you spoke to, ID seen (never upload copies), reference, safety briefing date.' },
     ],
+  },
+  travellers: {
+    table: 'profiles', title: 'Travellers', singular: 'traveller', noAdd: true, readOnly: true,
+    filter: (q) => q.eq('role', 'traveler'),
+    intro: 'Everyone who joined to travel, from anywhere. Hosts also appear here (a host account is a traveller account too). To make someone a team member, use Team.',
+    columns: [
+      { key: 'full_name', label: 'Name', render: (r) => r.full_name || '(no name yet)' },
+      { key: 'email', label: 'Email' },
+      { key: 'from', label: 'From', render: (r) => [r.home_city, r.country].filter(Boolean).join(', ') },
+      { key: 'created_at', label: 'Joined', render: (r) => formatDate(r.created_at) },
+      { key: 'profile_done', label: 'Profile', render: (r) => (r.profile_done ? 'Complete' : 'Started') },
+      { key: 'dates', label: 'In Rwanda', render: (r) => (r.rwanda_from ? `${formatDate(r.rwanda_from)}${r.rwanda_to ? ` – ${formatDate(r.rwanda_to)}` : ''}` : '') },
+    ],
+    fields: [],
   },
   bookings: {
     table: 'bookings', title: 'Bookings', singular: 'booking', noAdd: true,

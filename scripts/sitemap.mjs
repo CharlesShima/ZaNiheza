@@ -16,7 +16,7 @@ async function rows(query) {
 
 (await rows('trips?select=slug&status=in.(approved,completed)')).forEach((r) => paths.push(`/trips/${r.slug}`));
 (await rows('stories?select=slug&status=eq.published')).forEach((r) => paths.push(`/stories/${r.slug}`));
-(await rows('hosts?select=id&status=eq.approved')).forEach((r) => paths.push(`/hosts/${r.id}`));
+(await rows('hosts?select=id,slug&status=eq.approved')).forEach((r) => paths.push(`/hosts/${r.slug || r.id}`));
 
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

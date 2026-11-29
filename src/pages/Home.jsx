@@ -178,14 +178,14 @@ export default function Home() {
             <div className="card" style={{ marginTop: '1.25rem' }}>
               <h3>After you join: Matched for you</h3>
               <p className="muted">We compare each Trip with your profile and show a match score with the reasons in plain words: your towns, your dates in Rwanda, shared interests and languages, and your content goal.</p>
-              <p className="small" style={{ margin: 0 }}>Matching is rule-based for now and gets smarter as the community grows.</p>
+              <p className="small" style={{ margin: 0 }}>Matching gets smarter as the community grows.</p>
             </div>
           </div>
           <div className="card">
             {!user ? (
               <>
                 <h3>Create your free profile</h3>
-                <p className="muted">Sign in, then answer 8 short questions right here:</p>
+                <p className="muted">Sign in, then answer 8 short questions in your dashboard:</p>
                 <ol className="small" style={{ columns: 2, columnGap: '1.5rem', paddingLeft: '1.2rem', margin: '0 0 1rem' }}>
                   <li>Name</li><li>Photo</li><li>Home city & country</li><li>Languages</li>
                   <li>Interests</li><li>Towns to see</li><li>Travel style</li><li>Dates in Rwanda</li>

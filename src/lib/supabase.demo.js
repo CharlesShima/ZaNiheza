@@ -36,7 +36,7 @@ function seed() {
     languages: [], interests: [], towns: [], created_at: now() };
   return {
     site_settings: [{ id: 1, content: {}, whatsapp_community_url: null, instagram_url: 'https://www.instagram.com/zaniheza_travel', instagram_handle: '@zaniheza_travel', email: 'muraho@zaniheza.com' }],
-    trips, stories, trip_private: [], hosts: [], bookings: [], reviews: [], inquiries: [],
+    trips, stories, trip_private: [], hosts: [], bookings: [], reviews: [], inquiries: [], ai_matches: [],
     faqs: FAQ_DEFAULTS.map((f, i) => ({ id: uid(), question: f.question, answer: f.answer, sort_order: i + 1, is_published: true, created_at: now() })),
     profiles: [admin, traveller],
     packages: [], departures: [], experiences: [], hotels: [], cars: [], attractions: [],
@@ -96,7 +96,19 @@ class Query {
   exec() {
     const t = rowsOf(this.table);
     if (this.op === 'insert') {
-      const list = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((p) => ({ id: uid(), created_at: now(), ...p }));
+      const list = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((p) => {
+        const row = { id: uid(), created_at: now(), ...p };
+        if (this.table === 'hosts') {
+          Object.assign(row, { vet_application: true, vet_call: false, vet_id: false, vet_safety: false, vet_cohost: false, ...p });
+          if (!row.slug) {
+            const base = String(row.name || 'host').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'host';
+            let slug = base; let i = 1;
+            while (t.some((h) => h.slug === slug)) { i += 1; slug = `${base}-${i}`; }
+            row.slug = slug;
+          }
+        }
+        return row;
+      });
       t.push(...list); persist();
       const data = this.returning ? (this.one ? list[0] : list) : null;
       return { data, error: null };
@@ -162,6 +174,26 @@ export async function demoCheckout(tripId, seats) {
   trip.seats_booked += seats;
   persist();
   window.dispatchEvent(new CustomEvent('demo-nav', { detail: `/booking/success?session_id=${sid}` }));
+}
+
+// Preview only: imitates the AI using the simple rules, so you can see where AI matches appear
+export async function demoAiMatch() {
+  if (!session) throw new Error('Please sign in.');
+  const p = db.profiles.find((x) => x.id === session.user.id);
+  const { matchTrip } = await import('./match');
+  db.ai_matches = (db.ai_matches || []).filter((r) => r.user_id !== p.id);
+  db.trips.filter((t) => t.status === 'approved').forEach((t) => {
+    const m = matchTrip(p, t);
+    if (m && m.score >= 40) db.ai_matches.push({ user_id: p.id, kind: 'trip', target_id: t.id, score: Math.min(99, m.score + 5), reasons: m.reasons, model: 'preview-simulation', created_at: now() });
+  });
+  db.hosts.filter((h) => h.status === 'approved').forEach((h) => {
+    const shared = (h.languages || []).filter((l) => (p.languages || []).includes(l));
+    if ((p.towns || []).includes(h.town) || shared.length) {
+      db.ai_matches.push({ user_id: p.id, kind: 'host', target_id: h.id, score: 70 + shared.length * 5, reasons: [`You want to see ${h.town}, where ${h.name.split(' ')[0]} hosts`, shared.length ? `You both speak ${shared[0]}` : 'Hosts the kind of Trips you like'].slice(0, 2), model: 'preview-simulation', created_at: now() });
+    }
+  });
+  persist();
+  return { ok: true };
 }
 
 export function uploadImage(file) {

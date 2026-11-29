@@ -46,7 +46,7 @@ export function TripCard({ trip, match, headingLevel = 3, inlineBook = false }) 
         <Photo src={trip.cover_image} alt={trip.title} />
       </div>
       <div className="trip-card__body">
-        {match && <span className="match-badge"><b>{match.score}%</b> match for you</span>}
+        {match && <span className="match-badge">{match.ai && <span aria-hidden="true">✦</span>}<b>{match.score}%</b> {match.ai ? 'AI match' : 'match for you'}</span>}
         {trip.theme && THEMES[trip.theme] && <span className="theme-tag">{THEMES[trip.theme].name}</span>}
         <H><Link to={`/trips/${trip.slug}`}>{trip.title}</Link></H>
         <p className="trip-meta">{trip.town}, {tripDateRange(trip)}</p>

@@ -33,7 +33,15 @@ export const THEMES = {
 
 export const TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
 export const INTERESTS = ['Food', 'Coffee', 'Walking', 'Biking', 'Photography & content', 'History', 'Music', 'Nature', 'Language exchange'];
-export const LANGUAGES = ['English', 'French', 'Kinyarwanda', 'Swahili', 'German', 'Spanish', 'Other'];
+export const LANGUAGES = ['English', 'French', 'Kinyarwanda', 'Swahili', 'Arabic', 'Amharic', 'Yoruba', 'Igbo', 'Hausa', 'Somali', 'Portuguese', 'German', 'Spanish', 'Other'];
+export const HOST_TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
+export const VETTING_STEPS = [
+  ['vet_application', 'Application sent'],
+  ['vet_call', '15-minute call or coffee'],
+  ['vet_id', 'ID seen in person'],
+  ['vet_safety', 'Safety briefing'],
+  ['vet_cohost', 'First Trip co-hosted'],
+];
 export const TRAVEL_STYLES = ['Solo', 'With a friend or partner', 'Small group', 'Content creator'];
 export const HOST_FORMATS = ['Food', 'Walking tour', 'Bike tour', 'Language & translation', 'Coffee together', 'Content creation'];
 export const DIFFICULTY = ['Easy', 'Moderate', 'Active'];

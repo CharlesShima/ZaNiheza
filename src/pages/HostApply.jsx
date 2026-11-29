@@ -4,19 +4,21 @@ import Seo from '../components/Seo';
 import AuthPanel from '../components/AuthPanel';
 import PhotoField from '../components/PhotoField';
 import { Loading, Pick, ReviewCard } from '../components/Common';
-import DashHead from '../components/DashHead';
+import DashLayout from '../components/DashLayout';
+import { IconHome, IconPin, IconStar, IconUser, IconUsers } from '../components/Icons';
 import { getHostBookings, getReviews } from '../lib/api';
 import { HostRule, HostSteps } from '../components/Sections';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
-import { DIFFICULTY, HOST_FORMATS, INTERESTS, LANGUAGES, TOWNS, THEMES } from '../lib/content';
+import { DIFFICULTY, HOST_FORMATS, HOST_TOWNS, INTERESTS, LANGUAGES, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
 import { slugify, formatDate } from '../lib/format';
 
 export function HostProfileForm({ compactIntro = false }) {
   const { user, profile, host, refresh } = useAuth();
   const [v, setV] = useState(() => ({
     name: host?.name || profile?.full_name || '', photo_url: host?.photo_url || profile?.avatar_url || '', town: host?.town || '',
+    home_city: host?.home_city || '', home_country: host?.home_country || '',
     languages: host?.languages || [], formats: host?.formats || [], three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
     availability: host?.availability || '', bio: host?.bio || '',
   }));
@@ -43,12 +45,14 @@ export function HostProfileForm({ compactIntro = false }) {
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{host ? 'Your host profile' : 'Create your host profile'}</h2>
       <div className="form-grid">
         <label>Name<input required value={v.name} onChange={(e) => set('name')(e.target.value)} /></label>
-        <label>Your town
+        <label>Where you host <span className="hint">(Rwanda for now)</span>
           <select required value={v.town} onChange={(e) => set('town')(e.target.value)}>
             <option value="">Choose your town</option>
-            {TOWNS.map((t) => <option key={t}>{t}</option>)}
+            {HOST_TOWNS.map((t) => <option key={t}>{t}</option>)}
           </select>
         </label>
+        <label>Where you’re from: city <span className="hint">(optional)</span><input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>
+        <label>Country<input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
       </div>
       <PhotoField label="Photo (a clear photo of you)" value={v.photo_url} onChange={set('photo_url')} userId={user.id} />
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
@@ -147,6 +151,55 @@ export function MyTrips({ tick }) {
   );
 }
 
+const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/^https?:\/\//, '').replace(/\/$/, '');
+
+export function VettingTracker({ host, compact = false }) {
+  const done = VETTING_STEPS.map(([k]) => Boolean(host[k]));
+  const nextIdx = done.indexOf(false);
+  const count = done.filter(Boolean).length;
+  return (
+    <section className="card stack" aria-label="Vetting progress">
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.75rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
+        <h2 style={{ fontSize: '1.4rem', margin: 0 }}>{count === 5 ? 'Vetting complete' : `Your vetting: step ${Math.min(count + 1, 5)} of 5`}</h2>
+        <span className="small">{host.status === 'approved' ? 'You can add Trips' : 'Add Trips once you’re vetted'}</span>
+      </div>
+      {compact ? (
+        <>
+          <div className="vet-bar" aria-hidden="true">{done.map((d, i) => <span key={i} className={d ? 'is-done' : i === nextIdx ? 'is-next' : ''} />)}</div>
+          {nextIdx >= 0 && <p style={{ margin: 0 }}><strong>Next:</strong> {VETTING_STEPS[nextIdx][1]}.</p>}
+        </>
+      ) : (
+        <ol className="vet-steps">
+          {VETTING_STEPS.map(([k, label], i) => (
+            <li key={k} className={done[i] ? 'is-done' : i === nextIdx ? 'is-next' : ''}>
+              <strong>{done[i] ? 'Done' : i === nextIdx ? 'Next' : 'To do'}</strong><span style={{ fontWeight: 600 }}>{label}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function PublicPageCard({ host }) {
+  const [copied, setCopied] = useState(false);
+  const path = `/hosts/${host.slug || host.id}`;
+  async function copy() {
+    try { await navigator.clipboard.writeText(`https://${SITE}${path}`); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
+  }
+  return (
+    <section className="card stack">
+      <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Your public host page</h2>
+      <div className="url-box">{SITE}{path}</div>
+      <p className="muted" style={{ margin: 0 }}>{host.status === 'approved' ? 'Share it with friends and family back home.' : 'Goes live once you’re vetted.'}</p>
+      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+        {host.status === 'approved' && <Link className="btn btn--navy btn--small" to={path}>View my page</Link>}
+        <button type="button" className="btn btn--outline btn--small" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
+      </div>
+    </section>
+  );
+}
+
 function HostOverview({ go }) {
   const { host } = useAuth();
   const trips = useAsync(() => supabase.from('trips').select('id, title, slug, status, starts_at, seats_booked, capacity, price, currency, host_payout').eq('host_id', host.id).order('starts_at').then((r) => r.data || []), [host.id]);
@@ -159,27 +212,30 @@ function HostOverview({ go }) {
   const due = list.filter((t) => t.host_payout === 'due').length;
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
-      <StatusNote />
+      {host.status !== 'approved' && host.status !== 'pending' && <StatusNote />}
+      <VettingTracker host={host} />
       <div className="stat-cards">
         <div className="stat-card"><b>{upcoming.length}</b><span>upcoming Trips</span></div>
         <div className="stat-card"><b>{seats}</b><span>seats booked</span></div>
-        <div className="stat-card"><b>{avg || '—'}</b><span>{revs.length ? `average from ${revs.length} review${revs.length > 1 ? 's' : ''}` : 'no reviews yet'}</span></div>
-        <div className="stat-card"><b>{due}</b><span>payouts due from ZaNiheza</span></div>
+        <div className="stat-card"><b>{avg || 'New'}</b><span>{revs.length ? `average from ${revs.length} review${revs.length > 1 ? 's' : ''}` : 'no reviews yet'}</span></div>
+        <div className="stat-card"><b>{due}</b><span>payouts due</span></div>
       </div>
       <div className="dash-grid">
-        <div className="card">
-          <h2 style={{ fontSize: '1.3rem' }}>Next Trips</h2>
+        <PublicPageCard host={host} />
+        <section className="card stack">
+          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Add a Trip</h2>
+          <p className="muted" style={{ margin: 0 }}>Format, town, date, meeting point, up to 15 seats and what’s included. ZaNiheza approves it and sets the final price.</p>
+          {host.status === 'approved'
+            ? <button className="btn btn--amber btn--small" style={{ justifySelf: 'start' }} onClick={() => go('trips')}>Add a Trip</button>
+            : <button className="btn btn--small" disabled style={{ justifySelf: 'start', background: 'var(--line)', color: 'var(--muted)' }}>Available after vetting</button>}
+        </section>
+        <section className="card stack">
+          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Next Trips</h2>
           {upcoming.length ? (
             <ul className="data-list">{upcoming.slice(0, 4).map((t) => <li key={t.id}><span><strong>{t.title}</strong><br /><span className="small">{formatDate(t.starts_at)}</span></span><span className="small">{t.seats_booked} / {t.capacity} booked</span></li>)}</ul>
-          ) : <p className="muted">No upcoming Trips yet.</p>}
-          {host.status === 'approved' && <button className="btn btn--amber btn--small" style={{ marginTop: '1rem' }} onClick={() => go('trips')}>Add a Trip</button>}
-        </div>
-        <div className="card">
-          <h2 style={{ fontSize: '1.3rem' }}>Your public profile</h2>
-          <p className="muted">{host.status === 'approved' ? 'Travellers see your town, languages, formats, 3 places and reviews.' : 'Your profile goes public once you are vetted.'}</p>
-          {host.status === 'approved' && <Link className="btn btn--outline btn--small" to={`/hosts/${host.id}`}>View it</Link>}
-          <button className="btn btn--text" onClick={() => go('profile')}>Edit my host profile</button>
-        </div>
+          ) : <p className="muted" style={{ margin: 0 }}>No upcoming Trips yet.</p>}
+          <button className="btn btn--text" style={{ justifySelf: 'start' }} onClick={() => go('reviews')}>See my reviews</button>
+        </section>
       </div>
     </div>
   );
@@ -233,9 +289,16 @@ export default function HostApply() {
     return (
       <>
         <Seo title="Host a Trip" description="Become a ZaNiheza host: show travellers your town in Rwanda. Get vetted, add Trips, get reviewed and paid." />
-        {user ? <DashHead active="host" subtitle="Apply to host: create your host profile and we’ll be in touch." /> : (
-          <section className="page-head"><div className="container"><h1>Host a Trip</h1><p>Show travellers your town. Create a host profile, get vetted, then add your own Trips.</p></div></section>
-        )}
+        <section className="page-head">
+          <div className="container dash-head">
+            <div>
+              <span className="kicker">In Rwanda for now</span>
+              <h1>{user ? 'Apply to host' : 'Host a Trip'}</h1>
+              <p>Show travellers your town. Create a host profile, get vetted, then add your own Trips.</p>
+            </div>
+            {user && <Link className="btn btn--outline" to="/me">Back to traveller dashboard</Link>}
+          </div>
+        </section>
         <section className="section">
           <div className="container detail">
             <div className="stack">
@@ -253,31 +316,37 @@ export default function HostApply() {
   }
 
   const go = (k) => { setTab(k); window.scrollTo(0, 0); };
+  const from = [host.home_city, host.home_country].filter(Boolean).join(', ');
+  const items = [
+    { key: 'overview', label: 'Overview', short: 'Home', icon: <IconHome /> },
+    { key: 'trips', label: 'My Trips', short: 'Trips', icon: <IconPin /> },
+    { key: 'bookings', label: 'Bookings', icon: <IconUsers /> },
+    { key: 'reviews', label: 'Reviews', icon: <IconStar />, mobile: false },
+    { key: 'profile', label: 'Host profile', short: 'Profile', icon: <IconUser /> },
+  ];
   return (
     <>
       <Seo title="Host dashboard" noindex />
-      <DashHead active="host" subtitle={`Host dashboard, ${host.town || 'Rwanda'}.`} />
-      <section className="section" style={{ paddingTop: '2rem' }}>
-        <div className="container">
-          <div className="tabs" role="tablist" aria-label="Host dashboard">
-            {[['overview', 'Overview'], ['trips', 'My Trips'], ['bookings', 'Bookings'], ['reviews', 'Reviews'], ['profile', 'Host profile']].map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{l}</button>
-            ))}
-          </div>
-          {tab === 'overview' && <HostOverview go={go} />}
-          {tab === 'trips' && (
-            <div className="detail">
-              <div className="stack">
-                {host.status === 'approved' ? <AddTrip onAdded={() => setTick((t) => t + 1)} /> : <StatusNote />}
-              </div>
-              <aside><MyTrips tick={tick} /></aside>
+      <DashLayout role="host" kicker="Host dashboard" subtitle={`Hosting in ${host.town || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={tab} onSelect={setTab}>
+        {tab === 'overview' && <HostOverview go={go} />}
+        {tab === 'trips' && (
+          <div className="detail">
+            <div className="stack">
+              {host.status === 'approved' ? <AddTrip onAdded={() => setTick((t) => t + 1)} /> : <VettingTracker host={host} compact />}
             </div>
-          )}
-          {tab === 'bookings' && <HostBookings />}
-          {tab === 'reviews' && <HostReviews />}
-          {tab === 'profile' && <div style={{ maxWidth: 820 }}><HostProfileForm /></div>}
-        </div>
-      </section>
+            <aside><MyTrips tick={tick} /></aside>
+          </div>
+        )}
+        {tab === 'bookings' && <HostBookings />}
+        {tab === 'reviews' && <HostReviews />}
+        {tab === 'profile' && (
+          <div style={{ maxWidth: 820 }} className="stack">
+            <PublicPageCard host={host} />
+            <HostProfileForm />
+            <Link className="btn btn--outline" to="/me">Switch to traveller dashboard</Link>
+          </div>
+        )}
+      </DashLayout>
     </>
   );
 }

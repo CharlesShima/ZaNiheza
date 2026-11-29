@@ -38,3 +38,13 @@ export function matchedTrips(profile, trips) {
     .filter((x) => x.match && x.match.score > 0)
     .sort((a, b) => b.match.score - a.match.score);
 }
+
+// Prefer AI matches when the traveller has them; otherwise fall back to the rules above.
+export function bestTripMatches(profile, trips, aiRows) {
+  const ai = (aiRows || []).filter((r) => r.kind === 'trip');
+  if (ai.length) {
+    const byId = Object.fromEntries((trips || []).map((t) => [t.id, t]));
+    return ai.filter((r) => byId[r.target_id]).map((r) => ({ trip: byId[r.target_id], match: { score: r.score, reasons: r.reasons, ai: true } }));
+  }
+  return matchedTrips(profile, trips);
+}

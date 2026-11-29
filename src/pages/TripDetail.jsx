@@ -93,7 +93,7 @@ export default function TripDetail() {
                 )}
                 <h2>Your host</h2>
                 {trip.host ? (
-                  <Link to={`/hosts/${trip.host.id}`} className="card host-head" style={{ textDecoration: 'none' }}>
+                  <Link to={`/hosts/${trip.host.slug || trip.host.id}`} className="card host-head" style={{ textDecoration: 'none' }}>
                     <Avatar src={trip.host.photo_url} name={trip.host.name} />
                     <span><strong style={{ color: 'var(--navy)' }}>{trip.host.name}</strong><br /><span className="small">{trip.host.town}, {trip.host.languages?.join(', ')}</span></span>
                   </Link>

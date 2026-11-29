@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth';
 import { FieldInput, emptyFor } from './Fields';
 
 export default function CrudManager({ config }) {
-  const { table, title, singular, fields, columns, orderBy = 'created_at', ascending = false, select = '*', folder, noAdd = false, intro, idKey = 'id' } = config;
+  const { table, title, singular, fields, columns, orderBy = 'created_at', ascending = false, select = '*', folder, noAdd = false, intro, idKey = 'id', filter, readOnly = false } = config;
   const { isAdmin } = useAuth();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,7 +18,7 @@ export default function CrudManager({ config }) {
 
   async function load() {
     setLoading(true);
-    try { setRows(await run(supabase.from(table).select(select).order(orderBy, { ascending }))); setError(''); }
+    try { let q = supabase.from(table).select(select).order(orderBy, { ascending }); if (filter) q = filter(q); setRows(await run(q)); setError(''); }
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
   }
@@ -91,7 +91,7 @@ export default function CrudManager({ config }) {
   return (
     <div>
       <div className="admin-head">
-        <div><h1>{title}</h1>{intro && <p className="muted" style={{ margin: '.3rem 0 0', maxWidth: '70ch' }}>{intro}</p>}</div>
+        <div><h1>{title} <span className="count-pill">{loading ? '…' : rows.length}</span></h1>{intro && <p className="muted" style={{ margin: '.3rem 0 0', maxWidth: '70ch' }}>{intro}</p>}</div>
         <div className="admin-head__actions">
           <input className="search" type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search ${title}`} />
           {!noAdd && <button className="btn btn--amber" onClick={() => setEditing({ ...blank })}>Add {singular}</button>}
@@ -112,8 +112,8 @@ export default function CrudManager({ config }) {
                 <tr key={r[idKey]}>
                   {columns.map((c) => <td key={c.key} data-label={c.label}>{cell(r, c)}</td>)}
                   <td className="row-actions">
-                    <button className="btn btn--small btn--outline" onClick={() => setEditing({ ...blank, ...r, __existing: true })}>Edit</button>
-                    {isAdmin && <button className="btn btn--small btn--text danger" onClick={() => remove(r)}>Delete</button>}
+                    {!readOnly && <button className="btn btn--small btn--outline" onClick={() => setEditing({ ...blank, ...r, __existing: true })}>Edit</button>}
+                    {!readOnly && isAdmin && <button className="btn btn--small btn--text danger" onClick={() => remove(r)}>Delete</button>}
                   </td>
                 </tr>
               ))}
