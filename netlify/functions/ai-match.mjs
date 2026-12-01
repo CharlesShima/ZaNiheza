@@ -1,19 +1,19 @@
 // POST /.netlify/functions/ai-match  (with the member's Supabase token)
-// Asks Claude to match one traveller with upcoming Trips and approved hosts, then saves the results.
+// Asks Claude to match one traveler with upcoming Trips and approved hosts, then saves the results.
 // Sends first names, towns, languages, interests and dates only. Never emails, phones or payments.
 import { json, env, admin } from '../lib/shared.mjs';
 
 const MODEL = (process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5').trim();
 const clean = (v, n = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-const SYSTEM = `You match travellers with youth-hosted Trips and local hosts for ZaNiheza, Africa's Friendliest Travel Community, launching first in Rwanda.
-Use ONLY the data given. Never invent facts about a Trip, host or traveller.
+const SYSTEM = `You match travelers with youth-hosted Trips and local hosts for ZaNiheza, Africa's Friendliest Travel Community, launching first in Rwanda.
+Use ONLY the data given. Never invent facts about a Trip, host or traveler.
 Return JSON only, no other text, in exactly this shape:
 {"trips":[{"id":"<trip id>","score":0-100,"reasons":["...","..."]}],"hosts":[{"id":"<host id>","score":0-100,"reasons":["...","..."]}]}
 Rules:
 - Include at most 6 trips and 6 hosts, only those scoring 40 or more, best first.
-- 2 or 3 reasons each, written to the traveller ("You..."), max 15 words, plain and specific, grounded in shared towns, dates, interests, languages, formats, places or content goals.
-- Dates matter: a Trip outside the traveller's dates in Rwanda should score low unless they gave no dates.
+- 2 or 3 reasons each, written to the traveler ("You..."), max 15 words, plain and specific, grounded in shared towns, dates, interests, languages, formats, places or content goals.
+- Dates matter: a Trip outside the traveler's dates in Rwanda should score low unless they gave no dates.
 - Warm, friendly tone. No emojis. No marketing exaggeration.`;
 
 function extractJson(text) {
@@ -65,14 +65,14 @@ export default async (req) => {
   const hostList = hosts || [];
   if (!tripList.length && !hostList.length) return json(200, { trips: [], hosts: [], note: 'Nothing to match yet.' });
 
-  const traveller = {
+  const traveler = {
     first_name: clean(p.full_name, 60).split(' ')[0], home: [p.home_city, p.country].filter(Boolean).join(', '),
     languages: p.languages, interests: p.interests, towns_to_see: p.towns, travel_style: p.travel_style,
     dates_in_rwanda: p.rwanda_from ? { from: p.rwanda_from, to: p.rwanda_to || p.rwanda_from } : 'not given',
     wants_travel_buddy: p.buddy_matching, about: clean(p.bio, 300),
   };
   const payload = {
-    traveller,
+    traveler,
     trips: tripList.map((t) => ({
       id: t.id, title: t.title, town: t.town, theme: t.theme, format: t.format, summary: clean(t.summary),
       starts: t.starts_at, ends: t.ends_at, length: t.duration_text, includes: t.includes, good_for: t.interests,
@@ -93,7 +93,7 @@ export default async (req) => {
         model: MODEL,
         max_tokens: 2000,
         system: SYSTEM,
-        messages: [{ role: 'user', content: `Match this traveller.\n\n${JSON.stringify(payload)}` }],
+        messages: [{ role: 'user', content: `Match this traveler.\n\n${JSON.stringify(payload)}` }],
       }),
     });
     const body = await res.json();

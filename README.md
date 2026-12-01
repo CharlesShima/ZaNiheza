@@ -7,8 +7,8 @@ React (Vite) website + Supabase (database, logins, photos) + Netlify (hosting an
 - One top header everywhere: Trips, Hosts, Community, Join, Admin (all visible on phones).
 - Members sign in with Google (or an email link), fill an 8-question profile and see “Matched for you” Trips (rule-based: towns, dates, interests, languages).
 - Hosts apply, get vetted in Admin, then add Trips. Trips stay “Pending review” until ZaNiheza approves them and sets the price.
-- Book instantly with Stripe Checkout. Seats update automatically after payment. Paid travellers get the Trip chat link.
-- Reviews only from travellers who paid and went. Stories have their own pages. “Reels” is renamed Stories everywhere.
+- Book instantly with Stripe Checkout. Seats update automatically after payment. Paid travelers get the Trip chat link.
+- Reviews only from travelers who paid and went. Stories have their own pages. “Reels” is renamed Stories everywhere.
 - Admin = CMS: Trips, Bookings, Hosts, Trip chat links, Stories, Reviews, FAQ, Website settings & page text. The private Umwimerere tools (packages, hotels…) are kept under “Private”.
 - Honesty rules built in: no invented hosts, prices, reviews, members or photos. Empty states say so plainly.
 
@@ -20,7 +20,7 @@ Hidden items to include: `public/_redirects`, `netlify/` folder.
 
 ### 2. Update the database (Supabase)
 1. Supabase > SQL Editor > New query: paste all of `supabase/migration-2026-11-community.sql` and Run. Then do the same with `supabase/migration-2026-11-dashboards.sql`. (Your old `schema.sql` is already done; don’t run it again.)
-2. Authentication > Sign In / Providers: turn **ON** “Allow new users to sign up” (travellers need it now).
+2. Authentication > Sign In / Providers: turn **ON** “Allow new users to sign up” (travelers need it now).
 3. Authentication > URL Configuration: Site URL `https://zaniheza.com`; add `https://zaniheza.com/**` to Redirect URLs.
 
 ### 3. Google sign-in (15 minutes)
@@ -63,19 +63,21 @@ Prices are per person in the Trip’s currency. RWF works too (Stripe treats it 
 Run in Supabase > SQL Editor, in this order (each is safe to run again):
 1. `supabase/migration-2026-11-dashboards.sql` (if not run yet)
 2. `supabase/migration-2026-11-accounts.sql`: host page addresses (zaniheza.com/hosts/firstname-lastname), "from" fields, 5-step vetting
-3. `supabase/migration-2026-11-ai.sql` (if not run yet)
-4. `supabase/migration-2026-11-antispam.sql`: only AFTER the new code is deployed
-Admin: People > Travellers, Hosts (tick the 5 vetting steps, then approve), Team (staff only; add by email).
+3. `supabase/migration-2026-11-locations.sql`: province, district and area (e.g. Kinigi, Musanze) and the host waitlist
+4. `supabase/migration-2026-11-social.sql`: follows, traveler pages (zaniheza.com/travelers/name), categories, “Going on”
+5. `supabase/migration-2026-11-ai.sql` (if not run yet)
+6. `supabase/migration-2026-11-antispam.sql`: only AFTER the new code is deployed
+Admin: People > Travelers, Hosts (tick the 5 vetting steps, then approve), Team (staff only; add by email).
 
 ## AI matching (Claude)
 1. Supabase > SQL Editor: run `supabase/migration-2026-11-ai.sql`.
 2. console.anthropic.com > API keys > create a key. Add billing credit.
 3. Netlify > Environment variables: `ANTHROPIC_API_KEY` = your key (mark as secret). Optional: `ANTHROPIC_MODEL` to change the model (default `claude-haiku-5-5`).
-4. Redeploy. When a traveller saves their profile, Claude matches them with upcoming Trips and approved hosts and explains why. Results show with a ✦ AI match badge in their dashboard. Without a key, the site quietly uses the rule-based matching.
+4. Redeploy. When a traveler saves their profile, Claude matches them with upcoming Trips and approved hosts and explains why. Results show with a ✦ AI match badge in their dashboard. Without a key, the site quietly uses the rule-based matching.
 Privacy: only first names, towns, languages, interests, dates and host formats are sent. Never emails, phones or payments.
 
 ## Preview
-`npm run build:demo` makes `dist-demo/index.html`: one file with sample data (no fake prices or hosts) to click through as visitor, traveller or admin.
+`npm run build:demo` makes `dist-demo/index.html`: one file with sample data (no fake prices or hosts) to click through as visitor, traveler or admin.
 
 ## Notes
 - The Kigali video in Community (`public/media/kigali-sunday.mp4`) came from a social post: confirm you have permission before launch, or delete the file and the `<KigaliVideo />` lines.

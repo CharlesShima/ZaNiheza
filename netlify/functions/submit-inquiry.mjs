@@ -41,7 +41,7 @@ export default async (req) => {
 
   if (full_name.length < 2) return json(400, { error: 'Please add your name.' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json(400, { error: 'Please add a valid email address.' });
-  if (!(travelers >= 1 && travelers <= 60)) return json(400, { error: 'Please enter between 1 and 60 travellers.' });
+  if (!(travelers >= 1 && travelers <= 60)) return json(400, { error: 'Please enter between 1 and 60 travelers.' });
   if (travel_date && (travel_date < today || travel_date > `${Number(today.slice(0, 4)) + 3}${today.slice(4)}`)) {
     return json(400, { error: 'Please choose a start date in the next three years.' });
   }
