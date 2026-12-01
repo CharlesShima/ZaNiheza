@@ -9,7 +9,7 @@ export default function Stories() {
   const { data, loading } = useAsync(getStories, []);
   return (
     <>
-      <Seo title="Stories" description="Stories from ZaNiheza Trips in Rwanda: real photos, video and words from travellers and youth hosts." />
+      <Seo title="Stories" description="Stories from ZaNiheza Trips in Rwanda: real photos, video and words from travelers and youth hosts." />
       <section className="page-head"><div className="container"><h1>{c.stories_title}</h1><p>{c.stories_text}</p></div></section>
       <section className="section">
         <div className="container">

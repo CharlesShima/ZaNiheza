@@ -32,7 +32,7 @@ export default function DashLayout({ role, kicker, subtitle, items, current, onS
           </div>
           <div className="dash-actions">
             <nav className="dash-switch" aria-label="Choose dashboard">
-              <Link to="/me" className={role === 'traveller' ? 'is-on' : ''} aria-current={role === 'traveller' ? 'page' : undefined}>Traveller</Link>
+              <Link to="/me" className={role === 'traveler' ? 'is-on' : ''} aria-current={role === 'traveler' ? 'page' : undefined}>Traveler</Link>
               <Link to="/host" className={role === 'host' ? 'is-on' : ''} aria-current={role === 'host' ? 'page' : undefined}>{host ? 'Host' : 'Become a host'}</Link>
             </nav>
             <button type="button" className="btn btn--text dash-logout" onClick={signOut}>Log out</button>
@@ -41,7 +41,7 @@ export default function DashLayout({ role, kicker, subtitle, items, current, onS
       </section>
 
       <div className="container dash-body">
-        <nav className="dash-side" aria-label={role === 'host' ? 'Host menu' : 'Traveller menu'}>
+        <nav className="dash-side" aria-label={role === 'host' ? 'Host menu' : 'Traveler menu'}>
           {items.map((i) => (
             <button key={i.key} type="button" className={current === i.key ? 'is-on' : ''} aria-current={current === i.key ? 'page' : undefined} onClick={() => select(i.key)}>
               {i.icon}<span>{i.label}</span>
@@ -51,7 +51,7 @@ export default function DashLayout({ role, kicker, subtitle, items, current, onS
         <div className="dash-main">{children}</div>
       </div>
 
-      <nav className={`dash-tabbar dash-tabbar--${role}`} aria-label={role === 'host' ? 'Host menu' : 'Traveller menu'}>
+      <nav className={`dash-tabbar dash-tabbar--${role}`} aria-label={role === 'host' ? 'Host menu' : 'Traveler menu'}>
         {items.filter((i) => i.mobile !== false).map((i) => (
           <button key={i.key} type="button" className={current === i.key ? 'is-on' : ''} aria-current={current === i.key ? 'page' : undefined} onClick={() => select(i.key)}>
             {i.icon}<span>{i.short || i.label}</span>

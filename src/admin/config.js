@@ -1,5 +1,6 @@
 import { formatDate, formatPrice } from '../lib/format';
-import { DIFFICULTY, HOST_FORMATS, HOST_TOWNS, INTERESTS, LANGUAGES, TOWNS, VETTING_STEPS } from '../lib/content';
+import { DIFFICULTY, HOST_FORMATS, INTERESTS, LANGUAGES, TOWNS, VETTING_STEPS } from '../lib/content';
+import { ALL_DISTRICTS, PROVINCES, hostPlace } from '../lib/rwanda';
 
 const yes = (v) => (v ? 'Yes' : 'No');
 const CURRENCIES = ['USD', 'RWF', 'EUR', 'GBP'];
@@ -59,7 +60,7 @@ export const CONFIGS = {
   trip_private: {
     table: 'trip_private', title: 'Trip chat links', singular: 'chat link', orderBy: 'trip_id', idKey: 'trip_id',
     select: '*, trip:trips(title)',
-    intro: 'Only travellers with a paid booking see a Trip’s chat link (on their confirmation and in My trips).',
+    intro: 'Only travelers with a paid booking see a Trip’s chat link (on their confirmation and in My trips).',
     columns: [
       { key: 'trip', label: 'Trip', render: (r) => r.trip?.title || '' },
       { key: 'chat_link', label: 'Chat link' },
@@ -72,10 +73,11 @@ export const CONFIGS = {
   },
   hosts: {
     table: 'hosts', title: 'Hosts', singular: 'host',
-    intro: 'Vet each host in 5 steps. Tick a step when it’s done, then set status to approved: that publishes their page at zaniheza.com/hosts/their-name and lets them add Trips.',
+    intro: 'Vet each host in 5 steps. Tick a step when it’s done, then set status to approved: that publishes their page at zaniheza.com/hosts/their-name and lets them add Trips. Applicants outside the launch areas arrive as waitlist; move them to pending when you open their district.',
     columns: [
       { key: 'name', label: 'Host' },
-      { key: 'town', label: 'Hosts in' },
+      { key: 'place', label: 'Hosts in', render: (r) => hostPlace(r) },
+      { key: 'district', label: 'District' },
       { key: 'from', label: 'From', render: (r) => [r.home_city, r.home_country].filter(Boolean).join(', ') },
       { key: 'vetting', label: 'Vetting', render: (r) => `${VETTING_STEPS.filter(([k]) => r[k]).length} of 5` },
       { key: 'status', label: 'Status' },
@@ -83,9 +85,11 @@ export const CONFIGS = {
     ],
     fields: [
       { key: 'name', label: 'Name' },
-      { key: 'status', label: 'Status', type: 'select', options: ['pending', 'approved', 'paused', 'rejected'], default: 'pending', help: 'Approve only when all 5 vetting steps are ticked.' },
+      { key: 'status', label: 'Status', type: 'select', options: ['pending', 'waitlist', 'approved', 'paused', 'rejected'], default: 'pending', help: 'Approve only when all 5 vetting steps are ticked.' },
       ...VETTING_STEPS.map(([key, label], i) => ({ key, label: `Vetting ${i + 1}: ${label}`, type: 'checkbox', default: i === 0 })),
-      { key: 'town', label: 'Hosts in', type: 'select', options: HOST_TOWNS, default: 'Kigali' },
+      { key: 'province', label: 'Province', type: 'select', options: ['', ...PROVINCES.map((p) => p.name)], default: '' },
+      { key: 'district', label: 'District', type: 'select', options: ['', ...ALL_DISTRICTS.map((d) => d.name)], default: '', help: 'The town shown to travelers updates automatically (Kigali districts show as Kigali).' },
+      { key: 'area', label: 'Area or neighbourhood', placeholder: 'e.g. Kinigi' },
       { key: 'home_city', label: 'From: city' },
       { key: 'home_country', label: 'From: country' },
       { key: 'availability', label: 'Availability' },
@@ -97,10 +101,10 @@ export const CONFIGS = {
       { key: 'admin_notes', label: 'Vetting notes (team only)', type: 'textarea', wide: true, help: 'Who you spoke to, ID seen (never upload copies), reference, safety briefing date.' },
     ],
   },
-  travellers: {
-    table: 'profiles', title: 'Travellers', singular: 'traveller', noAdd: true, readOnly: true,
+  travelers: {
+    table: 'profiles', title: 'Travelers', singular: 'traveler', noAdd: true, readOnly: true,
     filter: (q) => q.eq('role', 'traveler'),
-    intro: 'Everyone who joined to travel, from anywhere. Hosts also appear here (a host account is a traveller account too). To make someone a team member, use Team.',
+    intro: 'Everyone who joined to travel, from anywhere. Hosts also appear here (a host account is a traveler account too). To make someone a team member, use Team.',
     columns: [
       { key: 'full_name', label: 'Name', render: (r) => r.full_name || '(no name yet)' },
       { key: 'email', label: 'Email' },
@@ -118,7 +122,7 @@ export const CONFIGS = {
     columns: [
       { key: 'created_at', label: 'Date', render: (r) => formatDate(r.created_at) },
       { key: 'trip', label: 'Trip', render: (r) => r.trip?.title || '' },
-      { key: 'who', label: 'Traveller', render: (r) => r.name || r.email },
+      { key: 'who', label: 'Traveler', render: (r) => r.name || r.email },
       { key: 'seats', label: 'Seats' },
       { key: 'amount', label: 'Amount', render: (r) => formatPrice(r.amount_total, r.currency) },
       { key: 'status', label: 'Status' },
@@ -131,7 +135,7 @@ export const CONFIGS = {
   reviews: {
     table: 'reviews', title: 'Reviews', singular: 'review', noAdd: true,
     select: '*, trip:trips(title)',
-    intro: 'Only travellers with a paid booking can review, after the Trip. Hide a review if it breaks the community rules.',
+    intro: 'Only travelers with a paid booking can review, after the Trip. Hide a review if it breaks the community rules.',
     columns: [
       { key: 'trip', label: 'Trip', render: (r) => r.trip?.title || '' },
       { key: 'reviewer_name', label: 'By' },
@@ -164,7 +168,7 @@ export const CONFIGS = {
       { key: 'summary', label: 'One-line summary', wide: true },
       { key: 'body', label: 'What happened', type: 'textarea', rows: 6, wide: true },
       { key: 'included', label: 'What was included', type: 'list', wide: true },
-      { key: 'quote', label: 'Real traveller or host quote', type: 'textarea', rows: 2, wide: true },
+      { key: 'quote', label: 'Real traveler or host quote', type: 'textarea', rows: 2, wide: true },
       { key: 'quote_by', label: 'Quote by' },
       { key: 'video_url', label: 'Video link', help: 'YouTube link, or an .mp4 link.' },
       { key: 'cover_image', label: 'Cover photo', type: 'image' },

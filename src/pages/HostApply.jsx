@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import Seo from '../components/Seo';
 import AuthPanel from '../components/AuthPanel';
 import PhotoField from '../components/PhotoField';
@@ -11,14 +11,17 @@ import { HostRule, HostSteps } from '../components/Sections';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
-import { DIFFICULTY, HOST_FORMATS, HOST_TOWNS, INTERESTS, LANGUAGES, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
+import { DIFFICULTY, HOST_FORMATS, INTERESTS, LANGUAGES, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
+import { PROVINCES, findDistrict, hostPlace, isLaunchDistrict } from '../lib/rwanda';
+import { VIBES } from '../lib/categories';
 import { slugify, formatDate } from '../lib/format';
 
 export function HostProfileForm({ compactIntro = false }) {
   const { user, profile, host, refresh } = useAuth();
   const [v, setV] = useState(() => ({
-    name: host?.name || profile?.full_name || '', photo_url: host?.photo_url || profile?.avatar_url || '', town: host?.town || '',
-    home_city: host?.home_city || '', home_country: host?.home_country || '',
+    name: host?.name || profile?.full_name || '', photo_url: host?.photo_url || profile?.avatar_url || '',
+    province: host?.province || findDistrict(host?.district)?.province || '', district: host?.district || '', area: host?.area || '',
+    home_city: host?.home_city || '', home_country: host?.home_country || '', interests: host?.interests || [],
     languages: host?.languages || [], formats: host?.formats || [], three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
     availability: host?.availability || '', bio: host?.bio || '',
   }));
@@ -28,12 +31,13 @@ export function HostProfileForm({ compactIntro = false }) {
 
   async function save(e) {
     e.preventDefault();
-    if (!v.town || !v.formats.length) { setMsg('Choose your town and at least one way to host.'); return; }
+    if (!v.district || !v.formats.length) { setMsg('Choose your district and at least one way to host.'); return; }
     setBusy(true); setMsg('');
-    const payload = { ...v, three_places: v.three_places.map((p) => p.trim()).filter(Boolean) };
+    const d = findDistrict(v.district);
+    const payload = { ...v, province: d?.province || v.province, town: d?.town || v.district, area: v.area.trim() || null, three_places: v.three_places.map((p) => p.trim()).filter(Boolean) };
     const { error } = host
       ? await supabase.from('hosts').update(payload).eq('id', host.id)
-      : await supabase.from('hosts').insert({ ...payload, user_id: user.id, status: 'pending' });
+      : await supabase.from('hosts').insert({ ...payload, user_id: user.id, status: isLaunchDistrict(v.district) ? 'pending' : 'waitlist' });
     setBusy(false);
     if (error) { setMsg(`Not saved: ${error.message}`); return; }
     await refresh();
@@ -45,18 +49,40 @@ export function HostProfileForm({ compactIntro = false }) {
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{host ? 'Your host profile' : 'Create your host profile'}</h2>
       <div className="form-grid">
         <label>Name<input required value={v.name} onChange={(e) => set('name')(e.target.value)} /></label>
-        <label>Where you host <span className="hint">(Rwanda for now)</span>
-          <select required value={v.town} onChange={(e) => set('town')(e.target.value)}>
-            <option value="">Choose your town</option>
-            {HOST_TOWNS.map((t) => <option key={t}>{t}</option>)}
-          </select>
-        </label>
+      </div>
+      <fieldset>
+        <legend>Where you host <span className="hint">(Rwanda for now)</span></legend>
+        <div className="form-grid">
+          <label>Country<select value="Rwanda" disabled><option>Rwanda</option></select></label>
+          <label>Province
+            <select required value={v.province} onChange={(e) => setV((x) => ({ ...x, province: e.target.value, district: '', area: '' }))}>
+              <option value="">Choose a province</option>
+              {PROVINCES.map((p) => <option key={p.name}>{p.name}</option>)}
+            </select>
+          </label>
+          <label>District
+            <select required value={v.district} disabled={!v.province} onChange={(e) => setV((x) => ({ ...x, district: e.target.value, area: '' }))}>
+              <option value="">{v.province ? 'Choose a district' : 'Choose a province first'}</option>
+              {(PROVINCES.find((p) => p.name === v.province)?.districts || []).map((d) => <option key={d.name}>{d.name}</option>)}
+            </select>
+          </label>
+          <label>Area or neighbourhood <span className="hint">(optional)</span>
+            <input list="area-options" value={v.area} placeholder={findDistrict(v.district)?.areas[0] || 'e.g. Kimironko'} onChange={(e) => set('area')(e.target.value)} disabled={!v.district} />
+            <datalist id="area-options">{(findDistrict(v.district)?.areas || []).map((a) => <option key={a} value={a} />)}</datalist>
+          </label>
+        </div>
+        {v.district && !isLaunchDistrict(v.district) && !host && (
+          <p className="note" style={{ marginTop: '.75rem' }}>We’re starting in Kigali, Musanze, Nyanza, Huye and Rubavu. You can still apply: you’ll join our list for {v.district}, and we’ll contact you when hosting opens there.</p>
+        )}
+      </fieldset>
+      <div className="form-grid">
         <label>Where you’re from: city <span className="hint">(optional)</span><input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>
         <label>Country<input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
       </div>
       <PhotoField label="Photo (a clear photo of you)" value={v.photo_url} onChange={set('photo_url')} userId={user.id} />
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
       <Pick legend="How you’d like to host" options={HOST_FORMATS} value={v.formats} onChange={set('formats')} />
+      <Pick legend="Your vibe" hint="(puts you in Community categories like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
       <fieldset>
         <legend>My town in 3 places <span className="hint">(the places you’d show a friend)</span></legend>
         <div className="stack">
@@ -213,7 +239,7 @@ function HostOverview({ go }) {
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
       {host.status !== 'approved' && host.status !== 'pending' && <StatusNote />}
-      <VettingTracker host={host} />
+      {host.status !== 'waitlist' && <VettingTracker host={host} />}
       <div className="stat-cards">
         <div className="stat-card"><b>{upcoming.length}</b><span>upcoming Trips</span></div>
         <div className="stat-card"><b>{seats}</b><span>seats booked</span></div>
@@ -249,6 +275,7 @@ function StatusNote() {
       {host.status === 'approved' && <><strong>You’re a vetted host.</strong> Add Trips any time. ZaNiheza approves each one and sets the final price.</>}
       {host.status === 'paused' && <><strong>Your hosting is paused.</strong> Email muraho@zaniheza.com to talk about it.</>}
       {host.status === 'rejected' && <><strong>We can’t take your application right now.</strong> Email us if anything has changed.</>}
+      {host.status === 'waitlist' && <><strong>You’re on our list for {host.district || host.town}.</strong> We’re vetting hosts in Kigali, Musanze, Nyanza, Huye and Rubavu first, and we’ll contact you when hosting opens in your district.</>}
     </div>
   );
 }
@@ -257,12 +284,12 @@ function HostBookings() {
   const { data, loading, error } = useAsync(getHostBookings, []);
   if (loading) return <Loading />;
   if (error) return <p className="note">Bookings will show here once the dashboard update is installed. ({error.message})</p>;
-  if (!data?.length) return <div className="empty"><strong>No bookings yet</strong>When travellers book your Trips, you’ll see their first names and seats here.</div>;
+  if (!data?.length) return <div className="empty"><strong>No bookings yet</strong>When travelers book your Trips, you’ll see their first names and seats here.</div>;
   return (
     <ul className="data-list">
       {data.map((b) => (
         <li key={b.id}>
-          <span><strong>{b.first_name || 'Traveller'}</strong>, {b.seats} seat{b.seats > 1 ? 's' : ''}<br /><span className="small">{b.trip_title}, {formatDate(b.starts_at)}</span></span>
+          <span><strong>{b.first_name || 'Traveler'}</strong>, {b.seats} seat{b.seats > 1 ? 's' : ''}<br /><span className="small">{b.trip_title}, {formatDate(b.starts_at)}</span></span>
           <span className={`status-pill ${b.status === 'paid' ? 'status-pill--live' : ''}`}>{b.status === 'paid' ? 'Confirmed' : 'Refunded'}</span>
         </li>
       ))}
@@ -274,29 +301,31 @@ function HostReviews() {
   const { host } = useAuth();
   const { data, loading } = useAsync(() => getReviews({ hostId: host.id }), [host.id]);
   if (loading) return <Loading />;
-  if (!data?.length) return <div className="empty"><strong>No reviews yet</strong>Only travellers who went on your Trip can review you, after the Trip.</div>;
+  if (!data?.length) return <div className="empty"><strong>No reviews yet</strong>Only travelers who went on your Trip can review you, after the Trip.</div>;
   return <div className="stack">{data.map((r) => <ReviewCard key={r.id} review={r} />)}</div>;
 }
 
 export default function HostApply() {
-  const { user, host, loading } = useAuth();
+  const { user, host, profile, loading } = useAuth();
   const [tab, setTab] = useState('overview');
   const [tick, setTick] = useState(0);
   if (loading) return <div className="container section"><Loading /></div>;
 
   // Not a host yet: the application page
+  // New members choose traveler or host in onboarding first
+  if (user && !host && !profile?.profile_done) return <Navigate to="/me?as=host" replace />;
   if (!user || !host) {
     return (
       <>
-        <Seo title="Host a Trip" description="Become a ZaNiheza host: show travellers your town in Rwanda. Get vetted, add Trips, get reviewed and paid." />
+        <Seo title="Host a Trip" description="Become a ZaNiheza host: show travelers your town in Rwanda. Get vetted, add Trips, get reviewed and paid." />
         <section className="page-head">
           <div className="container dash-head">
             <div>
               <span className="kicker">In Rwanda for now</span>
               <h1>{user ? 'Apply to host' : 'Host a Trip'}</h1>
-              <p>Show travellers your town. Create a host profile, get vetted, then add your own Trips.</p>
+              <p>Show travelers your town. Create a host profile, get vetted, then add your own Trips.</p>
             </div>
-            {user && <Link className="btn btn--outline" to="/me">Back to traveller dashboard</Link>}
+            {user && <Link className="btn btn--outline" to="/me">Back to traveler dashboard</Link>}
           </div>
         </section>
         <section className="section">
@@ -327,7 +356,7 @@ export default function HostApply() {
   return (
     <>
       <Seo title="Host dashboard" noindex />
-      <DashLayout role="host" kicker="Host dashboard" subtitle={`Hosting in ${host.town || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={tab} onSelect={setTab}>
+      <DashLayout role="host" kicker="Host dashboard" subtitle={`${host.status === 'waitlist' ? 'Waitlist for' : 'Hosting in'} ${hostPlace(host) || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={tab} onSelect={setTab}>
         {tab === 'overview' && <HostOverview go={go} />}
         {tab === 'trips' && (
           <div className="detail">
@@ -343,7 +372,7 @@ export default function HostApply() {
           <div style={{ maxWidth: 820 }} className="stack">
             <PublicPageCard host={host} />
             <HostProfileForm />
-            <Link className="btn btn--outline" to="/me">Switch to traveller dashboard</Link>
+            <Link className="btn btn--outline" to="/me">Switch to traveler dashboard</Link>
           </div>
         )}
       </DashLayout>

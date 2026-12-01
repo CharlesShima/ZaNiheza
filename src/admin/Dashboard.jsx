@@ -39,7 +39,7 @@ export default function Dashboard() {
         <Link to="/admin/inquiries" className="stat"><strong>{n(s.inquiries)}</strong><span>new private enquiries</span></Link>
       </div>
       <h2 className="admin-sub">Latest bookings</h2>
-      {recent.length === 0 ? <p className="muted">No bookings yet. They appear here when travellers pay with Stripe.</p> : (
+      {recent.length === 0 ? <p className="muted">No bookings yet. They appear here when travelers pay with Stripe.</p> : (
         <ul className="recent">
           {recent.map((r) => (
             <li key={r.id}>

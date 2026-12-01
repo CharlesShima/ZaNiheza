@@ -39,7 +39,7 @@ function Layout() {
         <nav aria-label="Admin">
           {link('/admin', 'Overview')}
           <span className="side-group">People</span>
-          {link('/admin/travellers', 'Travellers')}
+          {link('/admin/travelers', 'Travelers')}
           {link('/admin/hosts', 'Hosts')}
           {isAdmin && link('/admin/team', 'Team')}
           <span className="side-group">Community</span>
@@ -77,7 +77,7 @@ export default function AdminApp() {
       <Route element={<RequireStaff><Layout /></RequireStaff>}>
         <Route index element={<Dashboard />} />
         <Route path="inquiries" element={<Inquiries />} />
-        {['trips', 'bookings', 'hosts', 'travellers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
+        {['trips', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
           <Route key={k} path={k} element={<CrudManager key={k} config={CONFIGS[k]} />} />
         ))}
         <Route path="settings" element={<RequireStaff adminOnly><Settings /></RequireStaff>} />

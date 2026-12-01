@@ -1,10 +1,33 @@
 // PREVIEW ONLY (npm run build:demo): an in-browser stand-in for Supabase with the real starting content.
-// No fake hosts, prices, reviews or members. Edits stay in this browser.
+// No fake prices or reviews. Sample people are clearly labelled "(sample)" and never reach the live site. Edits stay in this browser.
 import { FAQ_DEFAULTS } from './content';
 
-const KEY = 'zaniheza-demo-v2';
+const KEY = 'zaniheza-demo-v3';
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 const now = () => new Date().toISOString();
+
+// PREVIEW ONLY: sample people, labelled "(sample)", so the swipe Community can be seen. Never on the live site.
+function sampleCommunity() {
+  const d = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const person = (name, extra) => ({ id: uid(), email: `${name.split(' ')[0].toLowerCase()}@sample.test`, full_name: name, role: 'traveler', is_public: true, profile_done: true, languages: ['English'], interests: [], towns: [], created_at: now(), ...extra });
+  const hp = [
+    person('Eric (sample)', { slug: 'eric-sample', interests: ['Hiking'], languages: ['English', 'Kinyarwanda'] }),
+    person('Aline (sample)', { slug: 'aline-sample', interests: ['Food', 'Coffee'], languages: ['English', 'French', 'Kinyarwanda'] }),
+    person('Jean (sample)', { slug: 'jean-sample', interests: ['Culture'], languages: ['Kinyarwanda', 'French'] }),
+  ];
+  const host = (p, o) => ({ id: uid(), user_id: p.id, name: p.full_name, photo_url: null, status: 'approved', vet_application: true, vet_call: true, vet_id: true, vet_safety: true, vet_cohost: true, languages: p.languages, three_places: [], created_at: now(), ...o });
+  const hosts = [
+    host(hp[0], { slug: 'eric-sample', province: 'Northern Province', district: 'Musanze', town: 'Musanze', area: 'Kinigi', formats: ['Walking tour'], interests: ['Hiking'] }),
+    host(hp[1], { slug: 'aline-sample', province: 'City of Kigali', district: 'Gasabo', town: 'Kigali', area: 'Kimironko', formats: ['Food', 'Coffee together'], interests: ['Food', 'Coffee'] }),
+    host(hp[2], { slug: 'jean-sample', province: 'Southern Province', district: 'Nyanza', town: 'Nyanza', area: 'Nyanza town', formats: ['Language & translation'], interests: ['Culture'] }),
+  ];
+  const travelers = [
+    person('Tolu (sample)', { slug: 'tolu-sample', home_city: 'Lagos', country: 'Nigeria', interests: ['Food', 'Posh', 'Photography & content'], towns: ['Kigali'], rwanda_from: d(-2), rwanda_to: d(9) }),
+    person('Wanjiru (sample)', { slug: 'wanjiru-sample', home_city: 'Nairobi', country: 'Kenya', interests: ['Hiking', 'Culture'], towns: ['Musanze'], rwanda_from: d(20), rwanda_to: d(27) }),
+    person('Sam (sample)', { slug: 'sam-sample', home_city: 'London', country: 'UK', interests: ['Coffee', 'Posh'], towns: ['Kigali'], buddy_matching: true }),
+  ];
+  return { profiles: [...hp, ...travelers], hosts };
+}
 
 function seed() {
   const pilot = (o) => ({
@@ -31,16 +54,18 @@ function seed() {
     summary: 'Coming soon — first Stories from our pilots.', cover_image: null, photos: [], video_url: '', body: '', included: [], quote: '', quote_by: '',
     status: 'coming_soon', sort_order: i + 1, created_at: now(),
   }));
+  const samples = sampleCommunity();
   const admin = { id: uid(), email: 'muraho@zaniheza.com', full_name: 'ZaNiheza Admin', role: 'admin', profile_done: false, is_public: false, languages: [], interests: [], towns: [], created_at: now() };
-  const traveller = { id: uid(), email: 'you@example.com', full_name: 'You (preview)', role: 'traveler', avatar_url: null, profile_done: false, is_public: true,
+  const traveler = { id: uid(), email: 'you@example.com', full_name: '', role: 'traveler', avatar_url: null, profile_done: false, is_public: true,
     languages: [], interests: [], towns: [], created_at: now() };
   return {
     site_settings: [{ id: 1, content: {}, whatsapp_community_url: null, instagram_url: 'https://www.instagram.com/zaniheza_travel', instagram_handle: '@zaniheza_travel', email: 'muraho@zaniheza.com' }],
-    trips, stories, trip_private: [], hosts: [], bookings: [], reviews: [], inquiries: [], ai_matches: [],
+    trips, stories, trip_private: [], bookings: [], reviews: [], inquiries: [], ai_matches: [], follows: [],
     faqs: FAQ_DEFAULTS.map((f, i) => ({ id: uid(), question: f.question, answer: f.answer, sort_order: i + 1, is_published: true, created_at: now() })),
-    profiles: [admin, traveller],
+    profiles: [admin, traveler, ...samples.profiles],
+    hosts: samples.hosts,
     packages: [], departures: [], experiences: [], hotels: [], cars: [], attractions: [],
-    _who: { admin: admin.id, traveller: traveller.id },
+    _who: { admin: admin.id, traveler: traveler.id },
   };
 }
 
@@ -51,10 +76,27 @@ export function resetDemo() { db = seed(); session = null; persist(); location.r
 
 const rowsOf = (table) => {
   if (table === 'public_members') {
-    return db.profiles.filter((p) => p.is_public && p.profile_done).map((p) => ({
-      id: p.id, first_name: (p.full_name || '').split(' ')[0], avatar_url: p.avatar_url, home_city: p.home_city, country: p.country,
-      languages: p.languages, interests: p.interests, towns: p.towns, travel_style: p.travel_style, created_at: p.created_at,
-    }));
+    return db.profiles.filter((p) => p.is_public && p.profile_done).map((p) => {
+      const h = (db.hosts || []).find((x) => x.user_id === p.id && x.status === 'approved');
+      return {
+        id: p.id, slug: p.slug, first_name: (p.full_name || '').split(' ')[0], avatar_url: p.avatar_url, home_city: p.home_city, country: p.country,
+        languages: p.languages, interests: p.interests, towns: p.towns, travel_style: p.travel_style, buddy_matching: p.buddy_matching,
+        share_trips: p.share_trips, rwanda_from: p.rwanda_from, rwanda_to: p.rwanda_to, created_at: p.created_at,
+        is_host: Boolean(h), host_slug: h?.slug || null,
+      };
+    });
+  }
+  if (table === 'follow_counts') {
+    const f = db.follows || [];
+    return db.profiles.map((p) => ({ user_id: p.id, followers: f.filter((x) => x.followee_id === p.id).length, following: f.filter((x) => x.follower_id === p.id).length }));
+  }
+  if (table === 'public_going') {
+    const nowIso = new Date().toISOString();
+    return (db.bookings || []).filter((b) => b.status === 'paid').map((b) => {
+      const p = db.profiles.find((x) => x.id === b.user_id); const t = db.trips.find((x) => x.id === b.trip_id);
+      if (!p?.share_trips || !p.is_public || !t || t.starts_at < nowIso) return null;
+      return { user_id: b.user_id, trip_id: t.id, slug: t.slug, title: t.title, town: t.town, starts_at: t.starts_at };
+    }).filter(Boolean);
   }
   if (table === 'host_trip_bookings') {
     const me = db.hosts.find((h) => h.user_id === session?.user?.id);
@@ -99,6 +141,7 @@ class Query {
       const list = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((p) => {
         const row = { id: uid(), created_at: now(), ...p };
         if (this.table === 'hosts') {
+          if (row.district) row.town = ['Gasabo', 'Kicukiro', 'Nyarugenge'].includes(row.district) ? 'Kigali' : row.district;
           Object.assign(row, { vet_application: true, vet_call: false, vet_id: false, vet_safety: false, vet_cohost: false, ...p });
           if (!row.slug) {
             const base = String(row.name || 'host').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'host';
@@ -113,7 +156,19 @@ class Query {
       const data = this.returning ? (this.one ? list[0] : list) : null;
       return { data, error: null };
     }
-    if (this.op === 'update') { this.matched().forEach((r) => Object.assign(r, this.payload)); persist(); return { data: null, error: null }; }
+    if (this.op === 'update') {
+      this.matched().forEach((r) => {
+        Object.assign(r, this.payload);
+        if (this.table === 'profiles' && !r.slug && r.full_name) {
+          const base = r.full_name.trim().split(' ')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'traveler';
+          let slug = base; let i = 1;
+          while (db.profiles.some((x) => x !== r && x.slug === slug)) { i += 1; slug = `${base}-${i}`; }
+          r.slug = slug;
+        }
+        if (this.table === 'hosts' && r.district) r.town = ['Gasabo', 'Kicukiro', 'Nyarugenge'].includes(r.district) ? 'Kigali' : r.district;
+      });
+      persist(); return { data: null, error: null };
+    }
     if (this.op === 'delete') { const kill = new Set(this.matched()); db[this.table] = t.filter((r) => !kill.has(r)); persist(); return { data: null, error: null }; }
     let rows = this.matched();
     if (this.opts.head) return { data: null, count: rows.length, error: null };
@@ -148,8 +203,8 @@ export const supabase = {
   auth: {
     getSession: async () => ({ data: { session } }),
     onAuthStateChange: (fn) => { listeners.add(fn); return { data: { subscription: { unsubscribe: () => listeners.delete(fn) } } }; },
-    signInWithOAuth: async () => { await demoSignIn('traveller'); return { error: null }; },
-    signInWithOtp: async () => { await demoSignIn('traveller'); return { error: null }; },
+    signInWithOAuth: async () => { await demoSignIn('traveler'); return { error: null }; },
+    signInWithOtp: async () => { await demoSignIn('traveler'); return { error: null }; },
     signInWithPassword: async () => { await demoSignIn('admin'); return { error: null }; },
     signOut: async () => { session = null; emit(); return { error: null }; },
     updateUser: async () => ({ error: null }),

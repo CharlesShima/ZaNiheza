@@ -40,7 +40,7 @@ export function slugify(s) {
     .replace(/(^-|-$)/g, '');
 }
 
-export const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || 'Z';
+export const initials = (name = '') => name.trim().split(/\s+/).filter((p) => /^\p{L}/u.test(p)).slice(0, 2).map((p) => p[0].toUpperCase()).join('') || 'Z';
 export const seatsLeft = (t) => Math.max(0, (t?.capacity || 0) - (t?.seats_booked || 0));
 export const priceText = (t) => formatPrice(t?.price, t?.currency) || 'Price confirmed in the community';
 export const hostName = (t) => t?.host?.name || t?.host_label || 'Host to be confirmed';

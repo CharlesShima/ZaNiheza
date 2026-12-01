@@ -39,7 +39,7 @@ export function matchedTrips(profile, trips) {
     .sort((a, b) => b.match.score - a.match.score);
 }
 
-// Prefer AI matches when the traveller has them; otherwise fall back to the rules above.
+// Prefer AI matches when the traveler has them; otherwise fall back to the rules above.
 export function bestTripMatches(profile, trips, aiRows) {
   const ai = (aiRows || []).filter((r) => r.kind === 'trip');
   if (ai.length) {

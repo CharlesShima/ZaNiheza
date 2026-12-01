@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import Seo from '../components/Seo';
 import PhotoField from '../components/PhotoField';
 import DashLayout from '../components/DashLayout';
+import Onboarding from './Onboarding';
 import { IconHome, IconSparkle, IconTicket, IconUser } from '../components/Icons';
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
 import { useAuth } from '../lib/auth';
@@ -10,6 +11,7 @@ import { supabase, uploadImage } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import { getAiMatches, getChatLink, getHosts, getMyBookings, getMyReviews, getTrips, requestAiMatches } from '../lib/api';
 import { bestTripMatches } from '../lib/match';
+import { hostPlace } from '../lib/rwanda';
 import { INTERESTS, LANGUAGES, TOWNS, TRAVEL_STYLES } from '../lib/content';
 import { formatDate, formatPrice } from '../lib/format';
 
@@ -19,7 +21,7 @@ export function ProfileForm({ onSaved }) {
     full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', home_city: profile?.home_city || '',
     country: profile?.country || '', languages: profile?.languages || [], interests: profile?.interests || [],
     towns: profile?.towns || [], travel_style: profile?.travel_style || '', rwanda_from: profile?.rwanda_from || '',
-    rwanda_to: profile?.rwanda_to || '', is_public: profile?.is_public ?? true, buddy_matching: profile?.buddy_matching ?? false,
+    rwanda_to: profile?.rwanda_to || '', is_public: profile?.is_public ?? true, buddy_matching: profile?.buddy_matching ?? false, share_trips: profile?.share_trips ?? false,
   }));
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,8 +68,9 @@ export function ProfileForm({ onSaved }) {
           <label>Leaving<input type="date" value={v.rwanda_to} min={v.rwanda_from || undefined} onChange={ev('rwanda_to')} /></label>
         </div>
       </fieldset>
-      <label className="check"><input type="checkbox" checked={v.is_public} onChange={ev('is_public')} /> Show my first name, city and interests on the Community page</label>
+      <label className="check"><input type="checkbox" checked={v.is_public} onChange={ev('is_public')} /> Show my profile on the Community (first name, photo, city, interests, followers)</label>
       <label className="check"><input type="checkbox" checked={v.buddy_matching} onChange={ev('buddy_matching')} /> Match me with a travel buddy for solo trips</label>
+      <label className="check"><input type="checkbox" checked={v.share_trips} onChange={ev('share_trips')} /> Show the Trips I’ve booked on my public page, so others can join me</label>
       {msg && <p className={msg === 'Saved.' ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
       <button className="btn btn--navy" disabled={busy}>{busy ? 'Saving…' : 'Save my profile'}</button>
     </form>
@@ -92,7 +95,7 @@ function ReviewForm({ booking, onDone }) {
     setBusy(true); setErr('');
     const { error } = await supabase.from('reviews').insert({
       trip_id: booking.trip.id, user_id: user.id, rating, body, photos,
-      reviewer_name: (profile?.full_name || '').split(' ')[0] || 'Traveller',
+      reviewer_name: (profile?.full_name || '').split(' ')[0] || 'Traveler',
     });
     setBusy(false);
     if (error) setErr(`Not saved: ${error.message}`); else onDone();
@@ -225,7 +228,7 @@ function Overview({ matches, bookings, go, hostMatches, ai }) {
               <Link key={host.id} to={`/hosts/${host.slug || host.id}`} className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'grid', gap: '.5rem' }}>
                 <div className="host-head">
                   <Avatar src={host.photo_url} name={host.name} size="avatar--xl" />
-                  <span><strong style={{ color: 'var(--navy)', fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>{host.name}</strong><br /><span className="small">Hosts in {host.town}{host.home_country ? `, from ${host.home_country}` : ''}</span></span>
+                  <span><strong style={{ color: 'var(--navy)', fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>{host.name}</strong><br /><span className="small">Hosts in {hostPlace(host)}{host.home_country ? `, from ${host.home_country}` : ''}</span></span>
                 </div>
                 <span className="match-badge"><span aria-hidden="true">✦</span><b>{score}%</b> AI match</span>
                 <ul className="reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
@@ -238,34 +241,9 @@ function Overview({ matches, bookings, go, hostMatches, ai }) {
   );
 }
 
-function Chooser({ onTravel }) {
-  return (
-    <section className="section">
-      <div className="container narrow" style={{ maxWidth: 900 }}>
-        <span className="kicker">Welcome to ZaNiheza</span>
-        <h1 style={{ fontSize: 'clamp(2rem, 5vw, 3rem)' }}>What brings you here?</h1>
-        <p className="lead">You can do both later. This just decides where we start.</p>
-        <div className="choose" style={{ marginTop: '1.5rem' }}>
-          <button className="choose-card" onClick={onTravel}>
-            <strong>I want to travel</strong>
-            <span className="muted">Answer 8 quick questions and see the Trips matched for you.</span>
-            <span className="link-arrow">Set up my traveller profile</span>
-          </button>
-          <Link className="choose-card" to="/host">
-            <strong>I want to host in my town</strong>
-            <span className="muted">Create a host profile, get vetted by ZaNiheza, then add your own Trips.</span>
-            <span className="link-arrow">Apply to host</span>
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export default function Me() {
   const { user, profile, host, loading } = useAuth();
   const [tab, setTab] = useState(null);
-  const [chosen, setChosen] = useState(false);
   const trips = useAsync(() => getTrips(), []);
   const bookings = useAsync(() => (user ? getMyBookings(user.id) : Promise.resolve([])), [user?.id]);
   const [aiTick, setAiTick] = useState(0);
@@ -281,9 +259,9 @@ export default function Me() {
     finally { setAiBusy(false); }
   }
   if (loading) return <div className="container section"><Loading /></div>;
-  if (!user) return <Navigate to="/join?next=/me" replace />;
+  if (!user) return <Navigate to="/login?next=/me" replace />;
 
-  if (!profile?.profile_done && !host && !chosen) return (<><Seo title="Welcome" noindex /><Chooser onTravel={() => setChosen(true)} /></>);
+  if (!profile?.profile_done && !host) return <Onboarding />;
 
   const current = tab || (profile?.profile_done ? 'overview' : 'profile');
   const upcoming = (trips.data || []).filter((t) => t.status === 'approved' && (!t.starts_at || new Date(t.starts_at) > new Date()));
@@ -304,8 +282,8 @@ export default function Me() {
 
   return (
     <>
-      <Seo title="Traveller dashboard" noindex />
-      <DashLayout role="traveller" subtitle={where ? `Travelling from ${where}` : 'Your matches, bookings and profile.'} items={items} current={current} onSelect={setTab}>
+      <Seo title="Traveler dashboard" noindex />
+      <DashLayout role="traveler" subtitle={where ? `Traveling from ${where}` : 'Your matches, bookings and profile.'} items={items} current={current} onSelect={setTab}>
         {current === 'overview' && <Overview matches={matches} bookings={bookings.data} go={go} hostMatches={hostMatches} ai={ai} />}
         {current === 'matches' && (
           !profile?.profile_done ? <p className="note">Finish your profile first so we can match you. <button className="btn--text btn" onClick={() => setTab('profile')}>Finish my profile</button></p>

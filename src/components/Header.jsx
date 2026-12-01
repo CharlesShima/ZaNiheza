@@ -11,7 +11,7 @@ export default function Header() {
     <header className="site-header">
       <div className="container header-inner">
         <Link to="/" className="brand" aria-label="ZaNiheza home"><Logo /></Link>
-        <nav className="nav" aria-label="Main">
+        <nav className="nav" aria-label="Top">
           <NavLink to="/trips">Trips</NavLink>
           <NavLink to="/hosts">Hosts</NavLink>
           <NavLink to="/community">Community</NavLink>
@@ -19,10 +19,7 @@ export default function Header() {
           {user ? (
             <NavLink to="/me" className={`nav-join${inDash ? ' active' : ''}`}>Dashboard</NavLink>
           ) : (
-            <>
-              <NavLink to="/login" className="nav-login">Log in</NavLink>
-              <NavLink to="/join" className="nav-join">Join</NavLink>
-            </>
+            <NavLink to="/login" className="nav-login nav-signin">Sign in</NavLink>
           )}
           {isStaff && <NavLink to="/admin">Admin</NavLink>}
         </nav>

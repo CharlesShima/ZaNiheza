@@ -97,3 +97,25 @@ export async function requestAiMatches() {
   if (!res.ok) { const err = new Error(body.error || 'AI matching is unavailable right now.'); err.status = res.status; throw err; }
   return body;
 }
+
+// ---------- Social: follows, traveler pages, "Going on" ----------
+export const getFollowCounts = (userId) =>
+  run(supabase.from('follow_counts').select('*').eq('user_id', userId).maybeSingle()).then((r) => r || { followers: 0, following: 0 });
+export const getMyFollowees = (userId) =>
+  run(supabase.from('follows').select('followee_id').eq('follower_id', userId)).then((rows) => new Set(rows.map((r) => r.followee_id)));
+export async function setFollow(me, target, on) {
+  const q = on
+    ? supabase.from('follows').insert({ follower_id: me, followee_id: target })
+    : supabase.from('follows').delete().eq('follower_id', me).eq('followee_id', target);
+  const { error } = await q;
+  if (error) throw error;
+}
+export const getTraveler = (slug) => run(supabase.from('public_members').select('*').eq('slug', slug).maybeSingle());
+export const getGoing = (userId) => run(supabase.from('public_going').select('*').eq('user_id', userId).order('starts_at'));
+export const getFollowedHosts = async (userId) => {
+  const ids = await run(supabase.from('follows').select('followee_id').eq('follower_id', userId));
+  if (!ids.length) return [];
+  return run(supabase.from('hosts').select('id, slug, name, photo_url, town, area, district').eq('status', 'approved').in('user_id', ids.map((r) => r.followee_id)));
+};
+export const getReviewsBy = (userId) =>
+  run(supabase.from('reviews').select('*, trip:trips(title, slug, town)').eq('user_id', userId).eq('status', 'published').order('created_at', { ascending: false }));

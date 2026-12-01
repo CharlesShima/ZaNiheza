@@ -14,3 +14,11 @@ export const IconUser = () => <svg {...S}><circle cx="12" cy="8" r="4" /><path d
 export const IconPin = () => <svg {...S}><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>;
 export const IconUsers = () => <svg {...S}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7" /><path d="M18 14a6 6 0 0 1 3.5 6" /></svg>;
 export const IconStar = () => <svg {...S}><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" /></svg>;
+export const IconPlane = () => <svg {...S}><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" /></svg>;
+export const IconMountain = () => <svg {...S}><path d="m3 20 6-11 4 7 2-3 6 7z" /><circle cx="17" cy="6" r="2" /></svg>;
+export const IconFork = () => <svg {...S}><path d="M4 3v8a3 3 0 0 0 3 3v7" /><path d="M7 3v6" /><path d="M10 3v8a3 3 0 0 1-3 3" /><path d="M17 21V3c-2.5 1-4 3.5-4 7v4h4" /></svg>;
+export const IconLandmark = () => <svg {...S}><path d="M3 21h18" /><path d="M5 21V10" /><path d="M19 21V10" /><path d="M9 21v-7h6v7" /><path d="m2 10 10-7 10 7z" /></svg>;
+export const IconGem = () => <svg {...S}><path d="M6 3h12l3 6-9 12L3 9z" /><path d="M3 9h18" /><path d="m9 3-1 6 4 12 4-12-1-6" /></svg>;
+export const IconCup = () => <svg {...S}><path d="M4 8h13v5a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" /><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" /><path d="M8 2v3" /><path d="M12 2v3" /></svg>;
+export const IconCamera = () => <svg {...S}><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="3.5" /></svg>;
+export const IconPlay = () => <svg {...S}><rect x="4" y="3" width="16" height="18" rx="3" /><path d="m10 9 5 3-5 3z" /></svg>;

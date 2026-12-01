@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
+import BottomNav from './components/BottomNav';
 import ErrorBoundary from './components/ErrorBoundary';
 import Home from './pages/Home';
 import Trips from './pages/Trips';
@@ -9,8 +10,8 @@ import TripDetail from './pages/TripDetail';
 import Hosts from './pages/Hosts';
 import HostProfile from './pages/HostProfile';
 import Community from './pages/Community';
-import Join from './pages/Join';
-import Login from './pages/Login';
+import TravelerProfile from './pages/TravelerProfile';
+import SignIn from './pages/SignIn';
 import Me from './pages/Me';
 import HostApply from './pages/HostApply';
 import Stories from './pages/Stories';
@@ -38,6 +39,7 @@ function PublicLayout() {
       <Header />
       <main id="main"><ErrorBoundary key={pathname}><Outlet /></ErrorBoundary></main>
       <Footer />
+      <BottomNav />
     </>
   );
 }
@@ -52,8 +54,9 @@ export default function App() {
         <Route path="hosts" element={<Hosts />} />
         <Route path="hosts/:slug" element={<HostProfile />} />
         <Route path="community" element={<Community />} />
-        <Route path="join" element={<Join />} />
-        <Route path="login" element={<Login />} />
+        <Route path="travelers/:slug" element={<TravelerProfile />} />
+        <Route path="join" element={<SignIn />} />
+        <Route path="login" element={<SignIn />} />
         <Route path="me" element={<Me />} />
         <Route path="host" element={<HostApply />} />
         <Route path="stories" element={<Stories />} />

@@ -11,7 +11,7 @@ export const CONTENT_DEFAULTS = {
   join_title: 'Join now — it’s free',
   join_text: 'Sign in with Google, answer 8 quick questions, and see the Trips matched for you.',
   host_title: 'Host a Trip',
-  host_text: 'Show travellers your town: food, walks, bikes, coffee, translation or content. Create a host profile, get vetted, then add your own Trips.',
+  host_text: 'Show travelers your town: food, walks, bikes, coffee, translation or content. Create a host profile, get vetted, then add your own Trips.',
   stories_title: 'Stories',
   stories_text: 'Every Trip becomes a Story: real photos, video and words from the people who were there.',
   pilots_title: 'Our First Trips',
@@ -20,8 +20,8 @@ export const CONTENT_DEFAULTS = {
 };
 
 export const SEO = {
-  title: 'ZaNiheza | AI Travel Community Connecting Travellers With African Youth Trips',
-  description: 'ZaNiheza is an AI travel community connecting travellers with youth-hosted Trips in Africa. Launching first in Rwanda: Kigali, Nyanza and Musanze. Join free.',
+  title: 'ZaNiheza | AI Travel Community Connecting Travelers With African Youth Trips',
+  description: 'ZaNiheza is an AI travel community connecting travelers with youth-hosted Trips in Africa. Launching first in Rwanda: Kigali, Nyanza and Musanze. Join free.',
 };
 
 export const THEMES = {
@@ -32,7 +32,7 @@ export const THEMES = {
 };
 
 export const TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
-export const INTERESTS = ['Food', 'Coffee', 'Walking', 'Biking', 'Photography & content', 'History', 'Music', 'Nature', 'Language exchange'];
+export const INTERESTS = ['Food', 'Coffee', 'Hiking', 'Walking', 'Biking', 'Photography & content', 'History', 'Culture', 'Music', 'Nature', 'Language exchange', 'Posh'];
 export const LANGUAGES = ['English', 'French', 'Kinyarwanda', 'Swahili', 'Arabic', 'Amharic', 'Yoruba', 'Igbo', 'Hausa', 'Somali', 'Portuguese', 'German', 'Spanish', 'Other'];
 export const HOST_TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
 export const VETTING_STEPS = [
@@ -61,7 +61,7 @@ export const GROUPS = [
 export const FAQ_DEFAULTS = [
   ['Where are you launching?', 'ZaNiheza is Africa’s Friendliest Travel Community, launching first in Rwanda for hosting: Kigali, Nyanza and Musanze first, then across Africa.'],
   ['How do I book?', 'On this site, instantly. Open a Trip, choose your seats and check out. No messages needed.'],
-  ['How do I join the community?', 'Tap Join now and sign in with Google (or email). Then join our WhatsApp Community from the Community section.'],
+  ['How do I join the community?', 'Tap Sign in, continue with Google or your email, and finish 3 quick steps. Your card then appears in the Community, where people can follow you.'],
   ['How do I host?', 'Join now, create a host profile, get vetted by ZaNiheza, then add your Trip.'],
   ['Are hosts vetted?', 'Yes. Every host sends an application, has a 15-minute call or coffee with us, and co-hosts their first Trip with ZaNiheza.'],
   ['How do I pay?', 'Securely with Stripe, right here on the site. (Our Stripe connection is being finalised.)'],

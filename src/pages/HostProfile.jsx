@@ -2,9 +2,13 @@ import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Loading, ReviewCard, Stars, TripCard } from '../components/Common';
+import FollowButton from '../components/FollowButton';
+import { getFollowCounts, getMembers } from '../lib/api';
+import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { useAsync } from '../lib/useAsync';
 import { getHost, getHostTrips, getReviews } from '../lib/api';
 import { initials } from '../lib/format';
+import { hostPlace } from '../lib/rwanda';
 import NotFound from './NotFound';
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
@@ -17,6 +21,9 @@ export default function HostProfile() {
   const trips = useAsync(() => (h ? getHostTrips(h.id) : Promise.resolve([])), [h?.id]);
   const reviews = useAsync(() => (h ? getReviews({ hostId: h.id }) : Promise.resolve([])), [h?.id]);
   const [shared, setShared] = useState('');
+  const [delta, setDelta] = useState(0);
+  const counts = useAsync(() => (h?.user_id ? getFollowCounts(h.user_id).catch(() => null) : Promise.resolve(null)), [h?.user_id]);
+  const self = useAsync(() => (h?.user_id ? getMembers().then((ms) => ms.find((x) => x.id === h.user_id) || null).catch(() => null) : Promise.resolve(null)), [h?.user_id]);
 
   if (host.loading) return <div className="container section"><Loading /></div>;
   if (!h || h.status !== 'approved') return <NotFound />;
@@ -40,14 +47,14 @@ export default function HostProfile() {
 
   return (
     <>
-      <Seo title={`${h.name}, host in ${h.town}`} description={h.bio || `${h.name} hosts youth-led ZaNiheza Trips in ${h.town}, Rwanda.`} image={h.photo_url}
+      <Seo title={`${h.name}, host in ${hostPlace(h)}`} description={h.bio || `${h.name} hosts youth-led ZaNiheza Trips in ${hostPlace(h)}, Rwanda.`} image={h.photo_url}
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Person', name: h.name, image: h.photo_url || undefined, homeLocation: h.town, url }} />
       <section className="host-hero">
         <div className="container host-hero__inner">
           {h.photo_url ? <img className="host-photo" src={h.photo_url} alt={h.name} /> : <span className="host-photo host-photo--empty" aria-hidden="true">{initials(h.name)}</span>}
           <div className="stack" style={{ gap: '.6rem', flex: '1 1 340px', minWidth: 0 }}>
             <h1 style={{ fontSize: 'clamp(2.2rem, 5vw, 3.4rem)', margin: 0 }}>{h.name}</h1>
-            <p className="lead" style={{ margin: 0, color: 'var(--ink)' }}>Hosts in <strong>{h.town}</strong>{from && <>, from <strong>{from}</strong></>}</p>
+            <p className="lead" style={{ margin: 0, color: 'var(--ink)' }}>Hosts in <strong>{hostPlace(h)}</strong>{from && <>, from <strong>{from}</strong></>}</p>
             <div className="chips">
               {hosted === 0 || !list.length
                 ? <span className="status-pill">New host — first Trip co-hosted by ZaNiheza</span>
@@ -55,7 +62,11 @@ export default function HostProfile() {
               <span className="status-pill status-pill--navy">Vetted by ZaNiheza</span>
             </div>
           </div>
-          <a href="#trips" className="btn btn--amber">See {first}’s Trips</a>
+          <div className="stack" style={{ gap: '.5rem', justifyItems: 'center' }}>
+            <a href="#trips" className="btn btn--amber">See {first}’s Trips</a>
+            <FollowButton userId={h.user_id} onChange={(d) => setDelta((x) => x + d)} />
+            {counts.data && <span className="small"><b>{Number(counts.data.followers) + delta}</b> followers</span>}
+          </div>
         </div>
       </section>
 
@@ -64,6 +75,8 @@ export default function HostProfile() {
           <div className="stack" style={{ gap: '1.75rem' }}>
             {h.bio && <p className="lead" style={{ margin: 0 }}>{h.bio}</p>}
             {h.languages?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>Speaks</h2><div className="chips">{h.languages.map((l) => <span key={l} className="chip">{l}</span>)}</div></div>)}
+            {(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label); return cats.length ? <div><h2 style={{ fontSize: '1.5rem' }}>Vibe</h2><div className="chips">{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div></div> : null; })()}
+            {self.data && (self.data.towns?.length > 0) && (<div><h2 style={{ fontSize: '1.5rem' }}>Also travels</h2><p className="muted" style={{ margin: '0 0 .5rem' }}>{first} explores too. Wants to see:</p><div className="chips">{self.data.towns.map((t) => <span key={t} className="chip chip--solid">{t}</span>)}</div></div>)}
             {h.formats?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>Hosts</h2><div className="chips">{h.formats.map((f) => <span key={f} className="chip">{f}</span>)}</div></div>)}
             {h.three_places?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>My town in 3 places</h2><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></div>)}
             <div id="trips" style={{ scrollMarginTop: 90 }}>
@@ -74,11 +87,21 @@ export default function HostProfile() {
             <div>
               <h2 style={{ fontSize: '1.5rem' }}>Reviews</h2>
               {list.length ? <div className="stack">{list.map((r) => <ReviewCard key={r.id} review={r} />)}</div>
-                : <div className="empty">No reviews yet. Only travellers who went on a Trip with {first} can leave one.</div>}
+                : <div className="empty">No reviews yet. Only travelers who went on a Trip with {first} can leave one.</div>}
             </div>
           </div>
           <aside className="stack">
             {h.availability && <div className="card"><h2 style={{ fontSize: '1.2rem' }}>Availability</h2><p style={{ margin: 0 }}>{h.availability}</p></div>}
+            <figure className="card" style={{ margin: 0, padding: 0, overflow: 'hidden' }}>
+              <iframe
+                title={`Map of ${hostPlace(h)}, Rwanda`}
+                src={`https://www.google.com/maps?q=${encodeURIComponent(`${(h.area || '').replace(/\s*\(.*\)$/, '')} ${h.district || h.town}, Rwanda`.trim())}&z=12&output=embed`}
+                style={{ width: '100%', height: 240, border: 0, display: 'block' }}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+              <figcaption className="small" style={{ padding: '.6rem .9rem' }}>{hostPlace(h)}, Rwanda</figcaption>
+            </figure>
             <div className="wa-box">
               <h3>Share {first}’s page</h3>
               <p style={{ margin: 0, overflowWrap: 'anywhere' }}>{url.replace(/^https?:\/\//, '')}</p>

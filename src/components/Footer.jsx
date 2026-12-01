@@ -20,7 +20,7 @@ export default function Footer() {
             <li><Link to="/stories">Stories</Link></li>
             <li><Link to="/host">Host a Trip</Link></li>
             <li><Link to="/umwimerere">Umwimerere private trips</Link></li>
-            <li><Link to="/about">The idea</Link></li>
+            <li><Link to="/about">About us</Link></li>
           </ul>
         </div>
         <div>
@@ -36,7 +36,7 @@ export default function Footer() {
       </div>
       <div className="container footer-base">
         <span>© {new Date().getFullYear()} ZaNiheza. Launching first in Rwanda, growing across Africa.</span>
-        <Link to="/admin/login">Team login</Link>
+        <span>zaniheza.com</span>
       </div>
     </footer>
   );

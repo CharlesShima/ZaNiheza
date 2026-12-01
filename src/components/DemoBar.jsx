@@ -14,7 +14,7 @@ export default function DemoBar() {
     <div className="demo-bar" role="note">
       <span>Preview with sample data. Nothing is sent or charged.</span>
       <button onClick={() => go(null, '/')}>As a visitor</button>
-      <button onClick={() => go('traveller', '/me')}>As a traveller</button>
+      <button onClick={() => go('traveler', '/me')}>As a traveler</button>
       <button onClick={() => go('admin', '/admin')}>As admin</button>
       <button className="plain" onClick={() => backend.resetDemo?.()}>Reset</button>
     </div>

@@ -73,7 +73,7 @@ export function HostFormats() {
   );
 }
 
-export const TravellerSteps = () => (
+export const TravelerSteps = () => (
   <ol className="steps">
     <li><span><strong>Join now</strong><span>Sign in with Google and create your profile.</span></span></li>
     <li><span><strong>Browse Trips</strong><span>See the Trips “Matched for you”, with the reasons why.</span></span></li>
@@ -87,7 +87,7 @@ export const HostSteps = () => (
     <li><span><strong>Join now</strong><span>Sign in with Google and create a host profile.</span></span></li>
     <li><span><strong>Get vetted by ZaNiheza</strong><span>Application, a 15-minute call or coffee, and your first Trip co-hosted.</span></span></li>
     <li><span><strong>Add a Trip</strong><span>ZaNiheza approves it and sets the final price.</span></span></li>
-    <li><span><strong>Host, get reviewed, get paid</strong><span>Travellers who went review you with photos.</span></span></li>
+    <li><span><strong>Host, get reviewed, get paid</strong><span>Travelers who went review you with photos.</span></span></li>
   </ol>
 );
 

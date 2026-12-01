@@ -85,7 +85,7 @@ export function ReviewCard({ review }) {
   return (
     <article className="review">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap' }}>
-        <strong>{review.reviewer_name || 'ZaNiheza traveller'}</strong>
+        <strong>{review.reviewer_name || 'ZaNiheza traveler'}</strong>
         <Stars value={review.rating} />
       </div>
       {review.body && <p style={{ margin: 0 }}>{review.body}</p>}

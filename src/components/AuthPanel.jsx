@@ -82,7 +82,7 @@ function GoogleButton({ next, onError }) {
 }
 
 // Sign in with Google (main route) or an email link (fallback). No passwords for members.
-export default function AuthPanel({ next = '/me' }) {
+export default function AuthPanel({ next = '/me', big = false }) {
   const { signInWithGoogle, signInWithEmail } = useAuth();
   const [email, setEmail] = useState('');
   const [msg, setMsg] = useState('');
@@ -106,15 +106,20 @@ export default function AuthPanel({ next = '/me' }) {
       {GOOGLE_CLIENT_ID ? (
         <GoogleButton next={next} onError={setMsg} />
       ) : (
-        <button type="button" className="btn btn--google btn--block" onClick={google}><GoogleG /> Continue with Google</button>
+        <button type="button" className={`btn btn--google btn--block ${big ? 'btn--big' : ''}`} onClick={google}><GoogleG /> Continue with Google</button>
       )}
-      <div className="or">or use your email</div>
+      <div className="or">or</div>
       <form className="form" onSubmit={byEmail}>
-        <label>Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <button className="btn btn--outline btn--block" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
+        <label>Your email
+          <span className={`input-icon ${big ? 'input-icon--big' : ''}`}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+            <input type="email" required autoComplete="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </span>
+        </label>
+        <button className={`btn btn--navy btn--block ${big ? 'btn--big' : ''}`} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
       </form>
       {msg && <p className="note" role="status" style={{ marginTop: '1rem' }}>{msg}</p>}
-      <p className="small" style={{ marginTop: '1rem' }}>Free to join. We never post anything for you.</p>
+      <p className="small center" style={{ marginTop: '1rem' }}>No password to remember. Free to join.</p>
     </div>
   );
 }

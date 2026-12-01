@@ -49,7 +49,7 @@ export default function InquiryForm({ subject = 'General', budgets = true }) {
         <label>Phone (optional)<input value={v.phone} onChange={set('phone')} autoComplete="tel" /></label>
         <label>Country<input value={v.country} onChange={set('country')} autoComplete="country-name" /></label>
         <label>Preferred start date<input type="date" min={new Date().toISOString().slice(0, 10)} value={v.travel_date} onChange={set('travel_date')} /></label>
-        <label>Travellers<input type="number" min="1" max="60" value={v.travelers} onChange={set('travelers')} /></label>
+        <label>Travelers<input type="number" min="1" max="60" value={v.travelers} onChange={set('travelers')} /></label>
         {budgets && (
           <label className="span-2">Budget per person
             <select value={v.budget} onChange={set('budget')}>

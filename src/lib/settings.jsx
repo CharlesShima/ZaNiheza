@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS = {
   hero_position: 'center 30%',
   hero_title: 'Africa’s Friendliest Travel Community',
   hero_subtitle: 'Youth-hosted Trips, launching first in Rwanda. Lunch, tours, translation & content — with local young people who love their town. Kigali + small towns first, Africa from there.',
-  about_text: 'ZaNiheza is Africa’s Friendliest Travel Community: a community of young travellers and the local youth who host them. We are launching first in Rwanda for hosting, in Kigali, Nyanza and Musanze, and growing across Africa from there.',
+  about_text: 'ZaNiheza is Africa’s Friendliest Travel Community: a community of young travelers and the local youth who host them. We are launching first in Rwanda for hosting, in Kigali, Nyanza and Musanze, and growing across Africa from there.',
   email: 'muraho@zaniheza.com',
   whatsapp: '250787426884',
   phone: '+250 787 426 884',
