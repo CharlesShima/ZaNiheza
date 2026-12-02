@@ -8,20 +8,43 @@ const clean = (v, n = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(
 
 const SYSTEM = `You match travelers with youth-hosted Trips and local hosts for ZaNiheza, Africa's Friendliest Travel Community, launching first in Rwanda.
 Use ONLY the data given. Never invent facts about a Trip, host or traveler.
-Return JSON only, no other text, in exactly this shape:
-{"trips":[{"id":"<trip id>","score":0-100,"reasons":["...","..."]}],"hosts":[{"id":"<host id>","score":0-100,"reasons":["...","..."]}]}
+Always answer by calling the save_matches tool. If nothing fits, call it with empty lists.
 Rules:
 - Include at most 6 trips and 6 hosts, only those scoring 40 or more, best first.
 - 2 or 3 reasons each, written to the traveler ("You..."), max 15 words, plain and specific, grounded in shared towns, dates, interests, languages, formats, places or content goals.
 - Dates matter: a Trip outside the traveler's dates in Rwanda should score low unless they gave no dates.
 - Warm, friendly tone. No emojis. No marketing exaggeration.`;
 
+// Claude must answer by filling in this form, so the reply is always structured
+const MATCH_ITEM = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', description: 'The exact id from the data given' },
+    score: { type: 'integer', minimum: 0, maximum: 100 },
+    reasons: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 3 },
+  },
+  required: ['id', 'score', 'reasons'],
+};
+const TOOL = {
+  name: 'save_matches',
+  description: 'Save the best Trip and host matches for this traveler.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      trips: { type: 'array', items: MATCH_ITEM, maxItems: 6 },
+      hosts: { type: 'array', items: MATCH_ITEM, maxItems: 6 },
+    },
+    required: ['trips', 'hosts'],
+  },
+};
+
+// Backup: if a plain-text answer ever comes back, pull the JSON out of it
 function extractJson(text) {
   const t = String(text || '').replace(/```json|```/g, '').trim();
   const start = t.indexOf('{');
   const end = t.lastIndexOf('}');
-  if (start < 0 || end < 0) throw new Error('No JSON in AI reply');
-  return JSON.parse(t.slice(start, end + 1));
+  if (start < 0 || end <= start) return null;
+  try { return JSON.parse(t.slice(start, end + 1)); } catch { return null; }
 }
 
 function tidy(list, validIds) {
@@ -84,25 +107,34 @@ export default async (req) => {
     })),
   };
 
-  let parsed;
+  let parsed = null;
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 2000,
+        max_tokens: 4000,
         system: SYSTEM,
+        tools: [TOOL],
+        tool_choice: { type: 'tool', name: 'save_matches' },
         messages: [{ role: 'user', content: `Match this traveler.\n\n${JSON.stringify(payload)}` }],
       }),
     });
-    const body = await res.json();
-    if (!res.ok) return json(502, { error: `AI service error: ${body?.error?.message || res.status}` });
-    const text = (body.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
-    parsed = extractJson(text);
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      console.error('ai-match: Anthropic error', res.status, body?.error?.message);
+      return json(200, { trips: [], hosts: [], fallback: true, note: 'AI matching is busy right now; showing standard matches.' });
+    }
+    const blocks = Array.isArray(body.content) ? body.content : [];
+    const call = blocks.find((b) => b.type === 'tool_use' && b.name === 'save_matches');
+    parsed = call?.input || extractJson(blocks.filter((b) => b.type === 'text').map((b) => b.text).join('\n'));
+    if (!parsed) console.error('ai-match: no structured reply', body.stop_reason, JSON.stringify(blocks).slice(0, 500));
   } catch (err) {
-    return json(502, { error: `AI matching failed: ${err.message}` });
+    console.error('ai-match: request failed', err.message);
   }
+  // Never show travelers an error: the dashboard falls back to rule-based matches
+  if (!parsed) return json(200, { trips: [], hosts: [], fallback: true, note: 'AI matching is busy right now; showing standard matches.' });
 
   const tripMatches = tidy(parsed.trips, new Set(tripList.map((t) => t.id)));
   const hostMatches = tidy(parsed.hosts, new Set(hostList.map((h) => h.id)));
