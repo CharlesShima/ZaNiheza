@@ -32,32 +32,22 @@ Hidden items to include: `public/_redirects`, `netlify/` folder.
 ### 3b. Show zaniheza.com on the Google screen (free)
 In Netlify add `VITE_GOOGLE_CLIENT_ID` = your Google Client ID (not secret), and in Supabase > Google provider paste the same ID into "Client IDs". Redeploy.
 
-### 4. Stripe payments
-1. dashboard.stripe.com (start in **Test mode**). Developers > API keys: copy the **Secret key** (`sk_test_…`).
-2. Developers > Webhooks > Add endpoint: `https://zaniheza.com/.netlify/functions/stripe-webhook`
-   Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`. Copy the **Signing secret** (`whsec_…`).
-3. Netlify > Project configuration > Environment variables, add:
+### 4. Bookings and payments
+Online payment comes later (Urubuto Pay, Stripe or both). Until then, paid Trips, paid events and Book-me time show **Request to book**:
+1. The request appears in Admin > Bookings with status `requested`.
+2. Confirm it with the traveler and collect payment (for example mobile money).
+3. Set the status to `paid`. That takes the seats, records a manual payment and opens the Trip chat link.
+Free events need nothing: travelers tap “I’m in” and show as `going`.
 
-| Key | Value | Secret? |
-|---|---|---|
-| `STRIPE_SECRET_KEY` | sk_test_… (later sk_live_…) | Yes |
-| `STRIPE_WEBHOOK_SECRET` | whsec_… | Yes |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase > Project Settings > API Keys > service_role (Legacy tab) | Yes |
-| `VITE_STRIPE_ENABLED` | `true` | No |
-| `SITE_URL` | `https://zaniheza.com` | No |
-
-Keep your existing `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SITE_URL`, `VITE_WEB3FORMS_KEY`.
-4. Deploys > Trigger deploy > Clear cache and deploy site.
-5. Test: Admin > Trips > set a price on a Trip > open it on the site > Book instantly > pay with card `4242 4242 4242 4242`, any future date, any CVC. Check Admin > Bookings shows “paid” and the seats went up.
-6. When happy, switch Stripe to Live mode and replace the two Stripe values with live ones (and create the webhook again in Live mode).
-
-Prices are per person in the Trip’s currency. RWF works too (Stripe treats it as a whole-number currency; the code handles that).
+Netlify keys still needed: `SUPABASE_SERVICE_ROLE_KEY` (secret) and `SITE_URL` = `https://zaniheza.com`. The old `STRIPE_*` and `VITE_STRIPE_ENABLED` keys are no longer used and can be deleted.
 
 ### 5. Fill in content (Admin)
 - Website settings & text: paste the WhatsApp Community invite link (it appears once, in Community First). Edit any page text.
 - Trips: confirm hosts and prices as they’re agreed. Add the chat link per Trip under “Trip chat links”.
 - Hosts: vet applications (15-minute call/coffee), then set status to approved.
-- Stories: after each pilot, add real photos, video link and quotes, then set status to published.
+- Events: approve public events from hosts. Link-only events from verified hosts are live straight away; set one to cancelled to switch it off.
+- Book-me rates: approve each host's hourly, half-day and full-day prices.
+- Feed posts: hide anything that breaks the community rules.
 
 ## Accounts update (log in, two dashboards, host pages with names)
 Run in Supabase > SQL Editor, in this order (each is safe to run again):
