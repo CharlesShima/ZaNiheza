@@ -17,7 +17,7 @@ export default function Footer() {
           <h2 className="footer-title">Explore</h2>
           <ul className="footer-list">
             <li><Link to="/trips">Browse Trips</Link></li>
-            <li><Link to="/stories">Stories</Link></li>
+            <li><Link to="/feed">Feed and events</Link></li>
             <li><Link to="/host">Host a Trip</Link></li>
             <li><Link to="/umwimerere">Umwimerere private trips</Link></li>
             <li><Link to="/about">About us</Link></li>

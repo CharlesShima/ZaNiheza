@@ -44,12 +44,14 @@ function Layout() {
           {isAdmin && link('/admin/team', 'Team')}
           <span className="side-group">Community</span>
           {link('/admin/trips', 'Trips')}
+          {link('/admin/events', 'Events')}
+          {link('/admin/host_rates', 'Book-me rates')}
           {link('/admin/bookings', 'Bookings')}
           {link('/admin/trip_private', 'Trip chat links')}
-          {link('/admin/stories', 'Stories')}
+          {link('/admin/posts', 'Feed posts')}
           {link('/admin/reviews', 'Reviews')}
           {link('/admin/faqs', 'FAQ')}
-          <span className="side-group">Private (Umwimerere)</span>
+          <span className="side-group">Umwimerere private tours</span>
           {link('/admin/inquiries', 'Enquiries')}
           {link('/admin/packages', 'Packages')}
           {link('/admin/departures', 'Dates')}
@@ -77,7 +79,7 @@ export default function AdminApp() {
       <Route element={<RequireStaff><Layout /></RequireStaff>}>
         <Route index element={<Dashboard />} />
         <Route path="inquiries" element={<Inquiries />} />
-        {['trips', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
+        {['trips', 'events', 'host_rates', 'posts', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
           <Route key={k} path={k} element={<CrudManager key={k} config={CONFIGS[k]} />} />
         ))}
         <Route path="settings" element={<RequireStaff adminOnly><Settings /></RequireStaff>} />

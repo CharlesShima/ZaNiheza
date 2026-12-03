@@ -9,7 +9,7 @@ import { Avatar, Loading, Pick, TripCard } from '../components/Common';
 import { useAuth } from '../lib/auth';
 import { supabase, uploadImage } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
-import { getAiMatches, getChatLink, getHosts, getMyBookings, getMyReviews, getTrips, requestAiMatches } from '../lib/api';
+import { cancelMyBooking, getAiMatches, getChatLink, getHosts, getMyBookings, getMyReviews, getTrips, requestAiMatches } from '../lib/api';
 import { bestTripMatches } from '../lib/match';
 import { hostPlace } from '../lib/rwanda';
 import { INTERESTS, LANGUAGES, TOWNS, TRAVEL_STYLES } from '../lib/content';
@@ -119,6 +119,16 @@ function ReviewForm({ booking, onDone }) {
   );
 }
 
+const BOOKING_STATUS = {
+  requested: 'Request sent', confirmed: 'Confirmed: awaiting payment', going: 'You’re in', paid: 'Paid',
+  pending: 'Awaiting payment', refunded: 'Refunded',
+};
+function bookingTitle(b) {
+  if (b.kind === 'event') return { title: b.event?.title || 'Event', href: b.event ? `/events/${b.event.slug}` : null, when: b.event?.starts_at, where: b.event?.place || b.event?.town };
+  if (b.kind === 'host_time') return { title: `Book ${b.host?.name || 'a host'}${b.hours ? `, ${b.hours} h` : ''}`, href: b.host ? `/hosts/${b.host.slug}` : null, when: b.starts_at, where: '' };
+  return { title: b.trip?.title || 'Trip', href: b.trip ? `/trips/${b.trip.slug}` : null, when: b.trip?.starts_at, where: b.trip?.town };
+}
+
 function Bookings() {
   const { user } = useAuth();
   const [tick, setTick] = useState(0);
@@ -128,38 +138,51 @@ function Bookings() {
   const [reviewing, setReviewing] = useState(null);
 
   useEffect(() => {
-    (bookings.data || []).filter((b) => b.status === 'paid').forEach(async (b) => {
+    (bookings.data || []).filter((b) => b.status === 'paid' && b.trip_id).forEach(async (b) => {
       const row = await getChatLink(b.trip_id).catch(() => null);
       setChats((c) => ({ ...c, [b.trip_id]: row?.chat_link || null }));
     });
   }, [bookings.data]);
 
+  async function cancel(id) {
+    await cancelMyBooking(id).catch(() => {});
+    setTick((t) => t + 1);
+  }
+
   if (bookings.loading) return <Loading />;
   const list = (bookings.data || []).filter((b) => b.status !== 'cancelled');
-  if (!list.length) return <div className="empty"><strong>No bookings yet</strong><Link to="/trips">Browse Trips</Link> and book your first seat.</div>;
+  if (!list.length) return <div className="empty"><strong>No bookings yet</strong><Link to="/trips">Browse Trips</Link> or see what’s on in the <Link to="/feed">Feed</Link>.</div>;
   const done = new Set((reviewed.data || []).map((r) => r.trip_id));
 
   return (
     <div className="stack">
       {list.map((b) => {
-        const past = b.trip?.starts_at && new Date(b.trip.starts_at) < new Date();
+        const t = bookingTitle(b);
+        const past = t.when && new Date(t.when) < new Date();
+        const live = b.status === 'paid' || b.status === 'going';
         return (
           <article key={b.id} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
               <div>
-                <h3 style={{ margin: 0 }}><Link to={`/trips/${b.trip?.slug}`}>{b.trip?.title}</Link></h3>
-                <span className="small">{b.trip?.town}, {formatDate(b.trip?.starts_at)}. {b.seats} seat{b.seats > 1 ? 's' : ''}, {formatPrice(b.amount_total, b.currency)}</span>
+                <h3 style={{ margin: 0 }}>{t.href ? <Link to={t.href}>{t.title}</Link> : t.title}</h3>
+                <span className="small">{[t.where, formatDate(t.when)].filter(Boolean).join(', ')}. {b.seats} {b.kind === 'trip' ? `seat${b.seats > 1 ? 's' : ''}` : `${b.seats > 1 ? 'people' : 'person'}`}{b.amount_total ? `, ${formatPrice(b.amount_total, b.currency)}` : ''}</span>
               </div>
-              <span className={`status-pill ${b.status === 'paid' ? 'status-pill--live' : ''}`}>{b.status === 'paid' ? 'Confirmed' : b.status === 'pending' ? 'Awaiting payment' : b.status}</span>
+              <span className={`status-pill ${live ? 'status-pill--live' : ''}`}>{BOOKING_STATUS[b.status] || b.status}</span>
             </div>
-            {b.status === 'paid' && !past && (
+            {(b.status === 'requested' || b.status === 'confirmed') && (
+              <p className="small" style={{ margin: '.75rem 0 0' }}>We’ll confirm your place and send you how to pay. <button type="button" className="link-btn small" onClick={() => cancel(b.id)}>Cancel request</button></p>
+            )}
+            {b.status === 'going' && !past && (
+              <p className="small" style={{ margin: '.75rem 0 0' }}>See you there. <button type="button" className="link-btn small" onClick={() => cancel(b.id)}>I can’t make it</button></p>
+            )}
+            {b.kind === 'trip' && b.status === 'paid' && !past && (
               <p style={{ margin: '.75rem 0 0' }}>{chats[b.trip_id] ? <a className="btn btn--navy btn--small" href={chats[b.trip_id]} target="_blank" rel="noreferrer">Open your Trip chat</a> : <span className="small">Your Trip chat link appears here soon.</span>}</p>
             )}
-            {b.status === 'paid' && past && !done.has(b.trip_id) && (
-              reviewing === b.id ? <ReviewForm booking={b} onDone={() => { setReviewing(null); setTick((t) => t + 1); }} />
+            {b.kind === 'trip' && b.status === 'paid' && past && !done.has(b.trip_id) && (
+              reviewing === b.id ? <ReviewForm booking={b} onDone={() => { setReviewing(null); setTick((x) => x + 1); }} />
                 : <button className="btn btn--amber btn--small" style={{ marginTop: '.75rem' }} onClick={() => setReviewing(b.id)}>Review your host</button>
             )}
-            {done.has(b.trip_id) && <p className="small" style={{ margin: '.75rem 0 0' }}>Thanks for your review.</p>}
+            {b.kind === 'trip' && done.has(b.trip_id) && <p className="small" style={{ margin: '.75rem 0 0' }}>Thanks for your review.</p>}
           </article>
         );
       })}
@@ -201,7 +224,7 @@ function Overview({ matches, bookings, go, hostMatches, ai }) {
         </div>
         <div className="card">
           <h2 style={{ fontSize: '1.3rem' }}>Community</h2>
-          <p className="muted">Meet members, find your interest group and read Stories from real Trips.</p>
+          <p className="muted">Meet members, follow hosts, and see what’s on in the Feed.</p>
           <Link className="btn btn--outline btn--small" to="/community">Open the Community</Link>
         </div>
       </div>
@@ -243,7 +266,7 @@ function Overview({ matches, bookings, go, hostMatches, ai }) {
 
 export default function Me() {
   const { user, profile, host, loading } = useAuth();
-  const [tab, setTab] = useState(null);
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab'));
   const trips = useAsync(() => getTrips(), []);
   const bookings = useAsync(() => (user ? getMyBookings(user.id) : Promise.resolve([])), [user?.id]);
   const [aiTick, setAiTick] = useState(0);

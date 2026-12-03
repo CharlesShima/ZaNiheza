@@ -56,7 +56,7 @@ export default function Dashboard() {
       <div className="quick">
         <Link className="btn btn--navy" to="/admin/trips">Approve or price Trips</Link>
         <Link className="btn btn--outline" to="/admin/hosts">Vet hosts</Link>
-        <Link className="btn btn--outline" to="/admin/stories">Publish a Story</Link>
+        <Link className="btn btn--outline" to="/admin/events">Review events</Link>
         <Link className="btn btn--outline" to="/admin/settings">Edit page text</Link>
       </div>
     </div>

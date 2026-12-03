@@ -15,11 +15,14 @@ export default function Header() {
           <NavLink to="/trips">Trips</NavLink>
           <NavLink to="/hosts">Hosts</NavLink>
           <NavLink to="/community">Community</NavLink>
-          <NavLink to="/stories">Stories</NavLink>
+          <NavLink to="/feed">Feed</NavLink>
           {user ? (
             <NavLink to="/me" className={`nav-join${inDash ? ' active' : ''}`}>Dashboard</NavLink>
           ) : (
-            <NavLink to="/login" className="nav-login nav-signin">Sign in</NavLink>
+            <>
+              <NavLink to="/login" className="nav-plain">Sign in</NavLink>
+              <NavLink to="/join" className="nav-login nav-signin">Join free</NavLink>
+            </>
           )}
           {isStaff && <NavLink to="/admin">Admin</NavLink>}
         </nav>

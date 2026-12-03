@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import BottomNav from './components/BottomNav';
@@ -14,13 +14,19 @@ import TravelerProfile from './pages/TravelerProfile';
 import SignIn from './pages/SignIn';
 import Me from './pages/Me';
 import HostApply from './pages/HostApply';
-import Stories from './pages/Stories';
-import StoryDetail from './pages/StoryDetail';
+import Feed from './pages/Feed';
+import EventDetail from './pages/EventDetail';
 import Umwimerere from './pages/Umwimerere';
 import About from './pages/About';
 import Contact from './pages/Contact';
 import BookingResult from './pages/BookingResult';
 import NotFound from './pages/NotFound';
+
+// /host/olivier (singular) also works: it goes to /hosts/olivier
+function HostRedirect() {
+  const { slug } = useParams();
+  return <Navigate to={`/hosts/${slug}`} replace />;
+}
 
 const AdminApp = lazy(() => import('./admin/AdminApp'));
 
@@ -59,8 +65,10 @@ export default function App() {
         <Route path="login" element={<SignIn />} />
         <Route path="me" element={<Me />} />
         <Route path="host" element={<HostApply />} />
-        <Route path="stories" element={<Stories />} />
-        <Route path="stories/:slug" element={<StoryDetail />} />
+        <Route path="host/:slug" element={<HostRedirect />} />
+        <Route path="feed" element={<Feed />} />
+        <Route path="events/:slug" element={<EventDetail />} />
+        <Route path="stories/*" element={<Navigate to="/feed" replace />} />
         <Route path="umwimerere" element={<Umwimerere />} />
         <Route path="about" element={<About />} />
         <Route path="contact" element={<Contact />} />
@@ -70,7 +78,7 @@ export default function App() {
         <Route path="experiences/umwimerere" element={<Navigate to="/umwimerere" replace />} />
         <Route path="experiences/:slug" element={<Navigate to="/trips" replace />} />
         <Route path="packages/*" element={<Navigate to="/trips" replace />} />
-        <Route path="reels/*" element={<Navigate to="/stories" replace />} />
+        <Route path="reels/*" element={<Navigate to="/feed" replace />} />
         <Route path="*" element={<NotFound />} />
       </Route>
       <Route path="admin/*" element={<ErrorBoundary><Suspense fallback={<p className="container section">Loading…</p>}><AdminApp /></Suspense></ErrorBoundary>} />

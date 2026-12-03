@@ -116,10 +116,10 @@ export default function AuthPanel({ next = '/me', big = false }) {
             <input type="email" required autoComplete="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           </span>
         </label>
-        <button className={`btn btn--navy btn--block ${big ? 'btn--big' : ''}`} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
+        <button className={`btn btn--navy btn--block ${big ? 'btn--big' : ''}`} disabled={busy}>{busy ? 'Sending…' : 'Email me a link to continue'}</button>
       </form>
       {msg && <p className="note" role="status" style={{ marginTop: '1rem' }}>{msg}</p>}
-      <p className="small center" style={{ marginTop: '1rem' }}>No password to remember. Free to join.</p>
+      <p className="small center" style={{ marginTop: '1rem' }}>No password to remember. Free to join; you only pay when you book.</p>
     </div>
   );
 }

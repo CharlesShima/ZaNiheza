@@ -1,8 +1,8 @@
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import AuthPanel from '../components/AuthPanel';
 import { useAuth } from '../lib/auth';
-import { IconPin, IconSparkle, IconUsers } from '../components/Icons';
+import { IconCheck } from '../components/Icons';
 
 // One sign-in for everyone, new or returning. Choosing traveler or host happens in onboarding.
 export default function SignIn() {
@@ -22,19 +22,20 @@ export default function SignIn() {
           </picture>
           <div className="signin-art__text">
             <h1>Africa’s Friendliest <em>Travel Community</em></h1>
-            <div className="signin-badges">
-              <span><IconPin />Youth-hosted Trips</span>
-              <span><IconSparkle />AI matching</span>
-              <span><IconUsers />A real community</span>
-            </div>
+            <p className="signin-kicker">When you join</p>
+            <ul className="signin-benefits">
+              <li><IconCheck /><span><b>Meet locals who share your interests</b>AI matches you with verified youth hosts.</span></li>
+              <li><IconCheck /><span><b>Go together</b>Small-group Trips and events, or book a host by the hour.</span></li>
+              <li><IconCheck /><span><b>Find your people before you land</b>See who’s traveling on your dates and follow them.</span></li>
+            </ul>
           </div>
         </section>
         <section className="signin-panel">
           <div className="signin-box">
-            <h2>Muraho!</h2>
-            <p className="muted">Sign in or join in one step. New and returning members use the same button.</p>
+            <p className="signin-kicker signin-kicker--ink">Muraho!</p>
+            <h2>Join free or sign in</h2>
+            <p className="muted">New here? This creates your account. Been here before? It signs you in. Same button either way.</p>
             <AuthPanel key={next} next={next} big />
-            <p className="small center" style={{ margin: 0, borderTop: '1px solid var(--line)', paddingTop: '1rem' }}>ZaNiheza team? <Link to="/admin/login">Team login</Link></p>
           </div>
         </section>
       </div>

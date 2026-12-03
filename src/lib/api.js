@@ -24,8 +24,58 @@ export function getReviews({ hostId, limit, withPhotos } = {}) {
   return run(q).then((rows) => (withPhotos ? rows.filter((r) => r.photos?.length) : rows));
 }
 
-export const getStories = () => run(supabase.from('stories').select('*').in('status', ['coming_soon', 'published']).order('sort_order'));
-export const getStory = (slug) => run(supabase.from('stories').select('*, trip:trips(slug, title, theme)').eq('slug', slug).maybeSingle());
+// ---------- Events and the Feed ----------
+const EVENT_FIELDS = '*, host:hosts!events_host_id_fkey(id, slug, name, photo_url, town, user_id), organizer:organizers!events_organizer_id_fkey(id, slug, name, logo_url, town)';
+export function getEvents({ limit } = {}) {
+  if (!isConfigured) return Promise.resolve([]);
+  let q = supabase.from('events').select(EVENT_FIELDS).eq('status', 'approved').eq('visibility', 'public')
+    .gte('starts_at', new Date().toISOString()).order('starts_at', { ascending: true });
+  if (limit) q = q.limit(limit);
+  return run(q);
+}
+export const getEvent = (slug) => run(supabase.from('events').select(EVENT_FIELDS).eq('slug', slug).maybeSingle());
+// A link-only event, opened with its invite code. Adds the host or organizer details.
+export async function getEventByInvite(slug, token) {
+  const rows = await run(supabase.rpc('event_by_invite', { p_slug: slug, p_token: token }));
+  const e = rows?.[0];
+  if (!e) return null;
+  if (e.host_id) e.host = await run(supabase.from('hosts').select('id, slug, name, photo_url, town, user_id').eq('id', e.host_id).maybeSingle()).catch(() => null);
+  if (e.organizer_id) e.organizer = await run(supabase.from('organizers').select('id, slug, name, logo_url, town').eq('id', e.organizer_id).maybeSingle()).catch(() => null);
+  return e;
+}
+export const getMyEventBooking = (eventId, userId) =>
+  run(supabase.from('bookings').select('id, status, seats').eq('event_id', eventId).eq('user_id', userId)
+    .in('status', ['going', 'requested', 'confirmed', 'paid']).maybeSingle());
+export const joinEvent = (eventId, people = 1, token = null) =>
+  run(supabase.rpc('join_event', { p_event: eventId, p_people: people, p_token: token }));
+export const requestTrip = (tripId, seats, note = null) =>
+  run(supabase.rpc('request_trip', { p_trip: tripId, p_seats: seats, p_note: note }));
+export const cancelMyBooking = (bookingId) => run(supabase.rpc('cancel_my_booking', { p_booking: bookingId }));
+
+// Feed posts, with each author's public card (first name, photo) and whether they host
+export async function getPosts(limit = 40) {
+  if (!isConfigured) return [];
+  const posts = await run(supabase.from('posts')
+    .select(`*, event:events!posts_event_id_fkey(${EVENT_FIELDS}), trip:trips!posts_trip_id_fkey(slug, title, town, starts_at)`)
+    .eq('status', 'published').order('created_at', { ascending: false }).limit(limit));
+  const ids = [...new Set(posts.map((p) => p.author_id))];
+  if (!ids.length) return posts;
+  const [members, hosts] = await Promise.all([
+    run(supabase.from('public_members').select('id, first_name, avatar_url, slug, home_city, country').in('id', ids)).catch(() => []),
+    run(supabase.from('hosts').select('user_id, name, slug, photo_url, town').eq('status', 'approved').in('user_id', ids)).catch(() => []),
+  ]);
+  const m = Object.fromEntries(members.map((x) => [x.id, x]));
+  const h = Object.fromEntries(hosts.map((x) => [x.user_id, x]));
+  return posts.filter((p) => p.kind !== 'event_share' || p.event).map((p) => ({ ...p, member: m[p.author_id] || null, hostOf: h[p.author_id] || null }));
+}
+export async function createPost(userId, values) {
+  const { error } = await supabase.from('posts').insert({ author_id: userId, ...values });
+  if (error) throw error;
+}
+export async function deletePost(id) {
+  const { error } = await supabase.from('posts').delete().eq('id', id);
+  if (error) throw error;
+}
 
 export const getFaqs = () => run(supabase.from('faqs').select('*').eq('is_published', true).order('sort_order'));
 export const getMembers = (limit) => {
@@ -35,26 +85,13 @@ export const getMembers = (limit) => {
 };
 
 export const getMyBookings = (userId) =>
-  run(supabase.from('bookings').select('*, trip:trips(id, slug, title, town, starts_at, ends_at)').eq('user_id', userId).order('created_at', { ascending: false }));
+  run(supabase.from('bookings')
+    .select('*, trip:trips(id, slug, title, town, starts_at, ends_at), event:events!bookings_event_id_fkey(id, slug, title, town, place, starts_at), host:hosts!bookings_host_id_fkey(id, slug, name)')
+    .eq('user_id', userId).order('created_at', { ascending: false }));
 export const getMyReviews = (userId) => run(supabase.from('reviews').select('trip_id').eq('user_id', userId));
 export const getHostBookings = () =>
   run(supabase.from('host_trip_bookings').select('*').order('starts_at', { ascending: true }));
 export const getChatLink = (tripId) => run(supabase.from('trip_private').select('chat_link').eq('trip_id', tripId).maybeSingle());
-
-export async function startCheckout(tripId, seats) {
-  if (demoCheckout) return demoCheckout(tripId, seats);
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error('Please join or sign in to book.');
-  const res = await fetch('/.netlify/functions/create-checkout', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ tripId, seats }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body.url) throw new Error(body.error || 'Checkout could not start. Please try again.');
-  window.location.href = body.url;
-}
 
 // Inquiries go through the submit-inquiry function (captcha + bot checks), never straight to the database
 export async function sendInquiry(values, { token = '', website = '', elapsedMs = 0 } = {}) {
@@ -82,7 +119,6 @@ export async function sendInquiry(values, { token = '', website = '', elapsedMs 
   }
 }
 
-export const STRIPE_ON = import.meta.env.VITE_STRIPE_ENABLED === 'true' || Boolean(demoCheckout);
 
 // ---------- AI matching ----------
 export const getAiMatches = (userId) => run(supabase.from('ai_matches').select('*').eq('user_id', userId).order('score', { ascending: false }));

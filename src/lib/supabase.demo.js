@@ -200,6 +200,7 @@ export async function demoSignIn(who) {
 export const isConfigured = true;
 export const supabase = {
   from: (table) => new Query(table),
+  rpc: async () => ({ data: null, error: { message: 'Not available in the preview.' } }),
   auth: {
     getSession: async () => ({ data: { session } }),
     onAuthStateChange: (fn) => { listeners.add(fn); return { data: { subscription: { unsubscribe: () => listeners.delete(fn) } } }; },

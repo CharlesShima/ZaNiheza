@@ -7,7 +7,7 @@ import { Faq, HostRule, HostSteps, InterestGroups, KigaliVideo, TravelerSteps } 
 import { useSettings, useContent } from '../lib/settings';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
-import { getMembers, getReviews, getStories, getTrips } from '../lib/api';
+import { getMembers, getReviews, getTrips } from '../lib/api';
 import { matchedTrips } from '../lib/match';
 import { THEMES } from '../lib/content';
 import { SEO } from '../lib/content';
@@ -36,7 +36,6 @@ export default function Home() {
     const target = params.get('join') ? 'join' : params.get('host') ? 'host' : null;
     if (target) document.getElementById(target)?.scrollIntoView();
   }, [authLoading, params]);
-  const stories = useAsync(getStories, []);
   const members = useAsync(() => getMembers(200), []);
   const reviews = useAsync(() => getReviews({ limit: 12, withPhotos: true }), []);
   const custom = settings.hero_image_url;
@@ -102,12 +101,7 @@ export default function Home() {
               ) : (
                 <div className="empty"><strong>No reviews yet</strong>Reviews with photos appear here after our first Trips. Only travelers who went can review.</div>
               )}
-              <h3 className="subhead">Stories wall</h3>
-              <div className="chips">
-                {(stories.data || []).slice(0, 3).map((s) => <Link key={s.id} className="chip" to={`/stories/${s.slug}`}>{s.title}</Link>)}
-                <Link className="chip" to="/stories">All Stories</Link>
-              </div>
-              <p style={{ marginTop: '1.25rem', marginBottom: 0 }}><Link to="/community" className="link-arrow">Open the Community</Link></p>
+              <p style={{ marginTop: '1.25rem', marginBottom: 0, display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}><Link to="/community" className="link-arrow">Open the Community</Link><Link to="/feed" className="link-arrow">See what’s on in the Feed</Link></p>
             </div>
             <div className="stack">
               <KigaliVideo />

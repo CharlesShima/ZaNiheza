@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { IconHome, IconPin, IconPlay, IconUser, IconUsers } from './Icons';
+import { IconFeed, IconHome, IconPin, IconUser, IconUsers } from './Icons';
 
 // Phones only: one app-style menu at the bottom of every page
 export default function BottomNav() {
@@ -11,7 +11,7 @@ export default function BottomNav() {
     ['/trips', 'Trips', <IconPin key="i" />],
     ['/hosts', 'Hosts', <IconHome key="i" />],
     ['/community', 'Community', <IconUsers key="i" />],
-    ['/stories', 'Stories', <IconPlay key="i" />],
+    ['/feed', 'Feed', <IconFeed key="i" />],
   ];
   return (
     <nav className="bottom-nav" aria-label="Main">
