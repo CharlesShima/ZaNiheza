@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import PhotoField from '../components/PhotoField';
 import GalleryField from '../components/GalleryField';
@@ -8,6 +8,7 @@ import Onboarding from './Onboarding';
 import { IconHome, IconSparkle, IconTicket, IconUser } from '../components/Icons';
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
 import { useAuth } from '../lib/auth';
+import { setMode } from '../lib/mode';
 import { supabase, uploadImage } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import { cancelMyBooking, getAiMatches, getChatLink, getHosts, getMyBookings, getMyReviews, getTrips, requestAiMatches } from '../lib/api';
@@ -269,7 +270,11 @@ function Overview({ matches, bookings, go, hostMatches, ai }) {
 
 export default function Me() {
   const { user, profile, host, loading } = useAuth();
-  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab'));
+  // The screen lives in the address (?tab=bookings), so the phone's back button works
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab');
+  const setTab = (k) => setParams(k && k !== 'overview' ? { tab: k } : {});
+  useEffect(() => { setMode('traveling'); }, []);
   const trips = useAsync(() => getTrips(), []);
   const bookings = useAsync(() => (user ? getMyBookings(user.id) : Promise.resolve([])), [user?.id]);
   const [aiTick, setAiTick] = useState(0);
@@ -300,16 +305,26 @@ export default function Me() {
 
   const where = [profile?.home_city, profile?.country].filter(Boolean).join(', ');
   const items = [
-    { key: 'overview', label: 'Overview', short: 'Home', icon: <IconHome /> },
-    { key: 'matches', label: 'Matched for you', short: 'Matches', icon: <IconSparkle /> },
-    { key: 'bookings', label: 'My bookings', short: 'Bookings', icon: <IconTicket /> },
-    { key: 'profile', label: 'My profile', short: 'Profile', icon: <IconUser /> },
+    { key: 'overview', label: 'Overview', icon: <IconHome /> },
+    { key: 'matches', label: 'Matched for you', icon: <IconSparkle /> },
+    { key: 'bookings', label: 'My bookings', icon: <IconTicket /> },
+    { key: 'profile', label: 'My profile', icon: <IconUser /> },
   ];
+  // Phones: the Me screen is the hub (like Airbnb's Profile), listing the other screens
+  const menuItems = [
+    { key: 'matches', label: 'Matched for you', icon: <IconSparkle /> },
+    { key: 'bookings', label: 'My bookings', icon: <IconTicket /> },
+    { key: 'profile', label: 'Edit my profile', icon: <IconUser /> },
+    profile?.slug && { key: 'public', label: 'See my public profile', icon: <IconUser />, to: `/travelers/${profile.slug}` },
+    !host && { key: 'host', label: 'Become a host in Rwanda', icon: <IconHome />, to: '/host' },
+  ].filter(Boolean);
 
   return (
     <>
       <Seo title="Traveler dashboard" noindex />
-      <DashLayout role="traveler" subtitle={where ? `Traveling from ${where}` : 'Your matches, bookings and profile.'} items={items} current={current} onSelect={setTab}>
+      <DashLayout role="traveler" subtitle={where ? `Traveling from ${where}` : 'Your matches, bookings and profile.'} items={items} current={current} onSelect={setTab}
+        menuKey="overview" menuItems={menuItems} menuOnPhonesOnly backTo={(k) => (k === 'overview' ? null : 'overview')}
+        switchTo={host ? { to: '/host', label: 'Switch to hosting' } : null}>
         {current === 'overview' && <Overview matches={matches} bookings={bookings.data} go={go} hostMatches={hostMatches} ai={ai} />}
         {current === 'matches' && (
           !profile?.profile_done ? <p className="note">Finish your profile first so we can match you. <button className="btn--text btn" onClick={() => setTab('profile')}>Finish my profile</button></p>
@@ -321,7 +336,7 @@ export default function Me() {
         {current === 'profile' && (
           <div style={{ maxWidth: 820 }} className="stack">
             <ProfileForm onSaved={() => { go('overview'); runAi(); }} />
-            <Link className="btn btn--outline" to="/host">{host ? 'Switch to host dashboard' : 'Become a host in Rwanda'}</Link>
+            <Link className="btn btn--outline dash-wide-only" to="/host">{host ? 'Switch to hosting' : 'Become a host in Rwanda'}</Link>
           </div>
         )}
       </DashLayout>

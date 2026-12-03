@@ -2,28 +2,60 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import Seo from '../../components/Seo';
 import { Loading } from '../../components/Common';
-import EventForm, { CopyLink, inviteUrl } from '../../components/EventForm';
+import EventForm, { CopyLink, CURRENCIES, inviteUrl } from '../../components/EventForm';
 import { useAuth } from '../../lib/auth';
 import { useAsync } from '../../lib/useAsync';
-import { cancelEvent, getMyOrganizer, getOrganizerBookings, getOrganizerEvents } from '../../lib/api';
+import AuthPanel from '../../components/AuthPanel';
+import { orgPath } from '../../lib/organizerSite';
+import { cancelEvent, getMyOrganizer, getOrganizerBookings, getOrganizerEvents, saveOrganizer } from '../../lib/api';
 import { formatDate, formatPrice, formatTime, initials } from '../../lib/format';
 import { ORG_TYPES } from './OrgJoin';
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 const STATUS = { approved: 'Live', pending: 'Waiting for review', draft: 'Draft', cancelled: 'Cancelled', rejected: 'Not approved' };
 
+// Organizers sell in RWF by default; this sets the currency new events start with
+function CurrencyCard({ org, onSaved }) {
+  const [cur, setCur] = useState(org.currency || 'RWF');
+  const [msg, setMsg] = useState('');
+  async function save(value) {
+    setCur(value); setMsg('');
+    try { await saveOrganizer(org.owner_id, { currency: value }, org.id); setMsg('Saved'); onSaved(value); }
+    catch (e) { setMsg(`Not saved: ${e.message}`); }
+  }
+  return (
+    <section className="card stack">
+      <h2 style={{ fontSize: '1.4rem', margin: 0 }}>Ticket currency</h2>
+      <label className="form">Your events start in
+        <select value={cur} onChange={(e) => save(e.target.value)}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+      </label>
+      <p className="small muted" style={{ margin: 0 }}>Rwandan francs (RWF) unless you choose otherwise. You can still change it on any single event.{msg && <b> {msg}.</b>}</p>
+    </section>
+  );
+}
+
 export default function OrgDashboard() {
   const { user, loading, signOut } = useAuth();
   const [tab, setTab] = useState('overview');
   const [tick, setTick] = useState(0);
+  const [currency, setCurrency] = useState(null);
   const org = useAsync(() => (user ? getMyOrganizer(user.id).catch(() => null) : Promise.resolve(null)), [user?.id]);
   const events = useAsync(() => (org.data ? getOrganizerEvents(org.data.id) : Promise.resolve([])), [org.data?.id, tick]);
   const guests = useAsync(() => (org.data ? getOrganizerBookings().catch(() => []) : Promise.resolve([])), [org.data?.id, tick]);
 
   if (loading || org.loading) return <div className="container section"><Loading /></div>;
-  if (!user) return <Navigate to="/organizers/join" replace />;
+  if (!user) {
+    return (
+      <section className="section container" style={{ maxWidth: 560 }}>
+        <Seo title="Organizer sign-in" noindex />
+        <h1>Organizer sign-in</h1>
+        <p className="lead">Sign in to manage your events. New here? <a href={orgPath('/join')}>Create your organizer account</a>.</p>
+        <div className="card"><AuthPanel next={orgPath('/dashboard')} big /></div>
+      </section>
+    );
+  }
   const o = org.data;
-  if (!o) return <Navigate to="/organizers/join" replace />;
+  if (!o) return <Navigate to={orgPath('/join')} replace />;
   const verified = o.status === 'approved';
   const list = events.data || [];
   const upcoming = list.filter((e) => e.status !== 'cancelled' && new Date(e.starts_at) > new Date());
@@ -89,7 +121,7 @@ export default function OrgDashboard() {
               </div>
             </div>
           )}
-          {tab === 'create' && <div style={{ maxWidth: 820 }}><EventForm poster={{ posted_by: 'organizer', organizer_id: o.id }} verified={verified} defaultTown={o.town} maxCapacity={o.capacity || 5000} onCreated={() => setTick((t) => t + 1)} /></div>}
+          {tab === 'create' && <div style={{ maxWidth: 820 }}><EventForm poster={{ posted_by: 'organizer', organizer_id: o.id }} verified={verified} defaultTown={o.town} defaultCurrency={currency || o.currency || 'RWF'} maxCapacity={o.capacity || 5000} onCreated={() => setTick((t) => t + 1)} /></div>}
           {tab === 'events' && (
             <div className="stack">
               <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Events</h2>
@@ -134,6 +166,7 @@ export default function OrgDashboard() {
                 {verified ? <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}><Link className="btn btn--navy btn--small" to={`/venues/${o.slug}`}>View my page</Link><CopyLink url={`${SITE}/venues/${o.slug}`} label="Copy link" /></div> : <p className="muted" style={{ margin: 0 }}>Goes live once you’re verified.</p>}
                 <p className="small muted" style={{ margin: 0 }}>To change your name, photos or details, email muraho@zaniheza.com while we finish the editing screen.</p>
               </section>
+              <CurrencyCard org={{ ...o, currency: currency || o.currency }} onSaved={setCurrency} />
             </div>
           )}
         </div>

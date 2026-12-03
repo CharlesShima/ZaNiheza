@@ -52,3 +52,22 @@ export async function uploadImage(original, folder = 'uploads') {
   if (error) throw error;
   return supabase.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
+
+// Host ID photos: a PRIVATE folder (host-ids/<user id>/...) only the host and the ZaNiheza team can open
+export async function uploadPrivateId(original, userId, label) {
+  const file = await shrink(original);
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const path = `${userId}/${label}-${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from('host-ids').upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+  return path;
+}
+export async function privateIdUrl(path) {
+  const { data, error } = await supabase.storage.from('host-ids').createSignedUrl(path, 300);
+  if (error) throw error;
+  return data.signedUrl;
+}
+export async function deletePrivateIds(paths) {
+  const list = paths.filter(Boolean);
+  if (list.length) await supabase.storage.from('host-ids').remove(list);
+}

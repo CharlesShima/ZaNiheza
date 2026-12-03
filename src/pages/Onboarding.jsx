@@ -6,7 +6,9 @@ import { Pick } from '../components/Common';
 import { IconCamera, IconCup, IconFork, IconGem, IconHome, IconLandmark, IconMountain, IconPlane, IconSparkle, IconTicket, IconUser, IconUsers } from '../components/Icons';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
-import { requestAiMatches } from '../lib/api';
+import { joinGroups, requestAiMatches } from '../lib/api';
+import { groupsOf } from '../lib/categories';
+import { JOIN_AS_KEY } from '../components/JoinChooser';
 import { HOST_FORMATS, LANGUAGES, TOWNS } from '../lib/content';
 import { PROVINCES, findDistrict, isLaunchDistrict } from '../lib/rwanda';
 
@@ -29,8 +31,14 @@ export default function Onboarding() {
   const { user, profile, refresh } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [step, setStep] = useState(0);
-  const [role, setRole] = useState(params.get('as') === 'host' ? 'host' : null);
+  // Chosen before sign-up ("What brings you here?"), so new members skip straight to the questions
+  const chosen = (() => {
+    const p = params.get('as');
+    if (p === 'host' || p === 'traveler') return p;
+    try { const s = localStorage.getItem(JOIN_AS_KEY); return s === 'host' || s === 'traveler' ? s : null; } catch { return null; }
+  })();
+  const [step, setStep] = useState(chosen ? 1 : 0);
+  const [role, setRole] = useState(chosen);
   const [v, setV] = useState({
     full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', home_city: '', country: '',
     province: '', district: '', area: '', languages: profile?.languages?.length ? profile.languages : ['English'],
@@ -72,6 +80,8 @@ export default function Onboarding() {
     } else {
       requestAiMatches().catch(() => {});
     }
+    joinGroups(user.id, groupsOf({ interests: v.interests, formats: v.formats })).catch(() => {});
+    try { localStorage.removeItem(JOIN_AS_KEY); } catch { /* private mode */ }
     setBusy(false);
     setStep(3);
     window.scrollTo(0, 0);
@@ -181,8 +191,8 @@ export default function Onboarding() {
             <section className="onboard-done">
               <span className="onboard-check"><Check /></span>
               <h1>{host ? 'Application sent!' : 'You’re in!'}</h1>
-              <p className="lead">{host ? 'Next, a coffee with our team. Your host dashboard tracks every vetting step.' : 'Your matched Trips and hosts are ready in your dashboard.'}</p>
-              <button type="button" className="btn btn--amber btn--big" onClick={async () => { await refresh(); navigate(host ? '/host' : '/me', { replace: true }); }}>{host ? 'Open my host dashboard' : 'See my matches'}</button>
+              <p className="lead">{host ? 'Next, get verified online: your profile, the safety pledge and your ID. Your host dashboard walks you through it.' : 'Your matched Trips and hosts are ready in your dashboard.'}</p>
+              <button type="button" className="btn btn--amber btn--big" onClick={async () => { await refresh(); navigate(host ? '/host?tab=verification' : '/me', { replace: true }); }}>{host ? 'Get verified' : 'See my matches'}</button>
             </section>
           )}
 

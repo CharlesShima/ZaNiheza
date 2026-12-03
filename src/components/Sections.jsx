@@ -85,7 +85,7 @@ export const TravelerSteps = () => (
 export const HostSteps = () => (
   <ol className="steps">
     <li><span><strong>Sign in and apply</strong><span>Pick your district anywhere in Rwanda.</span></span></li>
-    <li><span><strong>Get verified</strong><span>A short meeting with our team, then your page goes live.</span></span></li>
+    <li><span><strong>Get verified online</strong><span>Complete your profile, agree to the safety pledge and upload your ID. Once we’ve checked it, your page goes live with the Verified badge.</span></span></li>
     <li><span><strong>Create</strong><span>Trips, events, or your Book-me rates. ZaNiheza approves public ones.</span></span></li>
     <li><span><strong>Host and get paid</strong><span>Build a following with reviews and grow.</span></span></li>
   </ol>

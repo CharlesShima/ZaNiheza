@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import OrgLink from '../../components/OrgLink';
+import { orgPath } from '../../lib/organizerSite';
 import Seo from '../../components/Seo';
 import AuthPanel from '../../components/AuthPanel';
 import PhotoField from '../../components/PhotoField';
@@ -9,6 +11,7 @@ import { useAuth } from '../../lib/auth';
 import { useAsync } from '../../lib/useAsync';
 import { getMyOrganizer, saveOrganizer } from '../../lib/api';
 import { TOWNS } from '../../lib/content';
+import { CURRENCIES } from '../../components/EventForm';
 
 export const ORG_TYPES = [
   ['cafe', 'Café or restaurant', 'Coffee mornings, food nights'],
@@ -29,7 +32,7 @@ export default function OrgJoin() {
   const [v, setV] = useState({
     type: ORG_TYPES.some(([k]) => k === params.get('type')) ? params.get('type') : 'cafe',
     name: '', registration_no: '', website: '', address: '', town: 'Kigali', district: '', capacity: '',
-    contact_name: '', contact_role: '', phone: '', payout_method: 'Business bank account',
+    contact_name: '', contact_role: '', phone: '', payout_method: 'Business bank account', currency: 'RWF',
     logo_url: '', cover_url: '', gallery: [], about: '', events_note: '', open_to_cohost: true,
   });
   const [err, setErr] = useState('');
@@ -38,14 +41,14 @@ export default function OrgJoin() {
   const ev = (k) => (e) => set(k)(e.target.type === 'checkbox' ? e.target.checked : e.target.value);
 
   if (loading || mine.loading) return <div className="container section"><Loading /></div>;
-  if (mine.data) return <Navigate to="/organizers/dashboard" replace />;
+  if (mine.data) return <Navigate to={orgPath('/dashboard')} replace />;
   if (!user) {
     return (
       <section className="section container" style={{ maxWidth: 560 }}>
         <Seo title="Organizer sign-up" description="List your venue’s events on ZaNiheza." />
         <h1>Bring travelers to your place</h1>
         <p className="lead">First, sign in or join free. Then four short steps about your venue or group.</p>
-        <div className="card"><AuthPanel next="/organizers/join" big /></div>
+        <div className="card"><AuthPanel next={orgPath('/join')} big /></div>
       </section>
     );
   }
@@ -116,8 +119,9 @@ export default function OrgJoin() {
               <label>Their role<input value={v.contact_role} onChange={ev('contact_role')} placeholder="Owner, manager…" /></label>
               <label>Phone<input type="tel" value={v.phone} onChange={ev('phone')} placeholder="+250 …" /></label>
               <label>Payouts for paid events<select value={v.payout_method} onChange={ev('payout_method')}><option>Business bank account</option><option>Mobile money merchant code</option></select></label>
+              <label>Ticket currency<select value={v.currency} onChange={ev('currency')}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
             </div>
-            <p className="small muted" style={{ margin: 0 }}>Paid to the business, not a person. We’ll ask for the account details when you have your first paid event. Free events need nothing.</p>
+            <p className="small muted" style={{ margin: 0 }}>Most venues sell in Rwandan francs (RWF); you can change this for any event. Paid to the business, not a person. We’ll ask for the account details when you have your first paid event. Free events need nothing.</p>
           </section>
         )}
         {step === 3 && (
@@ -137,7 +141,7 @@ export default function OrgJoin() {
           <section className="card stack">
             <h2>Thanks, we’re verifying you</h2>
             <p style={{ margin: 0 }}>We’ll call {v.contact_name || 'you'} within 2 working days to confirm your details. Meanwhile your dashboard is ready and you can draft your first event.</p>
-            <Link className="btn btn--amber" to="/organizers/dashboard" style={{ justifySelf: 'start' }}>Go to my organizer dashboard</Link>
+            <OrgLink className="btn btn--amber" to="/dashboard" style={{ justifySelf: 'start' }}>Go to my organizer dashboard</OrgLink>
           </section>
         )}
         {err && <p className="form-error" role="alert">{err}</p>}

@@ -1,9 +1,11 @@
 import { Helmet } from 'react-helmet-async';
 import { useLocation } from 'react-router-dom';
 import { SEO } from '../lib/content';
+import { MAIN_URL, ORGANIZER_SITE, ORGANIZER_URL } from '../lib/organizerSite';
 
-const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
-const DEFAULT_IMAGE = `${SITE}/zaniheza-share-2026.jpg`;
+// Pages on organizer.zaniheza.com get their own address in link previews and search
+const SITE = ORGANIZER_SITE ? ORGANIZER_URL : MAIN_URL;
+const DEFAULT_IMAGE = `${MAIN_URL}/zaniheza-share-2026.jpg`;
 
 export default function Seo({ title, description, image, noindex = false, jsonLd }) {
   const { pathname } = useLocation();

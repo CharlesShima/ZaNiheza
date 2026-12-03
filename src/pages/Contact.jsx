@@ -13,7 +13,7 @@ export default function Contact() {
           <div className="card"><InquiryForm subject="Group or partner" budgets={false} /></div>
           <aside className="stack">
             <a className="btn btn--outline btn--block" href={`mailto:${settings.email}`}>Email {settings.email}</a>
-            <p className="small">Instagram is for discovery: {settings.instagram_handle || '@zaniheza_travel'}. Messages there are backup only.</p>
+            <p className="small">Instagram is for discovery: {settings.instagram_handle || '@zaniheza'}. Messages there are backup only.</p>
           </aside>
         </div>
       </section>

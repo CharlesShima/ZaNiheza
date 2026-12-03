@@ -16,7 +16,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     Promise.all([
-      count('hosts', (q) => q.eq('status', 'pending')),
+      count('hosts', (q) => q.eq('id_status', 'submitted')),
       count('trips', (q) => q.eq('status', 'pending')),
       count('bookings', (q) => q.eq('status', 'paid')),
       count('inquiries', (q) => q.eq('status', 'new')),
@@ -32,7 +32,7 @@ export default function Dashboard() {
     <div>
       <div className="admin-head"><h1>Muraho{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}</h1></div>
       <div className="stat-row">
-        <Link to="/admin/hosts" className="stat"><strong>{n(s.hosts)}</strong><span>host applications to vet</span></Link>
+        <Link to="/admin/id-checks" className="stat"><strong>{n(s.hosts)}</strong><span>host IDs to check</span></Link>
         <Link to="/admin/trips" className="stat"><strong>{n(s.trips)}</strong><span>Trips waiting for approval</span></Link>
         <Link to="/admin/bookings" className="stat"><strong>{n(s.paid)}</strong><span>paid bookings</span></Link>
         <div className="stat"><strong>{n(s.members)}</strong><span>public member profiles</span></div>

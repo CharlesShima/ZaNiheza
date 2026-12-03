@@ -20,9 +20,11 @@ const BLANK = { title: '', date: '', start: '', end: '', town: 'Kigali', place: 
 
 // One event form for hosts and organizers. `poster` = { posted_by, host_id } or { posted_by, organizer_id }.
 // `verified` decides what we promise: link-only events from verified people go live at once.
-export default function EventForm({ poster, verified, defaultTown, maxCapacity = 500, onCreated }) {
+export const CURRENCIES = ['RWF', 'USD', 'EUR', 'GBP'];
+
+export default function EventForm({ poster, verified, defaultTown, defaultCurrency = 'USD', maxCapacity = 500, onCreated }) {
   const { user } = useAuth();
-  const [v, setV] = useState({ ...BLANK, town: defaultTown && TOWNS.includes(defaultTown) ? defaultTown : 'Kigali' });
+  const [v, setV] = useState({ ...BLANK, currency: defaultCurrency, town: defaultTown && TOWNS.includes(defaultTown) ? defaultTown : 'Kigali' });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [made, setMade] = useState(null);
@@ -44,7 +46,7 @@ export default function EventForm({ poster, verified, defaultTown, maxCapacity =
         price: v.paid ? Math.max(0, Number(v.price) || 0) : 0, currency: v.currency, visibility: v.visibility,
         cover_image: v.cover_image || null, share_to_feed: v.share_to_feed,
       });
-      setMade(row); setV({ ...BLANK, town: v.town }); onCreated?.(row);
+      setMade(row); setV({ ...BLANK, currency: v.currency, town: v.town }); onCreated?.(row);
     } catch (err) { setMsg(`Not saved: ${err.message}`); }
     setBusy(false);
   }
@@ -90,7 +92,7 @@ export default function EventForm({ poster, verified, defaultTown, maxCapacity =
         {v.paid && (
           <div className="form-grid" style={{ marginTop: '.75rem' }}>
             <label>Price per person<input type="number" min="1" required value={v.price} onChange={ev('price')} /></label>
-            <label>Currency<select value={v.currency} onChange={ev('currency')}>{['USD', 'RWF', 'EUR', 'GBP'].map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label>Currency<select value={v.currency} onChange={ev('currency')}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
           </div>
         )}
       </fieldset>

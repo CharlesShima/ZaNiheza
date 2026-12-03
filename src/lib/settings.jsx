@@ -14,16 +14,16 @@ export const DEFAULT_SETTINGS = {
   whatsapp: '250787426884',
   phone: '+250 787 426 884',
   whatsapp_community_url: null,
-  instagram_url: 'https://www.instagram.com/zaniheza_travel',
-  instagram_handle: '@zaniheza_travel',
-  linkedin_url: 'https://www.linkedin.com/company/zanihezatravel',
+  instagram_url: 'https://www.instagram.com/zaniheza/',
+  instagram_handle: '@zaniheza',
+  linkedin_url: 'https://www.linkedin.com/company/zanihezainc',
   tiktok_url: 'https://www.tiktok.com/@zanihezatravel',
   content: {},
 };
 
 const SettingsContext = createContext({ settings: DEFAULT_SETTINGS, reload: () => {} });
 
-const CACHE_KEY = 'zn-settings-v2';
+const CACHE_KEY = 'zn-settings-v3';
 function readCache() {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { return {}; }
 }

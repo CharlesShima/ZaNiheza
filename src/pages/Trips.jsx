@@ -63,7 +63,6 @@ export default function Trips() {
           {error && <ErrorNote error={error} />}
           {!loading && !shown.length && <div className="empty"><strong>No Trips here yet</strong>New Trips are added every month. Try another town, or join to be told first.</div>}
           <div className="grid-3">{shown.map((t) => <TripCard key={t.id} trip={t} match={null} />)}</div>
-          <p className="small" style={{ marginTop: '1.5rem' }}>Looking for gorillas, the Big Five or a balloon flight? That’s our private arm: <Link to="/umwimerere">Umwimerere Experience™</Link>.</p>
           {past.length > 0 && (
             <>
               <h2 style={{ fontSize: '1.6rem', marginTop: '3rem' }}>Past Trips</h2>

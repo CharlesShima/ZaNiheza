@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import AuthPanel from '../components/AuthPanel';
 import PhotoField from '../components/PhotoField';
@@ -11,9 +11,10 @@ import GalleryField from '../components/GalleryField';
 import { cancelEvent, getAllHostBookings, getHostEvents, getHostRates, getReviews, saveHostRates } from '../lib/api';
 import { HostRule, HostSteps } from '../components/Sections';
 import { useAuth } from '../lib/auth';
-import { supabase } from '../lib/supabase';
+import { setMode } from '../lib/mode';
+import { deletePrivateIds, supabase, uploadPrivateId } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
-import { DIFFICULTY, HOST_FORMATS, INTERESTS, LANGUAGES, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
+import { DIFFICULTY, HOST_FORMATS, ID_TYPES, INTERESTS, LANGUAGES, SAFETY_PLEDGE, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
 import { PROVINCES, findDistrict, hostPlace, isLaunchDistrict } from '../lib/rwanda';
 import { VIBES } from '../lib/categories';
 import { slugify, formatDate, formatPrice, formatTime } from '../lib/format';
@@ -190,7 +191,7 @@ export function VettingTracker({ host, compact = false }) {
   return (
     <section className="card stack" aria-label="Vetting progress">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.75rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
-        <h2 style={{ fontSize: '1.4rem', margin: 0 }}>{count === 5 ? 'Vetting complete' : `Your vetting: step ${Math.min(count + 1, 5)} of 5`}</h2>
+        <h2 style={{ fontSize: '1.4rem', margin: 0 }}>{count === VETTING_STEPS.length ? 'Verification complete' : `Your verification: step ${count + 1} of ${VETTING_STEPS.length}`}</h2>
         <span className="small">{host.status === 'approved' ? 'You can add Trips' : 'Add Trips once you’re vetted'}</span>
       </div>
       {compact ? (
@@ -272,8 +273,8 @@ function StatusNote() {
   const { host } = useAuth();
   return (
     <div className="note" role="status">
-      {host.status === 'pending' && <><strong>Application received.</strong> We’ll contact you for a 15-minute call or coffee. Your first Trip is co-hosted with ZaNiheza.</>}
-      {host.status === 'approved' && <><strong>You’re a vetted host.</strong> Add Trips any time. ZaNiheza approves each one and sets the final price.</>}
+      {host.status === 'pending' && <><strong>Application received.</strong> Finish the verification steps in your dashboard: profile, safety pledge and ID.</>}
+      {host.status === 'approved' && <><strong>You’re a verified host.</strong> Add Trips any time. ZaNiheza approves each one and sets the final price.</>}
       {host.status === 'paused' && <><strong>Your hosting is paused.</strong> Email muraho@zaniheza.com to talk about it.</>}
       {host.status === 'rejected' && <><strong>We can’t take your application right now.</strong> Email us if anything has changed.</>}
       {host.status === 'waitlist' && <><strong>You’re on our list for {host.district || host.town}.</strong> We’re vetting hosts in Kigali, Musanze, Nyanza, Huye and Rubavu first, and we’ll contact you when hosting opens in your district.</>}
@@ -281,34 +282,135 @@ function StatusNote() {
   );
 }
 
+// What the host should do next to get verified (all online: profile, safety pledge, ID)
+function nextStep(host) {
+  if (host.status === 'approved') return null;
+  if (!host.vet_profile) return ['profile', 'Add a photo and a few lines about you'];
+  if (!host.vet_safety) return ['verification', 'Agree to the safety pledge'];
+  if (host.id_status === 'rejected') return ['verification', 'Upload your ID again'];
+  if (host.id_status === 'submitted') return ['verification', 'We’re checking your ID (usually within 2 working days)'];
+  if (host.id_status !== 'approved') return ['verification', 'Upload your ID'];
+  return ['verification', 'Almost there: we’re finishing your verification'];
+}
+
 function VerificationBanner({ host, onOpen }) {
   const ok = host.status === 'approved';
+  const next = nextStep(host);
   return (
     <button type="button" className={`verify-banner${ok ? ' verify-banner--ok' : ''}`} onClick={onOpen}>
       <span className="verify-banner__icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg></span>
-      <span><b>{ok ? 'You’re a verified host' : 'Verification under review'}</b><span>{ok ? 'Your page is live and you can create Trips, events and Book-me rates.' : 'Our team will contact you to arrange a short meeting. Your page goes live once you’re verified.'}</span></span>
-      <span className="verify-banner__go">Details →</span>
+      <span><b>{ok ? 'You’re a verified host' : `Get verified: ${next[1]}`}</b><span>{ok ? 'Your page is live and you can create Trips, events and Book-me rates.' : 'Three quick steps online, then your page goes live with the Verified badge and Trips open.'}</span></span>
+      <span className="verify-banner__go">{ok ? 'Details →' : 'Continue →'}</span>
     </button>
   );
 }
 
-function Verification() {
-  const { host } = useAuth();
+const StepHead = ({ n, done, title, children }) => (
+  <div className="vstep__head">
+    <span className={`vstep__n${done ? ' is-done' : ''}`} aria-hidden="true">{done ? '✓' : n}</span>
+    <span><b>{title}</b>{children && <span className="small muted">{children}</span>}</span>
+  </div>
+);
+
+function IdUpload({ host, onSaved }) {
+  const { user } = useAuth();
+  const [type, setType] = useState(host.id_type || 'national_id');
+  const [front, setFront] = useState(null);
+  const [selfie, setSelfie] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  async function send(e) {
+    e.preventDefault();
+    if (!front || !selfie) { setErr('Add both photos.'); return; }
+    setBusy(true); setErr('');
+    try {
+      const [frontPath, selfiePath] = [await uploadPrivateId(front, user.id, 'id'), await uploadPrivateId(selfie, user.id, 'selfie')];
+      const old = [host.id_front_path, host.id_selfie_path];
+      const { error } = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_selfie_path: selfiePath, id_status: 'submitted' }).eq('id', host.id);
+      if (error) throw error;
+      deletePrivateIds(old).catch(() => {});
+      onSaved();
+    } catch (x) { setErr(`Not sent: ${x.message}`); }
+    setBusy(false);
+  }
+  const pick = (setter) => (e) => setter(e.target.files?.[0] || null);
+  return (
+    <form className="form stack" onSubmit={send}>
+      <label>Type of ID<select value={type} onChange={(e) => setType(e.target.value)}>{ID_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+      <div className="id-picks">
+        <label className={`id-pick${front ? ' is-set' : ''}`}>
+          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick(setFront)} />
+          <b>1. Photo of your ID</b><span>{front ? front.name : 'The side with your photo and name. All four corners, no glare.'}</span>
+        </label>
+        <label className={`id-pick${selfie ? ' is-set' : ''}`}>
+          <input type="file" accept="image/*" capture="user" className="sr-only" onChange={pick(setSelfie)} />
+          <b>2. Selfie holding your ID</b><span>{selfie ? selfie.name : 'Your face and the ID together, so we know it’s you.'}</span>
+        </label>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>Private: only you and the ZaNiheza team can open these. We delete the photos once we’ve checked them and keep only “ID checked” and the date.</p>
+      {err && <p className="form-error" role="alert">{err}</p>}
+      <button className="btn btn--amber" style={{ justifySelf: 'start' }} disabled={busy}>{busy ? 'Sending…' : 'Send my ID for checking'}</button>
+    </form>
+  );
+}
+
+function Verification({ go }) {
+  const { host, refresh } = useAuth();
+  const [agree, setAgree] = useState(false);
+  const [busy, setBusy] = useState(false);
   const ok = host.status === 'approved';
+  const [err, setErr] = useState('');
+  async function pledge() {
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('hosts').update({ safety_pledge_at: new Date().toISOString() }).eq('id', host.id);
+    if (error) setErr(`Not saved: ${error.message}`); else await refresh();
+    setBusy(false);
+  }
+  const idDone = host.id_status === 'approved';
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <section className="card stack">
-        <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{ok ? 'You’re verified' : 'Verification under review'}</h2>
+        <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{ok ? 'You’re verified' : 'Get verified'}</h2>
         <p style={{ margin: 0 }}>{ok
-          ? 'Thank you for completing verification. Your host page is public, and you can create Trips, events and Book-me rates.'
-          : 'Thanks for applying. Our team will contact you to arrange a short meeting in person. We keep every traveler and host safe, so each host is met and checked by ZaNiheza before going live.'}</p>
-        <ul className="verify-list">
-          <li>Your page: <b>{ok ? 'Live' : 'Goes live once verified'}</b></li>
-          <li>Public Trips and events: <b>{ok ? 'Sent to ZaNiheza for a quick review' : 'Saved as drafts until then'}</b></li>
-          <li>Link-only events: <b>{ok ? 'Live straight away' : 'Your link works once verified'}</b></li>
-        </ul>
-        <p className="small muted" style={{ margin: 0 }}>Questions? Email <a href="mailto:muraho@zaniheza.com">muraho@zaniheza.com</a>.</p>
+          ? 'Your host page is public with the Verified badge, and you can create Trips, events and Book-me rates.'
+          : 'Everything happens here, online. When your ID is checked, your page goes live with the Verified badge and Trips open. Until then you can save event drafts and set your rates.'}</p>
       </section>
+
+      <section className="card vstep">
+        <StepHead n={1} done title="Application sent">Thanks for applying to host.</StepHead>
+      </section>
+
+      <section className="card vstep">
+        <StepHead n={2} done={host.vet_profile} title="Complete your profile">A clear photo of you and a few lines about yourself. Travelers see this on your page.</StepHead>
+        {!host.vet_profile && <button type="button" className="btn btn--outline btn--small" onClick={() => go('profile')}>Edit my host profile</button>}
+      </section>
+
+      <section className="card vstep">
+        <StepHead n={3} done={host.vet_safety} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
+        {!host.vet_safety && (
+          <>
+            <ol className="pledge">{SAFETY_PLEDGE.map((p) => <li key={p}>{p}</li>)}</ol>
+            <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I agree to the ZaNiheza safety pledge</label>
+            <button type="button" className="btn btn--navy btn--small" style={{ justifySelf: 'start' }} disabled={!agree || busy} onClick={pledge}>{busy ? 'Saving…' : 'Agree'}</button>
+            {err && <p className="form-error" role="alert">{err}</p>}
+          </>
+        )}
+      </section>
+
+      <section className="card vstep">
+        <StepHead n={4} done={idDone} title="Your ID">
+          {idDone ? 'Checked by ZaNiheza.' : host.id_status === 'submitted' ? 'Sent. We usually check it within 2 working days and you’ll see the result here.' : 'A photo of your ID and a selfie holding it.'}
+        </StepHead>
+        {host.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {host.id_note || 'We couldn’t read your ID.'}</p>}
+        {(host.id_status === 'none' || host.id_status === 'rejected') && <IdUpload host={host} onSaved={refresh} />}
+      </section>
+
+      <ul className="verify-list">
+        <li>Your page: <b>{ok ? 'Live' : 'Goes live once verified'}</b></li>
+        <li>Trips: <b>{ok ? 'Open: ZaNiheza reviews each one before it goes live' : 'Open once you’re verified'}</b></li>
+        <li>Link-only events: <b>{ok ? 'Live straight away' : 'Your link works once verified'}</b></li>
+      </ul>
+      <p className="small muted" style={{ margin: 0 }}>Questions? Email <a href="mailto:muraho@zaniheza.com">muraho@zaniheza.com</a>.</p>
     </div>
   );
 }
@@ -458,8 +560,12 @@ function HostReviews() {
 
 export default function HostApply() {
   const { user, host, profile, loading } = useAuth();
-  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'overview');
+  // The screen lives in the address (?tab=create), so the bottom menu and the back button work
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') || 'overview';
+  const setTab = (k) => setParams(k && k !== 'overview' ? { tab: k } : {});
   const [tick, setTick] = useState(0);
+  useEffect(() => { if (host) setMode('hosting'); }, [host]);
   if (loading) return <div className="container section"><Loading /></div>;
 
   // Not a host yet: the application page
@@ -498,21 +604,35 @@ export default function HostApply() {
   const go = (k) => { setTab(k); window.scrollTo(0, 0); };
   const from = [host.home_city, host.home_country].filter(Boolean).join(', ');
   const items = [
-    { key: 'create', label: '+ Create', short: 'Create', icon: <IconCalendar />, accent: true },
-    { key: 'overview', label: 'Overview', short: 'Home', icon: <IconHome /> },
-    { key: 'trips', label: 'My Trips', short: 'Trips', icon: <IconPin />, mobile: false },
-    { key: 'events', label: 'Events', icon: <IconCalendar />, mobile: false },
-    { key: 'rates', label: 'Book-me rates', icon: <IconTicket />, mobile: false },
+    { key: 'create', label: '+ Create', icon: <IconCalendar />, accent: true },
+    { key: 'overview', label: 'Today', icon: <IconHome /> },
+    { key: 'trips', label: 'My Trips', icon: <IconPin /> },
+    { key: 'events', label: 'Events', icon: <IconCalendar /> },
+    { key: 'rates', label: 'Book-me rates', icon: <IconTicket /> },
     { key: 'bookings', label: 'Bookings', icon: <IconUsers /> },
-    { key: 'reviews', label: 'Reviews', icon: <IconStar />, mobile: false },
-    { key: 'verification', label: 'Verification', icon: <IconStar />, mobile: false },
-    { key: 'profile', label: 'Host profile', short: 'Profile', icon: <IconUser /> },
+    { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
+    { key: 'verification', label: 'Verification', icon: <IconStar /> },
+    { key: 'profile', label: 'Host profile', icon: <IconUser /> },
   ];
+  // Phones: Today, Create, Bookings, Feed and Menu sit in the bottom menu; Menu lists the rest
+  const menuItems = [
+    { key: 'trips', label: 'My Trips', icon: <IconPin /> },
+    { key: 'events', label: 'Events', icon: <IconCalendar /> },
+    { key: 'rates', label: 'Book-me rates', icon: <IconTicket /> },
+    { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
+    { key: 'verification', label: 'Verification', icon: <IconStar /> },
+    { key: 'profile', label: 'Host profile', icon: <IconUser /> },
+    host.slug && host.status === 'approved' && { key: 'page', label: 'See my public page', icon: <IconUser />, to: `/hosts/${host.slug}` },
+  ].filter(Boolean);
+  const fromMenu = ['trips', 'events', 'rates', 'reviews', 'verification', 'profile'];
+  const backTo = (k) => (fromMenu.includes(k) ? 'menu' : ['create-trip', 'create-event'].includes(k) ? 'create' : null);
   const sel = ['create-trip', 'create-event'].includes(tab) ? 'create' : tab;
   return (
     <>
       <Seo title="Host dashboard" noindex />
-      <DashLayout role="host" kicker="Host dashboard" subtitle={`${host.status === 'waitlist' ? 'Waitlist for' : 'Hosting in'} ${hostPlace(host) || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={sel} onSelect={setTab}>
+      <DashLayout role="host" kicker="Host dashboard" subtitle={`${host.status === 'waitlist' ? 'Waitlist for' : 'Hosting in'} ${hostPlace(host) || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={sel} onSelect={setTab}
+        menuKey="menu" menuItems={menuItems} backTo={() => backTo(tab)}
+        switchTo={{ to: '/me', label: 'Switch to traveling' }}>
         {tab === 'overview' && <HostOverview go={go} />}
         {tab === 'create' && <CreateHub go={go} />}
         {tab === 'create-trip' && (
@@ -536,14 +656,14 @@ export default function HostApply() {
         )}
         {tab === 'events' && <HostEvents tick={tick} go={go} />}
         {tab === 'rates' && <RatesForm />}
-        {tab === 'verification' && <Verification />}
+        {tab === 'verification' && <Verification go={go} />}
         {tab === 'bookings' && <HostBookings />}
         {tab === 'reviews' && <HostReviews />}
         {tab === 'profile' && (
           <div style={{ maxWidth: 820 }} className="stack">
             <PublicPageCard host={host} />
             <HostProfileForm />
-            <Link className="btn btn--outline" to="/me">Switch to traveler dashboard</Link>
+            <Link className="btn btn--outline dash-wide-only" to="/me">Switch to traveling</Link>
           </div>
         )}
       </DashLayout>

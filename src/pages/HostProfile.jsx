@@ -55,7 +55,7 @@ export default function HostProfile() {
 
   return (
     <>
-      <Seo title={`${h.name}, host in ${hostPlace(h)}`} description={h.bio || `${h.name} hosts youth-led ZaNiheza Trips in ${hostPlace(h)}, Rwanda.`} image={h.photo_url}
+      <Seo title={`${h.name}, host in ${hostPlace(h)}`} description={h.bio || `${h.name} hosts youth-led ZaNiheza Trips in ${hostPlace(h)}, Rwanda.`} image={h.featured_photo || h.photo_url}
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Person', name: h.name, image: h.photo_url || undefined, homeLocation: h.town, url }} />
       <section className="host-hero">
         <div className="container host-hero__inner">

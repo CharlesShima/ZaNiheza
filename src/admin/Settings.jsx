@@ -11,7 +11,7 @@ const TEXT = [
   ['email', 'Email'],
   ['whatsapp_community_url', 'WhatsApp Community invite link (shown once, in the Community section)'],
   ['instagram_url', 'Instagram link'],
-  ['instagram_handle', 'Instagram handle as shown, e.g. @zaniheza_travel'],
+  ['instagram_handle', 'Instagram handle as shown, e.g. @zaniheza'],
   ['tiktok_url', 'TikTok link'],
   ['linkedin_url', 'LinkedIn link'],
 ];
@@ -34,6 +34,17 @@ const PAGE_TEXT = [
   ['pilots_title', 'Pilots: heading'],
   ['pilots_text', 'Pilots: intro', 'textarea'],
   ['footer_text', 'Footer text', 'textarea'],
+  ['pricing_title', 'Organizer pricing: heading'],
+  ['pricing_intro', 'Organizer pricing: intro', 'textarea'],
+  ['pricing_a_name', 'Plan 1: name'],
+  ['pricing_a_fee', 'Plan 1: fee per paid ticket'],
+  ['pricing_a_free', 'Plan 1: free events'],
+  ['pricing_a_features', 'Plan 1: what’s included (one per line)', 'textarea'],
+  ['pricing_b_name', 'Plan 2: name'],
+  ['pricing_b_fee', 'Plan 2: fee per paid ticket'],
+  ['pricing_b_free', 'Plan 2: free events'],
+  ['pricing_b_features', 'Plan 2: what’s included (one per line)', 'textarea'],
+  ['pricing_note', 'Organizer pricing: small print', 'textarea'],
 ];
 
 export default function Settings() {

@@ -20,14 +20,13 @@ import VenuePage from './pages/VenuePage';
 import OrgLanding from './pages/organizers/OrgLanding';
 import OrgJoin from './pages/organizers/OrgJoin';
 import OrgDashboard from './pages/organizers/OrgDashboard';
-import Umwimerere from './pages/Umwimerere';
+import OrgPricing from './pages/organizers/OrgPricing';
+import { OrgFooter, OrgHeader, ToMainSite, ToOrganizerSite } from './components/OrgChrome';
+import { ORGANIZER_SITE } from './lib/organizerSite';
 import About from './pages/About';
 import Contact from './pages/Contact';
 import BookingResult from './pages/BookingResult';
 import NotFound from './pages/NotFound';
-
-// organizer.zaniheza.com opens the organizer landing page; everything else is the same site
-const ORGANIZER_SITE = typeof window !== 'undefined' && window.location.hostname.startsWith('organizer.');
 
 // /host/olivier (singular) also works: it goes to /hosts/olivier
 function HostRedirect() {
@@ -49,19 +48,41 @@ function PublicLayout() {
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
-      <Header />
+      {ORGANIZER_SITE ? <OrgHeader /> : <Header />}
       <main id="main"><ErrorBoundary key={pathname}><Outlet /></ErrorBoundary></main>
-      <Footer />
-      <BottomNav />
+      {ORGANIZER_SITE ? <OrgFooter /> : <><Footer /><BottomNav /></>}
     </>
   );
 }
 
-export default function App() {
+// organizer.zaniheza.com: only the organizer pages. Anything else opens on zaniheza.com.
+function OrganizerRoutes() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
-        <Route index element={ORGANIZER_SITE ? <OrgLanding /> : <Home />} />
+        <Route index element={<OrgLanding />} />
+        <Route path="pricing" element={<OrgPricing />} />
+        <Route path="join" element={<OrgJoin />} />
+        <Route path="dashboard" element={<OrgDashboard />} />
+        <Route path="login" element={<Navigate to="/dashboard" replace />} />
+        <Route path="organizers" element={<Navigate to="/" replace />} />
+        <Route path="organizers/:page" element={<OrgOldPath />} />
+        <Route path="*" element={<ToMainSite />} />
+      </Route>
+    </Routes>
+  );
+}
+function OrgOldPath() {
+  const { page } = useParams();
+  return <Navigate to={`/${page}`} replace />;
+}
+
+export default function App() {
+  if (ORGANIZER_SITE) return <OrganizerRoutes />;
+  return (
+    <Routes>
+      <Route element={<PublicLayout />}>
+        <Route index element={<Home />} />
         <Route path="trips" element={<Trips />} />
         <Route path="trips/:slug" element={<TripDetail />} />
         <Route path="hosts" element={<Hosts />} />
@@ -76,18 +97,19 @@ export default function App() {
         <Route path="feed" element={<Feed />} />
         <Route path="events/:slug" element={<EventDetail />} />
         <Route path="venues/:slug" element={<VenuePage />} />
-        <Route path="organizers" element={<OrgLanding />} />
-        <Route path="organizers/join" element={<OrgJoin />} />
-        <Route path="organizers/dashboard" element={<OrgDashboard />} />
+        {/* On zaniheza.com these move to organizer.zaniheza.com; on previews they show here */}
+        <Route path="organizers" element={<ToOrganizerSite path="/"><OrgLanding /></ToOrganizerSite>} />
+        <Route path="organizers/pricing" element={<ToOrganizerSite path="/pricing"><OrgPricing /></ToOrganizerSite>} />
+        <Route path="organizers/join" element={<ToOrganizerSite path="/join"><OrgJoin /></ToOrganizerSite>} />
+        <Route path="organizers/dashboard" element={<ToOrganizerSite path="/dashboard"><OrgDashboard /></ToOrganizerSite>} />
         <Route path="stories/*" element={<Navigate to="/feed" replace />} />
-        <Route path="umwimerere" element={<Umwimerere />} />
         <Route path="about" element={<About />} />
         <Route path="contact" element={<Contact />} />
         <Route path="booking/success" element={<BookingResult />} />
-        {/* Old addresses from the first site */}
+        {/* Old addresses */}
+        <Route path="umwimerere" element={<Navigate to="/trips" replace />} />
         <Route path="experiences" element={<Navigate to="/trips" replace />} />
-        <Route path="experiences/umwimerere" element={<Navigate to="/umwimerere" replace />} />
-        <Route path="experiences/:slug" element={<Navigate to="/trips" replace />} />
+        <Route path="experiences/*" element={<Navigate to="/trips" replace />} />
         <Route path="packages/*" element={<Navigate to="/trips" replace />} />
         <Route path="reels/*" element={<Navigate to="/feed" replace />} />
         <Route path="*" element={<NotFound />} />

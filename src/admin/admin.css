@@ -118,3 +118,19 @@
 .count-pill { display: inline-block; vertical-align: middle; margin-left: .4rem; padding: .1rem .6rem; border-radius: 999px; background: var(--amber); color: var(--navy-deep); font: 700 .95rem var(--font-body); }
 .side-link { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .side-badge { min-width: 22px; padding: .05rem .45rem; border-radius: 999px; background: #feac2c; color: #021c3a; font-size: .75rem; font-weight: 800; text-align: center; }
+
+/* ID checks */
+.idc-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.idc { background: var(--white); border-radius: var(--radius); border-left: 5px solid var(--amber); padding: 1.25rem; display: grid; gap: .9rem; }
+.idc-who { display: flex; gap: .9rem; align-items: center; }
+.idc-who img, .idc-blank { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: var(--mist); flex: none; }
+.idc-who > div { display: grid; gap: .15rem; }
+.idc-steps { display: flex; gap: .9rem; flex-wrap: wrap; font-size: .9rem; }
+.idc-steps .ok { color: #1d6b38; font-weight: 700; }
+.idc-steps .todo { color: var(--muted); }
+.idc-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .75rem; }
+.idc-photos a { display: grid; gap: .3rem; text-decoration: none; color: var(--ink); font-weight: 600; font-size: .9rem; }
+.idc-photos img { width: 100%; max-height: 320px; object-fit: contain; background: #111; border-radius: 8px; }
+.idc-actions { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.idc-actions select { padding: .55rem; border-radius: 6px; border: 1.5px solid var(--line); font: inherit; }
+.idc-actions select { width: auto; max-width: 100%; }

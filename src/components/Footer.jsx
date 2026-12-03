@@ -1,16 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useSettings, useContent } from '../lib/settings';
 import Imigongo from './Imigongo';
+import OrgLink from './OrgLink';
+import Social from './Social';
 
-// Slim footer on computers. Phones and tablets use the ☰ menu instead (no footer there).
+// Slim footer on computers. Phones use the bottom menu and ☰ instead (no footer there).
 export default function Footer() {
   const { settings } = useSettings();
   const c = useContent();
-  const socials = [
-    settings.instagram_url && ['Instagram', settings.instagram_url],
-    settings.tiktok_url && ['TikTok', settings.tiktok_url],
-    settings.linkedin_url && ['LinkedIn', settings.linkedin_url],
-  ].filter(Boolean);
   return (
     <footer className="site-footer site-footer--slim">
       <Imigongo />
@@ -23,14 +20,13 @@ export default function Footer() {
           <Link to="/trips">Trips</Link>
           <Link to="/hosts">Hosts</Link>
           <Link to="/community">Community</Link>
-          <Link to="/feed">Feed</Link>
           <Link to="/about">About us</Link>
-          <Link to="/umwimerere">Umwimerere</Link>
-          <Link to="/organizers">For organizers</Link>
+          <Link to="/host">Become a host</Link>
+          <OrgLink to="/">Organizers</OrgLink>
           <Link to="/contact">Contact</Link>
         </nav>
         <div className="footer-slim__social">
-          {socials.map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer">{name}</a>)}
+          <Social className="social-icons social-icons--light" />
           {settings.email && <a href={`mailto:${settings.email}`}>{settings.email}</a>}
         </div>
       </div>

@@ -7,6 +7,7 @@ import Seo from '../components/Seo';
 import Login from './Login';
 import Dashboard from './Dashboard';
 import Inquiries from './Inquiries';
+import IdChecks from './IdChecks';
 import CrudManager from './CrudManager';
 import Settings from './Settings';
 import Team from './Team';
@@ -56,6 +57,7 @@ function Layout() {
           <span className="side-group">People</span>
           {link('/admin/travelers', 'Travelers')}
           {link('/admin/hosts', 'Hosts')}
+          {link('/admin/id-checks', 'ID checks')}
           {link('/admin/organizers', 'Organizers')}
           {isAdmin && link('/admin/team', 'Team')}
           <span className="side-group">Community</span>
@@ -67,8 +69,9 @@ function Layout() {
           {link('/admin/posts', 'Feed posts')}
           {link('/admin/reviews', 'Reviews')}
           {link('/admin/faqs', 'FAQ')}
-          <span className="side-group">Umwimerere private tours</span>
+          {link('/admin/groups', 'Feed groups')}
           {link('/admin/inquiries', 'Enquiries')}
+          <span className="side-group">Archive (not on the website)</span>
           {link('/admin/packages', 'Packages')}
           {link('/admin/departures', 'Dates')}
           {link('/admin/hotels', 'Hotels')}
@@ -95,6 +98,7 @@ export default function AdminApp() {
       <Route element={<RequireStaff><Layout /></RequireStaff>}>
         <Route index element={<Dashboard />} />
         <Route path="inquiries" element={<Inquiries />} />
+        <Route path="id-checks" element={<IdChecks />} />
         {['trips', 'events', 'host_rates', 'posts', 'organizers', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
           <Route key={k} path={k} element={<CrudManager key={k} config={CONFIGS[k]} />} />
         ))}

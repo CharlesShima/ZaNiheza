@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom';
+import OrgLink from '../../components/OrgLink';
 import Seo from '../../components/Seo';
+import { useContent } from '../../lib/settings';
 
 const ZIG = (color, opacity) => (
   <svg aria-hidden="true" className="ol-zig" style={{ opacity }}>
@@ -34,9 +35,10 @@ const Arrow = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" 
 
 // organizer.zaniheza.com (and zaniheza.com/organizers): the page that invites venues to post events
 export default function OrgLanding() {
+  const c = useContent();
   return (
     <div className="ol">
-      <Seo title="For venues and organizers" description="Sell your event where it will be seen: post it to Africa’s friendliest travel community, matched to travelers before they land." />
+      <Seo title="For organizers" description="Sell your event where it will be seen: post it to Africa’s friendliest travel community, matched to travelers before they land." />
       <section className="ol-hero">
         <svg aria-hidden="true" className="ol-hero__pattern"><defs><pattern id="ol-imi" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M0 32 L16 16 L32 32 L48 16 L64 32 M0 64 L16 48 L32 64 L48 48 L64 64 M16 16 L32 0 L48 16" fill="none" stroke="#feac2c" strokeWidth="3" /></pattern></defs><rect width="100%" height="100%" fill="url(#ol-imi)" /></svg>
         <div className="container ol-hero__grid">
@@ -45,8 +47,8 @@ export default function OrgLanding() {
             <h1>Sell Your Event Where It Will Be <span className="ol-seen">Seen<svg aria-hidden="true" viewBox="0 0 200 18" preserveAspectRatio="none"><path d="M2 12 L22 4 L42 12 L62 4 L82 12 L102 4 L122 12 L142 4 L162 12 L182 4 L198 10" fill="none" stroke="#feac2c" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></span></h1>
             <p>Post your event to Africa’s friendliest travel community. Travelers who match your night see it before they land, and verified local hosts help bring them to your door.</p>
             <div className="ol-hero__cta">
-              <Link to="/organizers/join" className="ol-cta">Create Your Event <Arrow /></Link>
-              <span>Free to post during our launch.<br />Keep your own ticketing if you like.</span>
+              <OrgLink to="/join" className="ol-cta">Create Your Event <Arrow /></OrgLink>
+              <span>Free events are always free.<br />Paid tickets from {c.pricing_a_fee}. <OrgLink to="/pricing" className="ol-hero__price">See pricing</OrgLink></span>
             </div>
           </div>
           <div className="ol-hero__art">
@@ -67,17 +69,17 @@ export default function OrgLanding() {
           <div className="ol-places__head"><h2 id="ol-who">Made for every kind of place</h2><span>Pick yours when you sign up</span></div>
           <div className="ol-places__grid">
             {PLACES.map((p) => (
-              <Link key={p.key} to={`/organizers/join?type=${p.key}`} className="ol-place">
+              <OrgLink key={p.key} to={`/join?type=${p.key}`} className="ol-place">
                 <span className="ol-place__art" style={{ background: p.bg }}>{ZIG(p.zig[0], p.zig[1])}{p.art}</span>
                 <h3>{p.title}</h3>
                 <span className="ol-place__tags">{p.tags.map((t) => <span key={t}>{t}</span>)}</span>
-              </Link>
+              </OrgLink>
             ))}
-            <Link to="/organizers/join?type=other" className="ol-place ol-place--other">
+            <OrgLink to="/join?type=other" className="ol-place ol-place--other">
               <span className="ol-place__art ol-place__art--dashed"><svg aria-hidden="true" width="96" height="96" viewBox="0 0 96 96"><path d="M48 12l7 22 22 7-22 7-7 22-7-22-22-7 22-7z" fill="#feac2c" /><path d="M78 62l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#fffaf2" /><path d="M20 66l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#fffaf2" /></svg></span>
               <h3>Something else?</h3>
               <span className="ol-place__other">Pop-ups, festivals, markets, studios. Tell us your idea and we’ll help you find your crowd.</span>
-            </Link>
+            </OrgLink>
           </div>
         </div>
       </section>
@@ -101,7 +103,7 @@ export default function OrgLanding() {
           </div>
           <div className="ol-band">
             <div><h2>Your next night, seen by the right people</h2><p>Sign up in four short steps. We verify your business, then your events go live in the Feed.</p></div>
-            <Link to="/organizers/join" className="ol-cta">Create Your Event <Arrow /></Link>
+            <OrgLink to="/join" className="ol-cta">Create Your Event <Arrow /></OrgLink>
           </div>
         </div>
       </section>

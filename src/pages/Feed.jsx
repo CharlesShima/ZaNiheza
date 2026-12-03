@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Loading } from '../components/Common';
 import { EventCard, eventHref } from '../components/Events';
 import { IconPin } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
-import { createPost, deletePost, getEvents, getPosts } from '../lib/api';
+import { createPost, deletePost, getEvents, getGroups, getMyGroups, getPosts, joinGroups, leaveGroup } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { uploadImage } from '../lib/supabase';
 import { TOWNS } from '../lib/content';
 import { dayNum, formatDate, initials } from '../lib/format';
 
@@ -16,92 +17,150 @@ const ago = (iso) => {
   if (m < 1440) return `${Math.round(m / 60)}h`;
   return formatDate(iso, { day: 'numeric', month: 'short' });
 };
+const Plus = () => <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
+const Close = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
 
-function Composer({ onPosted }) {
-  const { user } = useAuth();
+// The post sheet, opened from the + button. Hosts and the team add photos and group tags;
+// everyone can share a thought or where they're going.
+function Composer({ groups, defaultTag, onPosted, onClose }) {
+  const { user, host, isStaff } = useAuth();
+  const media = isStaff || host?.status === 'approved';
   const [kind, setKind] = useState('text');
   const [body, setBody] = useState('');
-  const [town, setTown] = useState('Kigali');
+  const [town, setTown] = useState(media ? '' : 'Kigali');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [photos, setPhotos] = useState([]);
+  const [tags, setTags] = useState(defaultTag ? [defaultTag] : []);
+  const [asTeam, setAsTeam] = useState(isStaff && !host);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  if (!user) {
-    return (
-      <div className="feed-compose feed-compose--out">
-        <span>Going somewhere, or hosting something? Share it with the community.</span>
-        <Link className="btn btn--amber btn--small" to="/join?next=/feed">Join free to post</Link>
-      </div>
-    );
-  }
   const plan = kind === 'plan';
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [onClose]);
+
+  async function addPhotos(e) {
+    const files = [...(e.target.files || [])].slice(0, 4 - photos.length);
+    if (!files.length) return;
+    setUploading(true); setError('');
+    try {
+      const urls = [];
+      for (const f of files) urls.push(await uploadImage(f, `members/${user.id}`));
+      setPhotos((p) => [...p, ...urls].slice(0, 4));
+    } catch (x) { setError(`Upload failed: ${x.message}`); }
+    setUploading(false); e.target.value = '';
+  }
+  const toggleTag = (slug) => setTags((t) => (t.includes(slug) ? t.filter((x) => x !== slug) : t.length < 3 ? [...t, slug] : t));
+
   async function submit(e) {
     e.preventDefault();
-    if (!plan && !body.trim()) return;
+    if (!plan && !body.trim() && !photos.length) { setError('Write something or add a photo.'); return; }
     setBusy(true); setError('');
     try {
       await createPost(user.id, plan
         ? { kind: 'plan', town, date_from: from || null, date_to: to || null, body: body.trim() || null }
-        : { kind: 'text', body: body.trim() });
-      setBody(''); setFrom(''); setTo(''); onPosted();
-    } catch (err) { setError(err.message || 'Please try again.'); }
-    setBusy(false);
+        : { kind: 'text', body: body.trim() || null, town: town || null, ...(media ? { photos, tags, as_team: isStaff && asTeam } : {}) });
+      onPosted();
+    } catch (err) { setError(err.message || 'Please try again.'); setBusy(false); }
   }
+
   return (
-    <form className="feed-compose" onSubmit={submit}>
-      <div className="feed-compose__tabs" role="group" aria-label="What are you posting?">
-        <button type="button" aria-pressed={!plan} className={!plan ? 'is-on' : ''} onClick={() => setKind('text')}>Post</button>
-        <button type="button" aria-pressed={plan} className={plan ? 'is-on' : ''} onClick={() => setKind('plan')}><IconPin />I’m going to…</button>
-      </div>
-      {plan && (
-        <div className="feed-compose__plan">
-          <label>Where<select value={town} onChange={(e) => setTown(e.target.value)}>{TOWNS.map((t) => <option key={t}>{t}</option>)}</select></label>
-          <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label>To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
+    <div className="sheet" onClick={onClose}>
+      <form className="sheet__panel feed-compose" role="dialog" aria-modal="true" aria-label="New post" onSubmit={submit} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet__head">
+          <button type="button" className="sheet__x" aria-label="Close" onClick={onClose}><Close /></button>
+          <strong>New post</strong>
+          <button className="btn btn--amber btn--small" disabled={busy || uploading}>{busy ? 'Posting…' : 'Post'}</button>
         </div>
-      )}
-      <label className="sr-only" htmlFor="feed-body">Your post</label>
-      <textarea id="feed-body" rows={2} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)}
-        placeholder={plan ? 'Anything to add? e.g. Hiker, looking for a travel buddy' : 'Share something with travelers and hosts'} />
-      <div className="feed-compose__foot">
-        <span className="small muted">No comment threads here. People follow you, tap I’m in, or book.</span>
-        <button className="btn btn--amber btn--small" disabled={busy}>{busy ? 'Posting…' : 'Post'}</button>
-      </div>
-      {error && <p className="form-error" role="alert">{error}</p>}
-    </form>
+        {!media && (
+          <div className="feed-compose__tabs" role="group" aria-label="What are you posting?">
+            <button type="button" aria-pressed={!plan} className={!plan ? 'is-on' : ''} onClick={() => setKind('text')}>Post</button>
+            <button type="button" aria-pressed={plan} className={plan ? 'is-on' : ''} onClick={() => setKind('plan')}><IconPin />I’m going to…</button>
+          </div>
+        )}
+        {plan && (
+          <div className="feed-compose__plan">
+            <label>Where<select value={town} onChange={(e) => setTown(e.target.value)}>{TOWNS.map((t) => <option key={t}>{t}</option>)}</select></label>
+            <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label>To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
+          </div>
+        )}
+        <label className="sr-only" htmlFor="feed-body">Your post</label>
+        <textarea id="feed-body" rows={media ? 4 : 3} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} autoFocus
+          placeholder={plan ? 'Anything to add? e.g. Hiker, looking for a travel buddy' : media ? 'What’s happening? A hike this Saturday, a new café, last night’s photos…' : 'Share something with travelers and hosts'} />
+        {media && !plan && (
+          <>
+            <div className="feed-compose__photos">
+              {photos.map((url) => (
+                <figure key={url}><img src={url} alt="" /><button type="button" aria-label="Remove photo" onClick={() => setPhotos((p) => p.filter((u) => u !== url))}>×</button></figure>
+              ))}
+              {photos.length < 4 && (
+                <label className="feed-compose__add">
+                  <input type="file" accept="image/*" multiple onChange={addPhotos} className="sr-only" />
+                  <span aria-hidden="true">+</span>{uploading ? 'Uploading…' : 'Photos'}
+                </label>
+              )}
+            </div>
+            <fieldset className="feed-compose__tags">
+              <legend>Groups <span className="hint">(up to 3)</span></legend>
+              <div>{groups.map((g) => <button key={g.slug} type="button" aria-pressed={tags.includes(g.slug)} className={tags.includes(g.slug) ? 'is-on' : ''} onClick={() => toggleTag(g.slug)}>#{g.name}</button>)}</div>
+            </fieldset>
+            <div className="feed-compose__row">
+              <label>Town <span className="hint">(optional)</span><select value={town} onChange={(e) => setTown(e.target.value)}><option value="">Anywhere</option>{TOWNS.map((t) => <option key={t}>{t}</option>)}</select></label>
+              {isStaff && <label className="check"><input type="checkbox" checked={asTeam} onChange={(e) => setAsTeam(e.target.checked)} /> Post as ZaNiheza</label>}
+            </div>
+          </>
+        )}
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </form>
+    </div>
   );
 }
 
 function Author({ post }) {
+  if (post.as_team) {
+    return (
+      <div className="feed-author">
+        <img className="feed-face feed-face--team" src="/favicon/apple-touch-icon.png" alt="" width="44" height="44" />
+        <span><span className="feed-author__name"><b>ZaNiheza</b><span className="ev-badge ev-badge--team">Team</span></span><span className="small muted">{[post.town, ago(post.created_at)].filter(Boolean).join(' · ')}</span></span>
+      </div>
+    );
+  }
   const h = post.hostOf;
   const m = post.member;
   const name = h?.name || m?.first_name || 'A member';
   const photo = h?.photo_url || m?.avatar_url;
   const href = h?.slug ? `/hosts/${h.slug}` : m?.slug ? `/travelers/${m.slug}` : null;
-  const where = h ? h.town : [m?.home_city, m?.country].filter(Boolean).join(', ');
+  const where = post.town || (h ? h.town : [m?.home_city, m?.country].filter(Boolean).join(', '));
   const face = photo ? <img className="feed-face" src={photo} alt="" width="44" height="44" /> : <span className="feed-face feed-face--blank">{initials(name)}</span>;
   return (
     <div className="feed-author">
       {href ? <Link to={href} aria-hidden="true" tabIndex={-1}>{face}</Link> : face}
       <span>
-        <b>{href ? <Link to={href}>{name}</Link> : name}</b>{h ? <span className="ev-badge ev-badge--host">Host</span> : <span className="ev-badge">Traveler</span>}
+        <span className="feed-author__name"><b>{href ? <Link to={href}>{name}</Link> : name}</b>{h ? <span className="ev-badge ev-badge--host">Host</span> : <span className="ev-badge">Traveler</span>}</span>
         <span className="small muted">{[where, ago(post.created_at)].filter(Boolean).join(' · ')}</span>
       </span>
     </div>
   );
 }
 
-function PostCard({ post, mine, onDeleted }) {
+function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted }) {
   async function remove() {
     if (!window.confirm('Delete this post?')) return;
     await deletePost(post.id).catch(() => {});
     onDeleted();
   }
+  const photos = post.photos || [];
   return (
-    <article className="feed-post card">
+    <article className="feed-post">
       <div className="feed-post__head">
         <Author post={post} />
-        {mine && <button type="button" className="link-btn small" onClick={remove}>Delete</button>}
+        {(mine || canRemove) && <button type="button" className="link-btn small" onClick={remove}>Delete</button>}
       </div>
       {post.kind === 'plan' && (
         <div className="feed-plan">
@@ -111,48 +170,80 @@ function PostCard({ post, mine, onDeleted }) {
         </div>
       )}
       {post.body && <p className="feed-post__body">{post.body}</p>}
+      {photos.length > 0 && (
+        <div className={`feed-photos feed-photos--${Math.min(photos.length, 4)}`}>
+          {photos.map((url) => <img key={url} src={url} alt="" loading="lazy" />)}
+        </div>
+      )}
       {post.kind === 'event_share' && post.event && <EventCard event={post.event} />}
       {post.kind === 'trip_share' && post.trip && <Link className="chip" to={`/trips/${post.trip.slug}`}>Trip: {post.trip.title}</Link>}
+      {(post.tags || []).length > 0 && (
+        <div className="feed-tags">{post.tags.map((t) => <button key={t} type="button" onClick={() => onTag(t)}>#{groupName(t)}</button>)}</div>
+      )}
     </article>
   );
 }
 
 export default function Feed() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const filter = params.get('g') || 'all';
   const [tick, setTick] = useState(0);
-  const [filter, setFilter] = useState('all');
-  const posts = useAsync(() => getPosts(60), [tick]);
-  const events = useAsync(() => getEvents({ limit: 5 }), [tick]);
+  const [mineTick, setMineTick] = useState(0);
+  const [composing, setComposing] = useState(false);
+  const groups = useAsync(() => getGroups().catch(() => []), [mineTick]);
+  const mine = useAsync(() => getMyGroups(user?.id), [user?.id, mineTick]);
+  const myGroups = mine.data || [];
+  const opts = filter === 'events' ? { kind: 'event_share' } : filter === 'mine' ? { tags: myGroups.length ? myGroups : ['-'] } : filter !== 'all' ? { tags: [filter] } : {};
+  const posts = useAsync(() => getPosts(60, opts), [tick, filter, myGroups.join()]);
+  const events = useAsync(() => getEvents({ limit: 5 }), []);
   const refresh = () => setTick((t) => t + 1);
+  const list = groups.data || [];
+  const group = list.find((g) => g.slug === filter);
+  const groupName = (slug) => list.find((g) => g.slug === slug)?.name || slug;
+  const show = (k) => { setParams(k === 'all' ? {} : { g: k }); window.scrollTo(0, 0); };
+  const joined = group && myGroups.includes(group.slug);
 
-  const list = (posts.data || []).filter((p) => {
-    if (filter === 'events') return p.kind === 'event_share';
-    if (filter === 'plans') return p.kind === 'plan';
-    if (TOWNS.includes(filter)) return p.town === filter || p.event?.town === filter;
-    return true;
-  });
+  async function toggleJoin() {
+    if (!user) { navigate(`/join?next=${encodeURIComponent(`/feed?g=${group.slug}`)}`); return; }
+    try {
+      if (joined) await leaveGroup(user.id, group.slug); else await joinGroups(user.id, [group.slug]);
+      setMineTick((t) => t + 1);
+    } catch { /* try again */ }
+  }
+  function compose() {
+    if (!user) { navigate('/join?next=/feed'); return; }
+    setComposing(true);
+  }
+
+  const chips = [['all', 'For you'], ...(myGroups.length ? [['mine', 'My groups']] : []), ['events', 'Events'], ...list.map((g) => [g.slug, g.name])];
 
   return (
     <>
-      <Seo title="Feed: events, Trips and plans" description="What’s on with ZaNiheza: events from hosts and venues, and travelers sharing where they’re going." />
-      <section className="section container feed">
-        <div className="feed-head">
-          <h1>Feed</h1>
-          <Link className="btn btn--outline btn--small" to="/community">Meet people in Community →</Link>
-        </div>
-        <div className="feed-grid">
-          <div className="stack">
-            <Composer onPosted={refresh} />
-            <div className="feed-filters" role="group" aria-label="Show">
-              {[['all', 'For you'], ['events', 'Events'], ['plans', 'Plans'], ...TOWNS.slice(0, 3).map((t) => [t, t])].map(([k, label]) => (
-                <button key={k} type="button" aria-pressed={filter === k} className={filter === k ? 'is-on' : ''} onClick={() => setFilter(k)}>{label}</button>
-              ))}
-            </div>
-            {posts.loading ? <Loading /> : list.length
-              ? list.map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} onDeleted={refresh} />)
-              : <div className="empty"><strong>Nothing here yet</strong>{user ? 'Be the first: share where you’re going, or what you’re up to.' : 'Join free and be the first to post.'}</div>}
+      <Seo title={group ? `${group.name} on the Feed` : 'Feed'} description={group?.description || 'What’s on with ZaNiheza: events, hikes, food and plans from hosts and travelers in Rwanda.'} />
+      <section className="feed">
+        <h1 className="sr-only">Feed</h1>
+        <div className="feed-chips" role="group" aria-label="Show">
+          <div className="container feed-chips__row">
+            {chips.map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={filter === k} className={filter === k ? 'is-on' : ''} onClick={() => show(k)}>{k === 'all' || k === 'mine' || k === 'events' ? label : `#${label}`}</button>
+            ))}
           </div>
-          <aside className="stack feed-side">
+        </div>
+        <div className="container feed-grid">
+          <div className="feed-list">
+            {group && (
+              <div className="feed-group">
+                <span><b>#{group.name}</b><span className="small">{group.description}{group.members ? ` · ${group.members} ${group.members === 1 ? 'member' : 'members'}` : ''}</span></span>
+                <button type="button" className={joined ? 'btn btn--outline btn--small' : 'btn btn--amber btn--small'} aria-pressed={joined} onClick={toggleJoin}>{joined ? 'Joined' : 'Join'}</button>
+              </div>
+            )}
+            {posts.loading ? <Loading /> : (posts.data || []).length
+              ? posts.data.map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} />)
+              : <div className="empty"><strong>{group ? `Nothing in #${group.name} yet` : 'Nothing here yet'}</strong></div>}
+          </div>
+          <aside className="feed-side">
             <div className="feed-upcoming">
               <h2>Upcoming events</h2>
               {(events.data || []).length ? (
@@ -168,13 +259,11 @@ export default function Feed() {
                 </ul>
               ) : <p className="small">New events from hosts and venues appear here.</p>}
             </div>
-            <div className="card">
-              <h2 className="h3" style={{ marginTop: 0 }}>How the feed works</h2>
-              <p className="small muted" style={{ margin: 0 }}>No comment threads. Tap I’m in, follow, or book. Chat opens only inside a booked Trip or event.</p>
-            </div>
           </aside>
         </div>
+        <button type="button" className="feed-fab" aria-label="New post" onClick={compose}><Plus /></button>
       </section>
+      {composing && <Composer groups={list} defaultTag={group?.slug} onClose={() => setComposing(false)} onPosted={() => { setComposing(false); refresh(); }} />}
     </>
   );
 }

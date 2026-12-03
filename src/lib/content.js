@@ -17,6 +17,18 @@ export const CONTENT_DEFAULTS = {
   pilots_title: 'Our First Trips',
   pilots_text: 'Three pilot Trips to launch the community in Rwanda. 15 seats each.',
   footer_text: 'Africa’s Friendliest Travel Community. Launching first in Rwanda for hosting — Kigali, Nyanza and Musanze — then across Africa.',
+  // Organizer pricing (organizer.zaniheza.com/pricing). Edit in Admin > Website settings > Page text.
+  pricing_title: 'Simple pricing. Free events stay free.',
+  pricing_intro: 'No monthly fee and no setup cost. You only pay when you sell a ticket, and you can pass the fee on to the buyer.',
+  pricing_a_name: 'Essentials',
+  pricing_a_fee: '5% + RWF 300',
+  pricing_a_free: 'Free events: free',
+  pricing_a_features: 'Your event page, public or link-only\nYour venue page with photos\n“I’m in” RSVPs and your guest list\nListed in the ZaNiheza Feed\nMobile money and card payments\nPaid to your business after the event',
+  pricing_b_name: 'Community',
+  pricing_b_fee: '8% + RWF 300',
+  pricing_b_free: 'Free events: free',
+  pricing_b_features: 'Everything in Essentials\nMatched to travelers by interests and dates\nFeatured at the top of the Feed and its groups\nA verified youth host co-hosts and welcomes travelers\nShared on ZaNiheza Instagram, TikTok and LinkedIn\nPhotos from your event posted to the Feed',
+  pricing_note: 'Fees are per paid ticket and include payment processing. By default the buyer pays the fee on top of your price; you can choose to absorb it instead. Prices are in Rwandan francs; you can sell tickets in RWF or another currency. Online checkout is coming soon; until then ZaNiheza confirms each paid request and sends the buyer how to pay.',
 };
 
 export const SEO = {
@@ -35,12 +47,20 @@ export const TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
 export const INTERESTS = ['Food', 'Coffee', 'Hiking', 'Walking', 'Biking', 'Photography & content', 'History', 'Culture', 'Music', 'Nature', 'Language exchange', 'Posh'];
 export const LANGUAGES = ['English', 'French', 'Kinyarwanda', 'Swahili', 'Arabic', 'Amharic', 'Yoruba', 'Igbo', 'Hausa', 'Somali', 'Portuguese', 'German', 'Spanish', 'Other'];
 export const HOST_TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
+// Online verification: no call or meeting needed. Step 2 and 4 are worked out by the database.
 export const VETTING_STEPS = [
   ['vet_application', 'Application sent'],
-  ['vet_call', '15-minute call or coffee'],
-  ['vet_id', 'ID seen in person'],
-  ['vet_safety', 'Safety briefing'],
-  ['vet_cohost', 'First Trip co-hosted'],
+  ['vet_profile', 'Profile complete: photo and a few lines about you'],
+  ['vet_safety', 'Safety pledge agreed'],
+  ['vet_id', 'ID checked by ZaNiheza'],
+];
+export const ID_TYPES = [['national_id', 'Rwandan national ID'], ['passport', 'Passport'], ['driving_licence', 'Driving licence']];
+export const SAFETY_PLEDGE = [
+  'I meet travelers in public places first and share the plan with ZaNiheza before every Trip or event.',
+  'I never ask travelers for money outside ZaNiheza, and I never handle their passport or cards.',
+  'I keep groups to the size I was booked for, and I don’t drive travelers unless ZaNiheza has agreed it.',
+  'I respect travelers’ privacy: no photos or posts of them without asking.',
+  'I tell ZaNiheza straight away about any accident, threat or anything that feels wrong.',
 ];
 export const TRAVEL_STYLES = ['Solo', 'With a friend or partner', 'Small group', 'Content creator'];
 export const HOST_FORMATS = ['Food', 'Walking tour', 'Bike tour', 'Language & translation', 'Coffee together', 'Content creation'];
@@ -63,10 +83,9 @@ export const FAQ_DEFAULTS = [
   ['How do I book?', 'On this site. Open a Trip, event or host page and tap Request to book (or I’m in for free events). We confirm your place and send you how to pay.'],
   ['How do I join the community?', 'Tap Sign in, continue with Google or your email, and finish 3 quick steps. Your card then appears in the Community, where people can follow you.'],
   ['How do I host?', 'Join now, create a host profile, get vetted by ZaNiheza, then add your Trip.'],
-  ['Are hosts vetted?', 'Yes. Every host sends an application, has a 15-minute call or coffee with us, and co-hosts their first Trip with ZaNiheza.'],
+  ['Are hosts verified?', 'Yes. Every host completes their profile, agrees to our safety pledge and sends their ID, which the ZaNiheza team checks before their page goes live and they can host Trips.'],
   ['How do I pay?', 'After we confirm your place, we send you how to pay (mobile money or card). Online payment on the site is coming soon.'],
   ['Can I come alone?', 'Yes. Groups are small, 15 people at most, and you can opt in to travel-buddy matching.'],
-  ['Do I need Kinyarwanda?', 'No. Hosts help with translation.'],
-  ['What about gorillas and the Umwimerere Experience?', 'That’s our private, premium arm. Ask on the site for a full bespoke price.'],
+  ['Do I need to speak the local languages?', 'No. Hosts speak English and help with Kinyarwanda, French and Swahili along the way.'],
   ['What if I DM on Instagram?', 'DMs are backup only. The site is the fastest way to book or host.'],
 ].map(([question, answer], i) => ({ id: `d${i}`, question, answer }));

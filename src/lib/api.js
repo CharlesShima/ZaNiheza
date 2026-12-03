@@ -53,11 +53,15 @@ export const requestTrip = (tripId, seats, note = null) =>
 export const cancelMyBooking = (bookingId) => run(supabase.rpc('cancel_my_booking', { p_booking: bookingId }));
 
 // Feed posts, with each author's public card (first name, photo) and whether they host
-export async function getPosts(limit = 40) {
+// `tags`: only posts in these groups. `kind`: only events or plans.
+export async function getPosts(limit = 40, { tags, kind } = {}) {
   if (!isConfigured) return [];
-  const posts = await run(supabase.from('posts')
+  let q = supabase.from('posts')
     .select(`*, event:events!posts_event_id_fkey(${EVENT_FIELDS}), trip:trips!posts_trip_id_fkey(slug, title, town, starts_at)`)
-    .eq('status', 'published').order('created_at', { ascending: false }).limit(limit));
+    .eq('status', 'published').order('created_at', { ascending: false }).limit(limit);
+  if (tags?.length) q = q.overlaps('tags', tags);
+  if (kind) q = q.eq('kind', kind);
+  const posts = await run(q);
   const ids = [...new Set(posts.map((p) => p.author_id))];
   if (!ids.length) return posts;
   const [members, hosts] = await Promise.all([
@@ -74,6 +78,31 @@ export async function createPost(userId, values) {
 }
 export async function deletePost(id) {
   const { error } = await supabase.from('posts').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// Groups (Hikes, Posh, Food...): anyone can join; hosts and staff tag posts with them
+export async function getGroups() {
+  if (!isConfigured) return [];
+  const [groups, counts] = await Promise.all([
+    run(supabase.from('groups').select('slug, name, description, sort_order').eq('is_active', true).order('sort_order')),
+    run(supabase.from('group_counts').select('slug, members')).catch(() => []),
+  ]);
+  const n = Object.fromEntries(counts.map((c) => [c.slug, c.members]));
+  return groups.map((g) => ({ ...g, members: n[g.slug] || 0 }));
+}
+export async function getMyGroups(userId) {
+  if (!isConfigured || !userId) return [];
+  const rows = await run(supabase.from('group_members').select('group_slug').eq('user_id', userId)).catch(() => []);
+  return rows.map((r) => r.group_slug);
+}
+export async function joinGroups(userId, slugs) {
+  if (!slugs.length) return;
+  const { error } = await supabase.from('group_members').upsert(slugs.map((g) => ({ group_slug: g, user_id: userId })), { onConflict: 'group_slug,user_id', ignoreDuplicates: true });
+  if (error) throw error;
+}
+export async function leaveGroup(userId, slug) {
+  const { error } = await supabase.from('group_members').delete().eq('group_slug', slug).eq('user_id', userId);
   if (error) throw error;
 }
 

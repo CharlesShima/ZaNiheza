@@ -1,19 +1,31 @@
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import AuthPanel from '../components/AuthPanel';
+import JoinChooser from '../components/JoinChooser';
 import { useAuth } from '../lib/auth';
 import { IconCheck } from '../components/Icons';
 
-// One sign-in for everyone, new or returning. Choosing traveler or host happens in onboarding.
+const COPY = {
+  traveler: { title: 'Join as a traveler', line: 'Free. Your matches are ready after 2 quick questions.' },
+  host: { title: 'Join as a host', line: 'Free to apply. Then a coffee with our team to get verified.' },
+};
+
+// /join: "What brings you here?" first (traveler, host, or organizer → organizer.zaniheza.com), then sign-up.
+// /login: straight to the sign-in buttons for people coming back.
 export default function SignIn() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
   const { user, loading } = useAuth();
-  const as = params.get('as');
-  const next = params.get('next') || (as === 'host' ? '/me?as=host' : '/me');
+  const as = ['traveler', 'host'].includes(params.get('as')) ? params.get('as') : null;
+  const [choosing, setChoosing] = useState(pathname === '/join' && !as && !params.get('next'));
+  const next = params.get('next') || (as ? `/me?as=${as}` : '/me');
   if (!loading && user) return <Navigate to={next} replace />;
+  const pick = (role) => { setParams((p) => { p.set('as', role); return p; }, { replace: true }); setChoosing(false); };
+  const copy = COPY[as];
   return (
     <>
-      <Seo title="Sign in or join" description="Join ZaNiheza free with Google or email: Africa’s Friendliest Travel Community." />
+      <Seo title={pathname === '/join' ? 'Join free' : 'Sign in'} description="Join ZaNiheza free with Google or email: Africa’s Friendliest Travel Community." />
       <div className="signin">
         <section className="signin-art">
           <picture>
@@ -33,12 +45,16 @@ export default function SignIn() {
         <section className="signin-panel">
           <div className="signin-box">
             <p className="signin-kicker signin-kicker--ink">Muraho!</p>
-            <h2>Join free or sign in</h2>
-            <p className="muted">New here? This creates your account. Been here before? It signs you in. Same button either way.</p>
+            <h2>{copy ? copy.title : pathname === '/join' ? 'Join free' : 'Sign in or join free'}</h2>
+            <p className="muted">
+              {copy ? copy.line : 'Been here before? This signs you in. New? It creates your account.'}{' '}
+              <button type="button" className="link-btn" onClick={() => setChoosing(true)}>{copy ? 'Change' : 'New here? Choose how you’ll join'}</button>
+            </p>
             <AuthPanel key={next} next={next} big />
           </div>
         </section>
       </div>
+      {choosing && <JoinChooser onPick={pick} onClose={() => setChoosing(false)} />}
     </>
   );
 }

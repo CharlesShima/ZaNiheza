@@ -4,6 +4,7 @@ import { ALL_DISTRICTS, PROVINCES, hostPlace } from '../lib/rwanda';
 
 const yes = (v) => (v ? 'Yes' : 'No');
 const CURRENCIES = ['USD', 'RWF', 'EUR', 'GBP'];
+const CURRENCIES_RWF = ['RWF', 'USD', 'EUR', 'GBP'];
 const seo = [
   { key: 'seo_title', label: 'Search title (optional)', help: 'Shown in Google results. Around 60 characters.' },
   { key: 'seo_description', label: 'Search description (optional)', type: 'textarea', rows: 2, help: 'Around 155 characters.' },
@@ -30,7 +31,7 @@ export const CONFIGS = {
       { key: 'slug', label: 'Web address', type: 'slug', from: 'title', help: 'Leave empty to create it from the title.' },
       { key: 'status', label: 'Status', type: 'select', options: TRIP_STATUS, default: 'pending', help: 'approved = live and bookable.' },
       { key: 'is_pilot', label: 'Pilot Trip (shows in “Our First Trips”)', type: 'checkbox' },
-      { key: 'theme', label: 'Theme', type: 'select', options: ['kigali-yacu', 'sura-ahandi', 'umwami', 'umwimerere'], default: 'kigali-yacu' },
+      { key: 'theme', label: 'Theme', type: 'select', options: ['kigali-yacu', 'sura-ahandi', 'umwami'], default: 'kigali-yacu' },
       { key: 'town', label: 'Town', type: 'select', options: TOWNS, default: 'Kigali' },
       { key: 'format', label: 'Format', type: 'select', options: ['', ...HOST_FORMATS], default: '' },
       { key: 'starts_at', label: 'Starts', type: 'datetime' },
@@ -73,20 +74,20 @@ export const CONFIGS = {
   },
   hosts: {
     table: 'hosts', title: 'Hosts', singular: 'host',
-    intro: 'Vet each host in 5 steps. Tick a step when it’s done, then set status to approved: that publishes their page at zaniheza.com/hosts/their-name and lets them add Trips. Applicants outside the launch areas arrive as waitlist; move them to pending when you open their district.',
+    intro: 'Hosts verify themselves online: profile, safety pledge and ID. Check IDs in Admin > ID checks; approving the ID verifies the host automatically (page live at zaniheza.com/hosts/their-name, Verified badge, Trips open). Applicants outside the launch areas arrive as waitlist; move them to pending when you open their district.',
     columns: [
       { key: 'name', label: 'Host' },
       { key: 'place', label: 'Hosts in', render: (r) => hostPlace(r) },
       { key: 'district', label: 'District' },
       { key: 'from', label: 'From', render: (r) => [r.home_city, r.home_country].filter(Boolean).join(', ') },
-      { key: 'vetting', label: 'Vetting', render: (r) => `${VETTING_STEPS.filter(([k]) => r[k]).length} of 5` },
+      { key: 'vetting', label: 'Verification', render: (r) => `${VETTING_STEPS.filter(([k]) => r[k]).length} of ${VETTING_STEPS.length}${r.id_status === 'submitted' ? ' · ID waiting' : r.id_status === 'rejected' ? ' · ID sent back' : ''}` },
       { key: 'status', label: 'Status' },
       { key: 'slug', label: 'Page', render: (r) => (r.slug ? `/hosts/${r.slug}` : '') },
     ],
     fields: [
       { key: 'name', label: 'Name' },
-      { key: 'status', label: 'Status', type: 'select', options: ['pending', 'waitlist', 'approved', 'paused', 'rejected'], default: 'pending', help: 'Approve only when all 5 vetting steps are ticked.' },
-      ...VETTING_STEPS.map(([key, label], i) => ({ key, label: `Vetting ${i + 1}: ${label}`, type: 'checkbox', default: i === 0 })),
+      { key: 'status', label: 'Status', type: 'select', options: ['pending', 'waitlist', 'approved', 'paused', 'rejected'], default: 'pending', help: 'Hosts become approved (verified) automatically when their ID is approved. Use paused or rejected to take a page down.' },
+      { key: 'verification', label: 'Verification', type: 'readonly', wide: true, render: (r) => VETTING_STEPS.map(([k, l]) => `${r[k] ? '✓' : '○'} ${l}`).join('   ') + (r.id_reviewed_at ? `   (ID checked ${formatDate(r.id_reviewed_at)})` : '') },
       { key: 'province', label: 'Province', type: 'select', options: ['', ...PROVINCES.map((p) => p.name)], default: '' },
       { key: 'district', label: 'District', type: 'select', options: ['', ...ALL_DISTRICTS.map((d) => d.name)], default: '', help: 'The town shown to travelers updates automatically (Kigali districts show as Kigali).' },
       { key: 'area', label: 'Area or neighbourhood', placeholder: 'e.g. Kinigi' },
@@ -98,7 +99,7 @@ export const CONFIGS = {
       { key: 'languages', label: 'Languages', type: 'checks', options: LANGUAGES, wide: true },
       { key: 'formats', label: 'Formats', type: 'checks', options: HOST_FORMATS, wide: true },
       { key: 'three_places', label: 'My town in 3 places', type: 'list', wide: true },
-      { key: 'admin_notes', label: 'Vetting notes (team only)', type: 'textarea', wide: true, help: 'Who you spoke to, ID seen (never upload copies), reference, safety briefing date.' },
+      { key: 'admin_notes', label: 'Vetting notes (team only)', type: 'textarea', wide: true, help: 'Anything the team should know. ID photos live only in ID checks and are deleted after the decision.' },
     ],
   },
   travelers: {
@@ -220,6 +221,7 @@ export const CONFIGS = {
       { key: 'contact_role', label: 'Their role' },
       { key: 'phone', label: 'Phone' },
       { key: 'payout_method', label: 'Payout method' },
+      { key: 'currency', label: 'Ticket currency', type: 'select', options: CURRENCIES_RWF, default: 'RWF' },
       { key: 'open_to_cohost', label: 'Open to co-hosting with youth hosts', type: 'checkbox' },
       { key: 'logo_url', label: 'Logo', type: 'image' },
       { key: 'cover_url', label: 'Cover photo', type: 'image' },
@@ -240,6 +242,8 @@ export const CONFIGS = {
     ],
     fields: [
       { key: 'full', label: 'Post', type: 'readonly', wide: true, render: (r) => r.body || (r.kind === 'plan' ? `Going to ${r.town} ${r.date_from || ''} ${r.date_to || ''}` : '(event or Trip share)') },
+      { key: 'photos', label: 'Photos', type: 'readonly', wide: true, render: (r) => (r.photos?.length ? `${r.photos.length} photo(s)` : 'None') },
+      { key: 'tags', label: 'Groups', type: 'readonly', render: (r) => (r.tags || []).join(', ') || 'None' },
       { key: 'status', label: 'Status', type: 'select', options: ['published', 'hidden'] },
     ],
   },
@@ -284,6 +288,23 @@ export const CONFIGS = {
       { key: 'video_url', label: 'Video link', help: 'YouTube link, or an .mp4 link.' },
       { key: 'cover_image', label: 'Cover photo', type: 'image' },
       { key: 'photos', label: 'Photos', type: 'images' },
+    ],
+  },
+  groups: {
+    table: 'groups', title: 'Feed groups', singular: 'group', idKey: 'slug', orderBy: 'sort_order', ascending: true,
+    intro: 'Groups people join in the Feed (Hikes, Posh…). Hosts and the team tag photo posts with them. The short name in the web address can’t change once people have joined.',
+    columns: [
+      { key: 'name', label: 'Group' },
+      { key: 'slug', label: 'Short name' },
+      { key: 'sort_order', label: 'Order' },
+      { key: 'is_active', label: 'Live', render: (r) => (r.is_active ? 'Yes' : 'No') },
+    ],
+    fields: [
+      { key: 'name', label: 'Name', help: 'e.g. Hikes' },
+      { key: 'slug', label: 'Short name', help: 'Lowercase, no spaces, e.g. hikes' },
+      { key: 'description', label: 'One line about the group', wide: true },
+      { key: 'sort_order', label: 'Order', type: 'number', default: 10 },
+      { key: 'is_active', label: 'Show in the Feed', type: 'checkbox', default: true },
     ],
   },
   faqs: {
