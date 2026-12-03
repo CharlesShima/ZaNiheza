@@ -2,15 +2,24 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import Imigongo from '../components/Imigongo';
-import { Loading, MemberCard, ReviewCard, TripCard } from '../components/Common';
-import { Faq, HostRule, HostSteps, InterestGroups, KigaliVideo, TravelerSteps } from '../components/Sections';
+import { Avatar } from '../components/Common';
+import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMountain } from '../components/Icons';
+import { Faq, HostRule, HostSteps, KigaliVideo, TravelerSteps } from '../components/Sections';
 import { useSettings, useContent } from '../lib/settings';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
-import { getMembers, getReviews, getTrips } from '../lib/api';
+import { getHosts, getMembers, getTrips } from '../lib/api';
+import { CATEGORIES, categoriesOf } from '../lib/categories';
+import { hostPlace } from '../lib/rwanda';
 import { matchedTrips } from '../lib/match';
 import { THEMES } from '../lib/content';
 import { SEO } from '../lib/content';
+
+const VIBE_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
+const VIBE_LINES = {
+  hikers: 'Volcano mornings, crater lakes', foodies: 'Brochettes, isombe, rolex', culture: 'Palaces, Imigongo, music',
+  posh: 'Rooftops, design hotels, Kivu', coffee: 'Farm to cup, Kigali cafés', content: 'Golden hour in a thousand hills',
+};
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 
@@ -37,7 +46,15 @@ export default function Home() {
     if (target) document.getElementById(target)?.scrollIntoView();
   }, [authLoading, params]);
   const members = useAsync(() => getMembers(200), []);
-  const reviews = useAsync(() => getReviews({ limit: 12, withPhotos: true }), []);
+  const hosts = useAsync(getHosts, []);
+  // Newest people with a photo: hosts first, then travelers (a host who also travels shows once)
+  const hostUsers = new Set((hosts.data || []).map((h) => h.user_id));
+  const monthPeople = [
+    ...[...(hosts.data || [])].reverse().filter((h) => h.photo_url).slice(0, 2)
+      .map((h) => ({ key: `h${h.id}`, name: h.name.split(' ')[0], photo: h.photo_url, role: 'Host', place: hostPlace(h), href: `/hosts/${h.slug || h.id}` })),
+    ...(members.data || []).filter((m) => m.avatar_url && !hostUsers.has(m.id)).slice(0, 2)
+      .map((m) => ({ key: `m${m.id}`, name: m.first_name, photo: m.avatar_url, role: 'Traveler', place: m.home_city || m.country || 'Traveler', href: m.slug ? `/travelers/${m.slug}` : '/community' })),
+  ];
   const custom = settings.hero_image_url;
 
   return (
@@ -65,7 +82,7 @@ export default function Home() {
           <HeroTitle text={settings.hero_title} />
           <p className="hero-sub">{settings.hero_subtitle}</p>
           <div className="hero-ctas">
-            <Link to="/login" className="btn btn--amber">Join now — it’s free</Link>
+            <Link to="/join" className="btn btn--amber">Join now, it’s free</Link>
             <Link to="/trips" className="btn btn--ghost-light">Browse Trips</Link>
           </div>
           <div className="hero-stats" aria-label="Launch facts">
@@ -77,35 +94,49 @@ export default function Home() {
       </section>
       <Imigongo />
 
-      {/* 2. COMMUNITY FIRST */}
+      {/* 2. COMMUNITY FIRST: interest categories, then real people */}
       <section className="section section--sand" id="community">
         <div className="container">
           <div className="section-head">
-            <span className="kicker">Community</span>
-            <h2>{c.community_title}</h2>
-            <p>{c.community_text}</p>
+            <span className="kicker">Community First</span>
+            <h2>AI matches you with hosts who share your interests.</h2>
+            <p>Pick your vibe and we match you with hosts and fellow travelers who love the same things. Follow them, then go together.</p>
           </div>
           <div className="community-grid">
-            <div className="card">
-              <h3 className="subhead" style={{ marginTop: 0 }}>Members</h3>
-              {members.loading ? <Loading /> : members.data?.length ? (
-                <div className="members">{members.data.slice(0, 8).map((m) => <MemberCard key={m.id} m={m} />)}</div>
-              ) : (
-                <div className="empty"><strong>Be one of our first members</strong>Public member profiles appear here as people join.</div>
-              )}
-              <h3 className="subhead">Interest groups</h3>
-              <InterestGroups members={members.data} />
-              <h3 className="subhead">Reviews from real Trips</h3>
-              {reviews.data?.length ? (
-                <div className="stack">{reviews.data.slice(0, 2).map((r) => <ReviewCard key={r.id} review={r} />)}</div>
-              ) : (
-                <div className="empty"><strong>No reviews yet</strong>Reviews with photos appear here after our first Trips. Only travelers who went can review.</div>
-              )}
-              <p style={{ marginTop: '1.25rem', marginBottom: 0, display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}><Link to="/community" className="link-arrow">Open the Community</Link><Link to="/feed" className="link-arrow">See what’s on in the Feed</Link></p>
+            <div className="vibe-grid">
+              {CATEGORIES.map((cat, i) => {
+                const people = [...(hosts.data || []), ...(members.data || [])].filter((x) => categoriesOf(x).includes(cat.key));
+                return (
+                  <Link key={cat.key} to={user ? '/community' : '/join?next=/community'} className="vibe-card">
+                    <span className={`vibe-card__icon${i % 2 ? ' vibe-card__icon--amber' : ''}`}>{VIBE_ICONS[cat.key]}</span>
+                    <strong>{cat.label}</strong>
+                    <span className="vibe-card__line">{VIBE_LINES[cat.key]}</span>
+                    {people.length > 0 && (
+                      <span className="vibe-card__faces" aria-label={`${people.length} ${people.length === 1 ? 'person' : 'people'}`}>
+                        {people.slice(0, 3).map((x) => <Avatar key={x.id} src={x.photo_url || x.avatar_url} name={x.name || x.first_name} size="sm" />)}
+                        <b>{people.length}</b>
+                      </span>
+                    )}
+                    <span className="vibe-card__go">Join {cat.label.split(' ')[0]} →</span>
+                  </Link>
+                );
+              })}
             </div>
             <div className="stack">
+              <div className="month-card">
+                <h3>Hosts and travelers this month</h3>
+                {monthPeople.length ? (
+                  <ul className="month-people">
+                    {monthPeople.map((x) => (
+                      <li key={x.key}>
+                        <Link to={x.href}><Avatar src={x.photo} name={x.name} /><span><b>{x.name}</b><span>{x.role} · {x.place}</span></span></Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p>New hosts and travelers appear here as they join.</p>}
+                <Link to="/community" className="btn btn--amber btn--block">Swipe through the Community</Link>
+              </div>
               <KigaliVideo />
-              <Link to="/community" className="btn btn--navy btn--block">Swipe through the Community</Link>
             </div>
           </div>
         </div>
@@ -141,6 +172,17 @@ export default function Home() {
             <h2>Questions, answered</h2>
           </div>
           <Faq />
+        </div>
+      </section>
+
+      {/* 5. CLOSING LINE */}
+      <section className="closing">
+        <div className="container closing__inner">
+          <h2>Hosts are waiting to make your trip unforgettable.</h2>
+          <div className="hero-ctas">
+            <Link to="/join" className="btn btn--amber">Join free</Link>
+            <Link to="/trips" className="btn btn--outline">Browse Trips</Link>
+          </div>
         </div>
       </section>
     </>

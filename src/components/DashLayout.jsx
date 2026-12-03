@@ -43,8 +43,8 @@ export default function DashLayout({ role, kicker, subtitle, items, current, onS
       <div className="container dash-body">
         <nav className="dash-side" aria-label={role === 'host' ? 'Host menu' : 'Traveler menu'}>
           {items.map((i) => (
-            <button key={i.key} type="button" className={current === i.key ? 'is-on' : ''} aria-current={current === i.key ? 'page' : undefined} onClick={() => select(i.key)}>
-              {i.icon}<span>{i.label}</span>
+            <button key={i.key} type="button" className={[current === i.key ? 'is-on' : '', i.accent ? 'dash-side__accent' : ''].join(' ').trim()} aria-current={current === i.key ? 'page' : undefined} onClick={() => select(i.key)}>
+              {i.accent ? null : i.icon}<span>{i.label}</span>
             </button>
           ))}
         </nav>

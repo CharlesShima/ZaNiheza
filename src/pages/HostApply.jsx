@@ -5,8 +5,10 @@ import AuthPanel from '../components/AuthPanel';
 import PhotoField from '../components/PhotoField';
 import { Loading, Pick, ReviewCard } from '../components/Common';
 import DashLayout from '../components/DashLayout';
-import { IconHome, IconPin, IconStar, IconUser, IconUsers } from '../components/Icons';
-import { getHostBookings, getReviews } from '../lib/api';
+import { IconCalendar, IconHome, IconPin, IconStar, IconTicket, IconUser, IconUsers } from '../components/Icons';
+import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
+import GalleryField from '../components/GalleryField';
+import { cancelEvent, getAllHostBookings, getHostEvents, getHostRates, getReviews, saveHostRates } from '../lib/api';
 import { HostRule, HostSteps } from '../components/Sections';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
@@ -14,7 +16,7 @@ import { useAsync } from '../lib/useAsync';
 import { DIFFICULTY, HOST_FORMATS, INTERESTS, LANGUAGES, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
 import { PROVINCES, findDistrict, hostPlace, isLaunchDistrict } from '../lib/rwanda';
 import { VIBES } from '../lib/categories';
-import { slugify, formatDate } from '../lib/format';
+import { slugify, formatDate, formatPrice, formatTime } from '../lib/format';
 
 export function HostProfileForm({ compactIntro = false }) {
   const { user, profile, host, refresh } = useAuth();
@@ -24,6 +26,7 @@ export function HostProfileForm({ compactIntro = false }) {
     home_city: host?.home_city || '', home_country: host?.home_country || '', interests: host?.interests || [],
     languages: host?.languages || [], formats: host?.formats || [], three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
     availability: host?.availability || '', bio: host?.bio || '',
+    gallery: host?.gallery || [], featured_photo: host?.featured_photo || null,
   }));
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -79,7 +82,8 @@ export function HostProfileForm({ compactIntro = false }) {
         <label>Where you’re from: city <span className="hint">(optional)</span><input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>
         <label>Country<input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
       </div>
-      <PhotoField label="Photo (a clear photo of you)" value={v.photo_url} onChange={set('photo_url')} userId={user.id} />
+      <PhotoField label="Profile photo (a clear photo of your face)" value={v.photo_url} onChange={set('photo_url')} userId={user.id} />
+      <GalleryField value={v.gallery} featured={v.featured_photo} onChange={set('gallery')} onFeature={set('featured_photo')} userId={user.id} />
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
       <Pick legend="How you’d like to host" options={HOST_FORMATS} value={v.formats} onChange={set('formats')} />
       <Pick legend="Your vibe" hint="(puts you in Community categories like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
@@ -238,8 +242,7 @@ function HostOverview({ go }) {
   const due = list.filter((t) => t.host_payout === 'due').length;
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
-      {host.status !== 'approved' && host.status !== 'pending' && <StatusNote />}
-      {host.status !== 'waitlist' && <VettingTracker host={host} />}
+      {host.status === 'waitlist' || host.status === 'paused' || host.status === 'rejected' ? <StatusNote /> : <VerificationBanner host={host} onOpen={() => go('verification')} />}
       <div className="stat-cards">
         <div className="stat-card"><b>{upcoming.length}</b><span>upcoming Trips</span></div>
         <div className="stat-card"><b>{seats}</b><span>seats booked</span></div>
@@ -249,11 +252,9 @@ function HostOverview({ go }) {
       <div className="dash-grid">
         <PublicPageCard host={host} />
         <section className="card stack">
-          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Add a Trip</h2>
-          <p className="muted" style={{ margin: 0 }}>Format, town, date, meeting point, up to 15 seats and what’s included. ZaNiheza approves it and sets the final price.</p>
-          {host.status === 'approved'
-            ? <button className="btn btn--amber btn--small" style={{ justifySelf: 'start' }} onClick={() => go('trips')}>Add a Trip</button>
-            : <button className="btn btn--small" disabled style={{ justifySelf: 'start', background: 'var(--line)', color: 'var(--muted)' }}>Available after vetting</button>}
+          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Create something to host</h2>
+          <CreateOptions go={go} />
+          <p className="small muted" style={{ margin: 0 }}>{host.status === 'approved' ? 'ZaNiheza reviews public Trips, events and rates before they go live.' : 'Save drafts now. They go live once you’re verified.'}</p>
         </section>
         <section className="card stack">
           <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Next Trips</h2>
@@ -280,17 +281,167 @@ function StatusNote() {
   );
 }
 
-function HostBookings() {
-  const { data, loading, error } = useAsync(getHostBookings, []);
+function VerificationBanner({ host, onOpen }) {
+  const ok = host.status === 'approved';
+  return (
+    <button type="button" className={`verify-banner${ok ? ' verify-banner--ok' : ''}`} onClick={onOpen}>
+      <span className="verify-banner__icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg></span>
+      <span><b>{ok ? 'You’re a verified host' : 'Verification under review'}</b><span>{ok ? 'Your page is live and you can create Trips, events and Book-me rates.' : 'Our team will contact you to arrange a short meeting. Your page goes live once you’re verified.'}</span></span>
+      <span className="verify-banner__go">Details →</span>
+    </button>
+  );
+}
+
+function Verification() {
+  const { host } = useAuth();
+  const ok = host.status === 'approved';
+  return (
+    <div className="stack" style={{ maxWidth: 760 }}>
+      <section className="card stack">
+        <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{ok ? 'You’re verified' : 'Verification under review'}</h2>
+        <p style={{ margin: 0 }}>{ok
+          ? 'Thank you for completing verification. Your host page is public, and you can create Trips, events and Book-me rates.'
+          : 'Thanks for applying. Our team will contact you to arrange a short meeting in person. We keep every traveler and host safe, so each host is met and checked by ZaNiheza before going live.'}</p>
+        <ul className="verify-list">
+          <li>Your page: <b>{ok ? 'Live' : 'Goes live once verified'}</b></li>
+          <li>Public Trips and events: <b>{ok ? 'Sent to ZaNiheza for a quick review' : 'Saved as drafts until then'}</b></li>
+          <li>Link-only events: <b>{ok ? 'Live straight away' : 'Your link works once verified'}</b></li>
+        </ul>
+        <p className="small muted" style={{ margin: 0 }}>Questions? Email <a href="mailto:muraho@zaniheza.com">muraho@zaniheza.com</a>.</p>
+      </section>
+    </div>
+  );
+}
+
+function CreateOptions({ go }) {
+  const opts = [
+    ['create-trip', 'Trip', 'A dated small-group plan, paid per seat'],
+    ['create-event', 'Event', 'A gathering, free or paid; public or link-only'],
+    ['rates', 'Book me', 'Travelers book your time: per hour, half day or full day'],
+  ];
+  return (
+    <div className="create-opts">
+      {opts.map(([k, t, d]) => (
+        <button key={k} type="button" onClick={() => go(k)}><span><b>{t}</b><span>{d}</span></span><span aria-hidden="true">→</span></button>
+      ))}
+    </div>
+  );
+}
+
+function CreateHub({ go }) {
+  const { host } = useAuth();
+  return (
+    <div className="stack" style={{ maxWidth: 820 }}>
+      <div><h2 style={{ fontSize: '1.8rem', margin: 0 }}>What do you want to host?</h2><p className="muted" style={{ margin: '.25rem 0 0' }}>Pick one. You can create as many as you like.</p></div>
+      <CreateOptions go={go} />
+      {host.status !== 'approved' && <p className="note" style={{ margin: 0 }}><strong>Not verified yet?</strong> You can still save event drafts and set your rates. Trips open once you’re verified.</p>}
+    </div>
+  );
+}
+
+function HostEvents({ tick, go }) {
+  const { host } = useAuth();
+  const [t2, setT2] = useState(0);
+  const { data, loading } = useAsync(() => getHostEvents(host.id), [host.id, tick, t2]);
   if (loading) return <Loading />;
-  if (error) return <p className="note">Bookings will show here once the dashboard update is installed. ({error.message})</p>;
-  if (!data?.length) return <div className="empty"><strong>No bookings yet</strong>When travelers book your Trips, you’ll see their first names and seats here.</div>;
+  const label = { approved: 'Live', pending: 'Waiting for review', draft: 'Draft', cancelled: 'Cancelled', rejected: 'Not approved' };
+  async function cancel(id) {
+    if (!window.confirm('Cancel this event? Its link stops working.')) return;
+    await cancelEvent(id).catch(() => {});
+    setT2((x) => x + 1);
+  }
+  return (
+    <div className="stack">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: '1.6rem', margin: 0 }}>My events</h2>
+        <button type="button" className="btn btn--amber btn--small" onClick={() => go('create-event')}>+ Create an event</button>
+      </div>
+      {!data?.length ? <div className="empty"><strong>No events yet</strong>Create a coffee morning, a hike or a night out. Free or paid, public or link-only.</div> : (
+        <ul className="data-list">
+          {data.map((e) => (
+            <li key={e.id}>
+              <span>
+                <strong>{e.status === 'approved' ? <Link to={`/events/${e.slug}${e.visibility === 'link' ? `?invite=${e.link_token}` : ''}`}>{e.title}</Link> : e.title}</strong><br />
+                <span className="small">{formatDate(e.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTime(e.starts_at)} · {Number(e.price) > 0 ? formatPrice(e.price, e.currency) : 'Free'} · {e.visibility === 'link' ? 'Link only' : 'Public'} · {e.going_count} going</span>
+              </span>
+              <span className="row-actions">
+                <span className={`status-pill ${e.status === 'approved' ? 'status-pill--live' : ''}`}>{label[e.status] || e.status}</span>
+                {e.status === 'approved' && <CopyLink url={inviteUrl(e)} label={e.visibility === 'link' ? 'Copy invite' : 'Copy link'} />}
+                {(e.status === 'approved' || e.status === 'pending' || e.status === 'draft') && new Date(e.starts_at) > new Date() && <button type="button" className="link-btn small" onClick={() => cancel(e.id)}>Cancel</button>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function RatesForm() {
+  const { host } = useAuth();
+  const current = useAsync(() => getHostRates(host.id), [host.id]);
+  const [v, setV] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  if (current.loading) return <Loading />;
+  const r = current.data || {};
+  const val = v || {
+    hourly: r.hourly ?? '', half_day: r.half_day ?? '', full_day: r.full_day ?? '', currency: r.currency || 'USD',
+    max_people: r.max_people || 6, notice_hours: r.notice_hours || 24, free_days: r.free_days || '', what_we_can_do: r.what_we_can_do || '', active: r.active ?? true,
+  };
+  const set = (k) => (e) => setV({ ...val, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const num = (x) => (x === '' || x === null ? null : Math.max(0, Number(x)));
+  async function save(e) {
+    e.preventDefault();
+    if (num(val.hourly) === null && num(val.half_day) === null && num(val.full_day) === null) { setMsg('Set at least one rate.'); return; }
+    setBusy(true); setMsg('');
+    try {
+      await saveHostRates(host.id, { ...val, hourly: num(val.hourly), half_day: num(val.half_day), full_day: num(val.full_day), max_people: Math.min(15, Math.max(1, Number(val.max_people) || 6)), notice_hours: Math.max(1, Number(val.notice_hours) || 24) });
+      setMsg('Saved. New prices go to ZaNiheza for a quick review.');
+      current.reload?.();
+    } catch (err) { setMsg(`Not saved: ${err.message}`); }
+    setBusy(false);
+  }
+  const status = { approved: 'Live on your page', pending: 'Waiting for review', paused: 'Paused by ZaNiheza', draft: 'Draft' }[r.status];
+  return (
+    <form className="form card" onSubmit={save} style={{ maxWidth: 820 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
+        <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Book me</h2>
+        {status && <span className={`status-pill ${r.status === 'approved' ? 'status-pill--live' : ''}`}>{status}</span>}
+      </div>
+      <p className="muted" style={{ margin: 0 }}>Travelers book you privately for a plan of their own: a city day, a market trip, a hike. Leave a rate empty if you don’t offer it.</p>
+      <div className="rate-grid">
+        <label>Per hour<input type="number" min="0" value={val.hourly} onChange={set('hourly')} placeholder="e.g. 10" /></label>
+        <label>Half day (4 hours)<input type="number" min="0" value={val.half_day} onChange={set('half_day')} placeholder="e.g. 30" /></label>
+        <label>Full day (8 hours)<input type="number" min="0" value={val.full_day} onChange={set('full_day')} placeholder="e.g. 55" /></label>
+      </div>
+      <div className="form-grid">
+        <label>Currency<select value={val.currency} onChange={set('currency')}>{['USD', 'RWF', 'EUR', 'GBP'].map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label>Group size (max people)<input type="number" min="1" max="15" value={val.max_people} onChange={set('max_people')} /></label>
+        <label>Notice needed (hours)<input type="number" min="1" value={val.notice_hours} onChange={set('notice_hours')} /></label>
+        <label>Days you’re free<input value={val.free_days} onChange={set('free_days')} placeholder="e.g. Saturdays, weekday evenings" /></label>
+        <label className="span-2">What you can do with travelers<textarea value={val.what_we_can_do} onChange={set('what_we_can_do')} placeholder="Show them the city, go to the market, hike Mount Kigali…" /></label>
+      </div>
+      <label className="check"><input type="checkbox" checked={val.active} onChange={set('active')} /> Taking bookings now</label>
+      {msg && <p className={msg.startsWith('Saved') ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
+      <button className="btn btn--amber" disabled={busy}>{busy ? 'Saving…' : 'Save my rates'}</button>
+    </form>
+  );
+}
+
+function HostBookings() {
+  const { data, loading, error } = useAsync(getAllHostBookings, []);
+  if (loading) return <Loading />;
+  if (error) return <p className="note">Bookings will show here once the update is installed. ({error.message})</p>;
+  if (!data?.length) return <div className="empty"><strong>No bookings yet</strong>When travelers book your Trips, events or time, you’ll see their first names here.</div>;
+  const st = { requested: 'Requested', confirmed: 'Confirmed', going: 'Going', paid: 'Paid', refunded: 'Refunded' };
+  const kind = { trip: 'Trip', event: 'Event', host_time: 'Book me' };
   return (
     <ul className="data-list">
       {data.map((b) => (
         <li key={b.id}>
-          <span><strong>{b.first_name || 'Traveler'}</strong>, {b.seats} seat{b.seats > 1 ? 's' : ''}<br /><span className="small">{b.trip_title}, {formatDate(b.starts_at)}</span></span>
-          <span className={`status-pill ${b.status === 'paid' ? 'status-pill--live' : ''}`}>{b.status === 'paid' ? 'Confirmed' : 'Refunded'}</span>
+          <span><strong>{b.first_name || 'Traveler'}</strong>, {b.seats} {b.seats > 1 ? 'people' : 'person'}<br /><span className="small">{kind[b.kind]}: {b.title}{b.hours ? ` (${b.hours} h)` : ''}, {formatDate(b.happens_at, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
+          <span className={`status-pill ${b.status === 'paid' || b.status === 'going' ? 'status-pill--live' : ''}`}>{st[b.status] || b.status}</span>
         </li>
       ))}
     </ul>
@@ -307,7 +458,7 @@ function HostReviews() {
 
 export default function HostApply() {
   const { user, host, profile, loading } = useAuth();
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'overview');
   const [tick, setTick] = useState(0);
   if (loading) return <div className="container section"><Loading /></div>;
 
@@ -347,25 +498,45 @@ export default function HostApply() {
   const go = (k) => { setTab(k); window.scrollTo(0, 0); };
   const from = [host.home_city, host.home_country].filter(Boolean).join(', ');
   const items = [
+    { key: 'create', label: '+ Create', short: 'Create', icon: <IconCalendar />, accent: true },
     { key: 'overview', label: 'Overview', short: 'Home', icon: <IconHome /> },
-    { key: 'trips', label: 'My Trips', short: 'Trips', icon: <IconPin /> },
+    { key: 'trips', label: 'My Trips', short: 'Trips', icon: <IconPin />, mobile: false },
+    { key: 'events', label: 'Events', icon: <IconCalendar />, mobile: false },
+    { key: 'rates', label: 'Book-me rates', icon: <IconTicket />, mobile: false },
     { key: 'bookings', label: 'Bookings', icon: <IconUsers /> },
     { key: 'reviews', label: 'Reviews', icon: <IconStar />, mobile: false },
+    { key: 'verification', label: 'Verification', icon: <IconStar />, mobile: false },
     { key: 'profile', label: 'Host profile', short: 'Profile', icon: <IconUser /> },
   ];
+  const sel = ['create-trip', 'create-event'].includes(tab) ? 'create' : tab;
   return (
     <>
       <Seo title="Host dashboard" noindex />
-      <DashLayout role="host" kicker="Host dashboard" subtitle={`${host.status === 'waitlist' ? 'Waitlist for' : 'Hosting in'} ${hostPlace(host) || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={tab} onSelect={setTab}>
+      <DashLayout role="host" kicker="Host dashboard" subtitle={`${host.status === 'waitlist' ? 'Waitlist for' : 'Hosting in'} ${hostPlace(host) || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={sel} onSelect={setTab}>
         {tab === 'overview' && <HostOverview go={go} />}
-        {tab === 'trips' && (
+        {tab === 'create' && <CreateHub go={go} />}
+        {tab === 'create-trip' && (
           <div className="detail">
             <div className="stack">
-              {host.status === 'approved' ? <AddTrip onAdded={() => setTick((t) => t + 1)} /> : <VettingTracker host={host} compact />}
+              {host.status === 'approved' ? <AddTrip onAdded={() => setTick((t) => t + 1)} /> : <div className="note"><strong>Trips open once you’re verified.</strong> Meanwhile you can save event drafts and set your Book-me rates.</div>}
             </div>
             <aside><MyTrips tick={tick} /></aside>
           </div>
         )}
+        {tab === 'create-event' && (
+          <div style={{ maxWidth: 820 }}>
+            <EventForm poster={{ posted_by: 'host', host_id: host.id }} verified={host.status === 'approved'} defaultTown={host.town} maxCapacity={60} onCreated={() => setTick((t) => t + 1)} />
+          </div>
+        )}
+        {tab === 'trips' && (
+          <div className="stack" style={{ maxWidth: 820 }}>
+            <MyTrips tick={tick} />
+            {host.status === 'approved' && <button type="button" className="btn btn--amber" style={{ justifySelf: 'start' }} onClick={() => go('create-trip')}>+ Add a Trip</button>}
+          </div>
+        )}
+        {tab === 'events' && <HostEvents tick={tick} go={go} />}
+        {tab === 'rates' && <RatesForm />}
+        {tab === 'verification' && <Verification />}
         {tab === 'bookings' && <HostBookings />}
         {tab === 'reviews' && <HostReviews />}
         {tab === 'profile' && (

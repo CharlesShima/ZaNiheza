@@ -91,26 +91,39 @@ export default function Onboarding() {
           </ol>
 
           {step === 0 && (
-            <section className="stack" style={{ gap: '1.25rem' }}>
-              <div>
-                <h1>Muraho{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}! How will you use ZaNiheza?</h1>
-                <p className="lead" style={{ margin: 0 }}>Pick one to start. You can add the other anytime.</p>
+            <div className="role-pop">
+              <div className="role-pop__box" role="dialog" aria-modal="true" aria-labelledby="role-title">
+                <p className="role-pop__kicker">Welcome to ZaNiheza</p>
+                <h1 id="role-title">Muraho{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}! What brings you here?</h1>
+                <p className="muted" style={{ margin: 0 }}>Pick one to start. Two quick questions next, then you’ll see your first matches.</p>
+                <div className="role-pop__cards">
+                  <button type="button" aria-pressed={role === 'traveler'} onClick={() => setRole('traveler')}>
+                    <span className="role-pop__head"><strong>I’m traveling</strong><span className="role-pop__tag">Free</span></span>
+                    <span className="muted">Meet locals, go together, wherever you’re headed.</span>
+                    <span className="role-pop__list">
+                      <span><b>Meet locals who share your interests</b>, matched by AI</span>
+                      <span><b>Go together:</b> small-group Trips and events, or book a host by the hour</span>
+                      <span><b>Find travel buddies</b> going on your dates</span>
+                      <span><b>Free to join.</b> You only pay when you book</span>
+                    </span>
+                  </button>
+                  <button type="button" aria-pressed={host} onClick={() => setRole('host')}>
+                    <span className="role-pop__head"><strong>I want to host</strong><span className="role-pop__tag role-pop__tag--earn">Earn</span></span>
+                    <span className="muted">Show travelers the town you love, and get paid.</span>
+                    <span className="role-pop__list role-pop__list--amber">
+                      <span><b>Earn from your town:</b> Trips, events, or by the hour</span>
+                      <span><b>Your own page</b>, followers and reviews</span>
+                      <span><b>Verified and supported</b> by ZaNiheza</span>
+                      <span><b>You set your plans</b>; we bring the travelers</span>
+                    </span>
+                  </button>
+                </div>
+                <div className="role-pop__foot">
+                  <span className="small muted">Many hosts travel too. You can add the other anytime.</span>
+                  <button type="button" className="btn btn--amber" disabled={!role} onClick={next}>Continue</button>
+                </div>
               </div>
-              <div className="role-big">
-                <button type="button" aria-pressed={role === 'traveler'} onClick={() => setRole('traveler')}>
-                  <span className="role-big__icon"><IconPlane /></span>
-                  <strong>I’m a Traveler</strong>
-                  <span className="muted">Explore Rwanda with local youth, from anywhere in the world.</span>
-                  <span className="role-perks"><span><IconSparkle />Trips and hosts matched by AI</span><span><IconTicket />Book instantly, max 15 per Trip</span><span><IconUsers />Travel buddies and followers</span></span>
-                </button>
-                <button type="button" aria-pressed={host} onClick={() => setRole('host')}>
-                  <span className="role-big__icon role-big__icon--amber"><IconHome /></span>
-                  <strong>I’m a Host</strong>
-                  <span className="muted">Show travelers your town in Rwanda, and earn.</span>
-                  <span className="role-perks"><span><Wallet />Get paid for every Trip</span><span><IconUser />Your own host page and followers</span><span><Shield />Vetted and supported by ZaNiheza</span></span>
-                </button>
-              </div>
-            </section>
+            </div>
           )}
 
           {step === 1 && (
@@ -174,7 +187,7 @@ export default function Onboarding() {
           )}
 
           {err && <p className="form-error" role="alert">{err}</p>}
-          {step < 3 && (
+          {step > 0 && step < 3 && (
             <div className="onboard-actions">
               {step > 0 && <button type="button" className="onboard-back" aria-label="Back" onClick={() => { setStep((s) => s - 1); setErr(''); }}>‹</button>}
               <button type="button" className="btn btn--amber btn--big" disabled={(step === 0 && !role) || busy} onClick={next}>{busy ? 'Saving…' : 'Continue'}</button>

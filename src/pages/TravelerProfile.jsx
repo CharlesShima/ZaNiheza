@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import Seo from '../components/Seo';
+import PhotoGallery from '../components/PhotoGallery';
 import { Loading, ReviewCard } from '../components/Common';
 import FollowButton from '../components/FollowButton';
 import { useAsync } from '../lib/useAsync';
@@ -56,6 +57,7 @@ export default function TravelerProfile() {
       <section className="section" style={{ paddingTop: '2.25rem' }}>
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
+            <PhotoGallery photos={m.gallery || []} featured={m.featured_photo} name={m.first_name} />
             {cats.length > 0 && <div><h2 style={{ fontSize: '1.5rem' }}>Loves</h2><div className="chips">{cats.map((x) => <span key={x} className="chip">{x}</span>)}</div></div>}
             {m.towns?.length > 0 && <div><h2 style={{ fontSize: '1.5rem' }}>Wants to see</h2><div className="chips">{m.towns.map((x) => <span key={x} className="chip chip--solid">{x}</span>)}</div></div>}
             {going.data?.length > 0 && (

@@ -75,19 +75,19 @@ export function HostFormats() {
 
 export const TravelerSteps = () => (
   <ol className="steps">
-    <li><span><strong>Join now</strong><span>Sign in with Google and create your profile.</span></span></li>
-    <li><span><strong>Browse Trips</strong><span>See the Trips “Matched for you”, with the reasons why.</span></span></li>
-    <li><span><strong>Book instantly</strong><span>Pay securely with Stripe and get your Trip chat link after booking.</span></span></li>
-    <li><span><strong>Go, then review</strong><span>Review your host with photos after the Trip.</span></span></li>
+    <li><span><strong>Sign in</strong><span>Google or email, then a 1-minute setup.</span></span></li>
+    <li><span><strong>See your matches</strong><span>Trips, events and hosts picked for you by AI.</span></span></li>
+    <li><span><strong>Request to book</strong><span>Small groups, 15 at most. We confirm your place; the chat opens once you’ve paid.</span></span></li>
+    <li><span><strong>Go, then review</strong><span>Share photos and rate your host.</span></span></li>
   </ol>
 );
 
 export const HostSteps = () => (
   <ol className="steps">
-    <li><span><strong>Join now</strong><span>Sign in with Google and create a host profile.</span></span></li>
-    <li><span><strong>Get vetted by ZaNiheza</strong><span>Application, a 15-minute call or coffee, and your first Trip co-hosted.</span></span></li>
-    <li><span><strong>Add a Trip</strong><span>ZaNiheza approves it and sets the final price.</span></span></li>
-    <li><span><strong>Host, get reviewed, get paid</strong><span>Travelers who went review you with photos.</span></span></li>
+    <li><span><strong>Sign in and apply</strong><span>Pick your district anywhere in Rwanda.</span></span></li>
+    <li><span><strong>Get verified</strong><span>A short meeting with our team, then your page goes live.</span></span></li>
+    <li><span><strong>Create</strong><span>Trips, events, or your Book-me rates. ZaNiheza approves public ones.</span></span></li>
+    <li><span><strong>Host and get paid</strong><span>Build a following with reviews and grow.</span></span></li>
   </ol>
 );
 

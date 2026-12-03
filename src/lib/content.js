@@ -60,11 +60,11 @@ export const GROUPS = [
 // Shown until FAQs are loaded from the database (Admin > FAQ)
 export const FAQ_DEFAULTS = [
   ['Where are you launching?', 'ZaNiheza is Africa’s Friendliest Travel Community, launching first in Rwanda for hosting: Kigali, Nyanza and Musanze first, then across Africa.'],
-  ['How do I book?', 'On this site, instantly. Open a Trip, choose your seats and check out. No messages needed.'],
+  ['How do I book?', 'On this site. Open a Trip, event or host page and tap Request to book (or I’m in for free events). We confirm your place and send you how to pay.'],
   ['How do I join the community?', 'Tap Sign in, continue with Google or your email, and finish 3 quick steps. Your card then appears in the Community, where people can follow you.'],
   ['How do I host?', 'Join now, create a host profile, get vetted by ZaNiheza, then add your Trip.'],
   ['Are hosts vetted?', 'Yes. Every host sends an application, has a 15-minute call or coffee with us, and co-hosts their first Trip with ZaNiheza.'],
-  ['How do I pay?', 'Securely with Stripe, right here on the site. (Our Stripe connection is being finalised.)'],
+  ['How do I pay?', 'After we confirm your place, we send you how to pay (mobile money or card). Online payment on the site is coming soon.'],
   ['Can I come alone?', 'Yes. Groups are small, 15 people at most, and you can opt in to travel-buddy matching.'],
   ['Do I need Kinyarwanda?', 'No. Hosts help with translation.'],
   ['What about gorillas and the Umwimerere Experience?', 'That’s our private, premium arm. Ask on the site for a full bespoke price.'],

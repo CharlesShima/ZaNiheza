@@ -26,7 +26,7 @@ function buildPeople(hosts, members, trips) {
     const cats = [...new Set([...categoriesOf(h), ...(m ? categoriesOf(m) : [])])];
     const nt = nextTrip[h.id];
     return {
-      key: `h-${h.id}`, userId: h.user_id, role: 'host', alsoTravels: Boolean(m && (m.towns?.length || m.rwanda_from)), name: h.name, photo: h.photo_url,
+      key: `h-${h.id}`, userId: h.user_id, role: 'host', alsoTravels: Boolean(m && (m.towns?.length || m.rwanda_from)), name: h.name, photo: h.featured_photo || h.photo_url,
       place: `Hosts in ${hostPlace(h)}${h.home_country && h.home_country !== 'Rwanda' ? `, from ${h.home_country}` : ''}`,
       cats, towns: [h.town, ...(m?.towns || [])].filter(Boolean), now: true,
       extra: nt ? `Next Trip: ${nt.title}, ${formatDate(nt.starts_at, { day: 'numeric', month: 'short' })}` : 'New host: first Trips coming soon',
@@ -37,7 +37,7 @@ function buildPeople(hosts, members, trips) {
     const now = m.rwanda_from && m.rwanda_from <= t0 && (m.rwanda_to || m.rwanda_from) >= t0;
     const coming = m.rwanda_from && m.rwanda_from > t0;
     return {
-      key: `t-${m.id}`, userId: m.id, role: 'traveler', name: m.first_name || 'Traveler', photo: m.avatar_url,
+      key: `t-${m.id}`, userId: m.id, role: 'traveler', name: m.first_name || 'Traveler', photo: m.featured_photo || m.avatar_url,
       place: [m.home_city, m.country].filter(Boolean).length ? `From ${[m.home_city, m.country].filter(Boolean).join(', ')}` : 'ZaNiheza traveler',
       cats: categoriesOf(m), towns: m.towns || [], now,
       extra: now ? `In Rwanda now, until ${formatDate(m.rwanda_to || m.rwanda_from, { day: 'numeric', month: 'short' })}`

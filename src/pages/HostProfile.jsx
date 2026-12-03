@@ -3,10 +3,13 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Loading, ReviewCard, Stars, TripCard } from '../components/Common';
 import FollowButton from '../components/FollowButton';
+import PhotoGallery from '../components/PhotoGallery';
+import BookMeCard from '../components/BookMeCard';
+import { EventCard } from '../components/Events';
 import { getFollowCounts, getMembers } from '../lib/api';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { useAsync } from '../lib/useAsync';
-import { getHost, getHostTrips, getReviews } from '../lib/api';
+import { getHost, getHostPublicEvents, getHostRates, getHostTrips, getReviews } from '../lib/api';
 import { initials } from '../lib/format';
 import { hostPlace } from '../lib/rwanda';
 import NotFound from './NotFound';
@@ -20,6 +23,8 @@ export default function HostProfile() {
   const h = host.data;
   const trips = useAsync(() => (h ? getHostTrips(h.id) : Promise.resolve([])), [h?.id]);
   const reviews = useAsync(() => (h ? getReviews({ hostId: h.id }) : Promise.resolve([])), [h?.id]);
+  const events = useAsync(() => (h ? getHostPublicEvents(h.id).catch(() => []) : Promise.resolve([])), [h?.id]);
+  const rates = useAsync(() => (h ? getHostRates(h.id).catch(() => null) : Promise.resolve(null)), [h?.id]);
   const [shared, setShared] = useState('');
   const [delta, setDelta] = useState(0);
   const counts = useAsync(() => (h?.user_id ? getFollowCounts(h.user_id).catch(() => null) : Promise.resolve(null)), [h?.user_id]);
@@ -37,6 +42,9 @@ export default function HostProfile() {
   const hosted = (trips.data || []).filter((t) => t.status === 'completed' || (t.starts_at && new Date(t.starts_at) < new Date())).length;
   const upcoming = (trips.data || []).filter((t) => t.status === 'approved' && (!t.starts_at || new Date(t.starts_at) > new Date()));
   const url = `${SITE}/hosts/${h.slug || h.id}`;
+  const r = rates.data;
+  const liveRates = r && r.status === 'approved' && r.active && (r.hourly != null || r.half_day != null || r.full_day != null) ? r : null;
+  const evs = events.data || [];
 
   async function share() {
     try {
@@ -63,7 +71,7 @@ export default function HostProfile() {
             </div>
           </div>
           <div className="stack" style={{ gap: '.5rem', justifyItems: 'center' }}>
-            <a href="#trips" className="btn btn--amber">See {first}’s Trips</a>
+            {liveRates ? <a href="#book" className="btn btn--amber">Book now</a> : <a href="#trips" className="btn btn--amber">See {first}’s Trips</a>}
             <FollowButton userId={h.user_id} onChange={(d) => setDelta((x) => x + d)} />
             {counts.data && <span className="small"><b>{Number(counts.data.followers) + delta}</b> followers</span>}
           </div>
@@ -73,6 +81,7 @@ export default function HostProfile() {
       <section className="section" style={{ paddingTop: '2.25rem' }}>
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
+            <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />
             {h.bio && <p className="lead" style={{ margin: 0 }}>{h.bio}</p>}
             {h.languages?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>Speaks</h2><div className="chips">{h.languages.map((l) => <span key={l} className="chip">{l}</span>)}</div></div>)}
             {(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label); return cats.length ? <div><h2 style={{ fontSize: '1.5rem' }}>Vibe</h2><div className="chips">{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div></div> : null; })()}
@@ -80,9 +89,13 @@ export default function HostProfile() {
             {h.formats?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>Hosts</h2><div className="chips">{h.formats.map((f) => <span key={f} className="chip">{f}</span>)}</div></div>)}
             {h.three_places?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>My town in 3 places</h2><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></div>)}
             <div id="trips" style={{ scrollMarginTop: 90 }}>
-              <h2 style={{ fontSize: '1.5rem' }}>Upcoming Trips</h2>
-              {upcoming.length ? <div className="grid-auto">{upcoming.map((t) => <TripCard key={t.id} trip={{ ...t, host: h }} />)}</div>
-                : <div className="empty">{first}’s Trips appear here once ZaNiheza approves them.</div>}
+              <h2 style={{ fontSize: '1.5rem' }}>Upcoming Trips and events</h2>
+              {upcoming.length || evs.length ? (
+                <div className="stack">
+                  {upcoming.length > 0 && <div className="grid-auto">{upcoming.map((t) => <TripCard key={t.id} trip={{ ...t, host: h }} />)}</div>}
+                  {evs.map((e) => <EventCard key={e.id} event={{ ...e, host: h }} />)}
+                </div>
+              ) : <div className="empty">{first}’s Trips and events appear here once ZaNiheza approves them.</div>}
             </div>
             <div>
               <h2 style={{ fontSize: '1.5rem' }}>Reviews</h2>
@@ -91,6 +104,7 @@ export default function HostProfile() {
             </div>
           </div>
           <aside className="stack">
+            {liveRates && <BookMeCard host={h} rates={liveRates} />}
             {h.availability && <div className="card"><h2 style={{ fontSize: '1.2rem' }}>Availability</h2><p style={{ margin: 0 }}>{h.availability}</p></div>}
             <figure className="card" style={{ margin: 0, padding: 0, overflow: 'hidden' }}>
               <iframe

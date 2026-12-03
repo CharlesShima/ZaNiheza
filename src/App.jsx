@@ -16,11 +16,18 @@ import Me from './pages/Me';
 import HostApply from './pages/HostApply';
 import Feed from './pages/Feed';
 import EventDetail from './pages/EventDetail';
+import VenuePage from './pages/VenuePage';
+import OrgLanding from './pages/organizers/OrgLanding';
+import OrgJoin from './pages/organizers/OrgJoin';
+import OrgDashboard from './pages/organizers/OrgDashboard';
 import Umwimerere from './pages/Umwimerere';
 import About from './pages/About';
 import Contact from './pages/Contact';
 import BookingResult from './pages/BookingResult';
 import NotFound from './pages/NotFound';
+
+// organizer.zaniheza.com opens the organizer landing page; everything else is the same site
+const ORGANIZER_SITE = typeof window !== 'undefined' && window.location.hostname.startsWith('organizer.');
 
 // /host/olivier (singular) also works: it goes to /hosts/olivier
 function HostRedirect() {
@@ -54,7 +61,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
-        <Route index element={<Home />} />
+        <Route index element={ORGANIZER_SITE ? <OrgLanding /> : <Home />} />
         <Route path="trips" element={<Trips />} />
         <Route path="trips/:slug" element={<TripDetail />} />
         <Route path="hosts" element={<Hosts />} />
@@ -68,6 +75,10 @@ export default function App() {
         <Route path="host/:slug" element={<HostRedirect />} />
         <Route path="feed" element={<Feed />} />
         <Route path="events/:slug" element={<EventDetail />} />
+        <Route path="venues/:slug" element={<VenuePage />} />
+        <Route path="organizers" element={<OrgLanding />} />
+        <Route path="organizers/join" element={<OrgJoin />} />
+        <Route path="organizers/dashboard" element={<OrgDashboard />} />
         <Route path="stories/*" element={<Navigate to="/feed" replace />} />
         <Route path="umwimerere" element={<Umwimerere />} />
         <Route path="about" element={<About />} />

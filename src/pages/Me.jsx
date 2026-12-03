@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import Seo from '../components/Seo';
 import PhotoField from '../components/PhotoField';
+import GalleryField from '../components/GalleryField';
 import DashLayout from '../components/DashLayout';
 import Onboarding from './Onboarding';
 import { IconHome, IconSparkle, IconTicket, IconUser } from '../components/Icons';
@@ -22,6 +23,7 @@ export function ProfileForm({ onSaved }) {
     country: profile?.country || '', languages: profile?.languages || [], interests: profile?.interests || [],
     towns: profile?.towns || [], travel_style: profile?.travel_style || '', rwanda_from: profile?.rwanda_from || '',
     rwanda_to: profile?.rwanda_to || '', is_public: profile?.is_public ?? true, buddy_matching: profile?.buddy_matching ?? false, share_trips: profile?.share_trips ?? false,
+    gallery: profile?.gallery || [], featured_photo: profile?.featured_photo || null,
   }));
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,6 +51,7 @@ export function ProfileForm({ onSaved }) {
       <div className="form-grid">
         <label>1. Your name<input value={v.full_name} onChange={ev('full_name')} autoComplete="name" required /></label>
         <PhotoField label="2. Your photo (optional)" value={v.avatar_url} onChange={set('avatar_url')} userId={user.id} />
+        <GalleryField value={v.gallery} featured={v.featured_photo} onChange={set('gallery')} onFeature={set('featured_photo')} userId={user.id} />
         <label>3. Home city<input value={v.home_city} onChange={ev('home_city')} autoComplete="address-level2" /></label>
         <label>Country<input value={v.country} onChange={ev('country')} autoComplete="country-name" /></label>
       </div>

@@ -57,7 +57,7 @@ export function TripCard({ trip, match, headingLevel = 3, inlineBook = false }) 
         )}
         <div className="trip-price">
           <div><small>Price per person</small><span>{priceText(trip)}</span></div>
-          {inlineBook ? <BookControls trip={trip} compact /> : <Link to={`/trips/${trip.slug}?book=1`} className="btn btn--amber btn--block">Book instantly</Link>}
+          {inlineBook ? <BookControls trip={trip} compact /> : <Link to={`/trips/${trip.slug}?book=1`} className="btn btn--amber btn--block">Request to book</Link>}
         </div>
       </div>
     </article>

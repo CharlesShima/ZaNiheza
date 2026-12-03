@@ -155,3 +155,47 @@ export const getFollowedHosts = async (userId) => {
 };
 export const getReviewsBy = (userId) =>
   run(supabase.from('reviews').select('*, trip:trips(title, slug, town)').eq('user_id', userId).eq('status', 'published').order('created_at', { ascending: false }));
+
+// ---------- Hosts: events, Book-me rates, bookings ----------
+export const getHostEvents = (hostId) =>
+  run(supabase.from('events').select('*').eq('host_id', hostId).order('starts_at', { ascending: false }));
+export const getHostPublicEvents = (hostId) =>
+  run(supabase.from('events').select('*').eq('host_id', hostId).eq('status', 'approved').eq('visibility', 'public')
+    .gte('starts_at', new Date().toISOString()).order('starts_at'));
+export const getHostRates = (hostId) => run(supabase.from('host_rates').select('*').eq('host_id', hostId).maybeSingle());
+export async function saveHostRates(hostId, values) {
+  const { error } = await supabase.from('host_rates').upsert({ host_id: hostId, ...values }, { onConflict: 'host_id' });
+  if (error) throw error;
+}
+export const requestHostTime = ({ hostId, unit, hours, startsAt, people, note }) =>
+  run(supabase.rpc('request_host_time', { p_host: hostId, p_unit: unit, p_hours: hours, p_starts_at: startsAt, p_people: people, p_note: note || null }));
+export const getAllHostBookings = () => run(supabase.from('host_bookings').select('*').order('happens_at', { ascending: true }));
+
+// Events created by a host or an organizer. Returns the new event (with its invite code).
+export async function createEvent(values) {
+  const { data, error } = await supabase.from('events').insert(values).select('id, slug, status, visibility, link_token').single();
+  if (error) throw error;
+  return data;
+}
+export async function cancelEvent(id) {
+  const { error } = await supabase.from('events').update({ status: 'cancelled' }).eq('id', id);
+  if (error) throw error;
+}
+
+// ---------- Organizers (venues, cafés, hotels, groups) ----------
+export const getMyOrganizer = (userId) => run(supabase.from('organizers').select('*').eq('owner_id', userId).maybeSingle());
+export async function saveOrganizer(userId, values, id) {
+  const q = id
+    ? supabase.from('organizers').update(values).eq('id', id).select('*').single()
+    : supabase.from('organizers').insert({ ...values, owner_id: userId }).select('*').single();
+  const { data, error } = await q;
+  if (error) throw error;
+  return data;
+}
+export const getOrganizer = (slug) => run(supabase.from('organizers').select('*').eq('slug', slug).maybeSingle());
+export const getOrganizerEvents = (orgId, { publicOnly = false } = {}) => {
+  let q = supabase.from('events').select('*').eq('organizer_id', orgId).order('starts_at', { ascending: !publicOnly ? false : true });
+  if (publicOnly) q = q.eq('status', 'approved').eq('visibility', 'public').gte('starts_at', new Date().toISOString());
+  return run(q);
+};
+export const getOrganizerBookings = () => run(supabase.from('organizer_bookings').select('*').order('starts_at', { ascending: true }));

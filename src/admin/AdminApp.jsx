@@ -1,4 +1,6 @@
-import { NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import Logo from '../components/Logo';
 import Seo from '../components/Seo';
@@ -30,7 +32,20 @@ function RequireStaff({ children, adminOnly = false }) {
 
 function Layout() {
   const { profile, isAdmin, signOut } = useAuth();
-  const link = (to, label) => <NavLink to={to} end={to === '/admin'} className="side-link">{label}</NavLink>;
+  const { pathname } = useLocation();
+  const [todo, setTodo] = useState({});
+  // "To approve" counts next to the menu items (refreshed when you move between pages)
+  useEffect(() => {
+    const count = (table, col, val) => supabase.from(table).select('*', { count: 'exact', head: true }).eq(col, val).then((r) => r.count || 0).catch(() => 0);
+    Promise.all([
+      count('trips', 'status', 'pending'), count('events', 'status', 'pending'), count('host_rates', 'status', 'pending'),
+      count('organizers', 'status', 'pending'), count('hosts', 'status', 'pending'), count('bookings', 'status', 'requested'),
+    ]).then(([trips, events, rates, organizers, hosts, bookings]) => setTodo({ trips, events, host_rates: rates, organizers, hosts, bookings }));
+  }, [pathname]);
+  const link = (to, label) => {
+    const n = todo[to.replace('/admin/', '')];
+    return <NavLink to={to} end={to === '/admin'} className="side-link">{label}{n > 0 && <span className="side-badge" title={to.endsWith('bookings') ? 'requests waiting' : 'to approve'}>{n}</span>}</NavLink>;
+  };
   return (
     <div className="admin">
       <Seo title="Admin" noindex />
@@ -41,6 +56,7 @@ function Layout() {
           <span className="side-group">People</span>
           {link('/admin/travelers', 'Travelers')}
           {link('/admin/hosts', 'Hosts')}
+          {link('/admin/organizers', 'Organizers')}
           {isAdmin && link('/admin/team', 'Team')}
           <span className="side-group">Community</span>
           {link('/admin/trips', 'Trips')}
@@ -79,7 +95,7 @@ export default function AdminApp() {
       <Route element={<RequireStaff><Layout /></RequireStaff>}>
         <Route index element={<Dashboard />} />
         <Route path="inquiries" element={<Inquiries />} />
-        {['trips', 'events', 'host_rates', 'posts', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
+        {['trips', 'events', 'host_rates', 'posts', 'organizers', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
           <Route key={k} path={k} element={<CrudManager key={k} config={CONFIGS[k]} />} />
         ))}
         <Route path="settings" element={<RequireStaff adminOnly><Settings /></RequireStaff>} />
