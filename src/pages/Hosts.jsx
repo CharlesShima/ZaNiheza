@@ -1,13 +1,11 @@
 import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
-import { Loading } from '../components/Common';
 import { IconUsers } from '../components/Icons';
-import HostCardStack from '../components/HostCardStack';
+import HostCardStack, { hostCards } from '../components/HostCardStack';
+import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
 import { getHosts } from '../lib/api';
-import { hostPlace } from '../lib/rwanda';
 import { HOST_TOWNS } from '../lib/content';
-import { initials } from '../lib/format';
 
 const Wallet = () => <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18" /><path d="M7 15h3" /></svg>;
 const Globe = () => <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18" /><path d="M12 3a14 14 0 0 0 0 18" /></svg>;
@@ -26,8 +24,14 @@ const YOU = [
   ['U', 'Upliftment', 'The money you earn from Trips gives you an income to pay your bills, and it stays in your community.'],
 ];
 
+// zaniheza.com/hosts: the Become a host page (the only one; /host is the host dashboard)
 export default function Hosts() {
-  const { data, loading } = useAsync(getHosts, []);
+  const { user, host } = useAuth();
+  const { data } = useAsync(() => getHosts().catch(() => []), []);
+  const featured = (data || []).filter((h) => h.is_featured);
+  // Signed in: straight to the application (or the dashboard). Not signed in: join as a host first.
+  const apply = user ? '/host' : '/join?as=host';
+  const applyLabel = host ? 'Open my host dashboard' : 'Become a host';
   const towns = `${HOST_TOWNS.slice(0, -1).join(', ')} and ${HOST_TOWNS.slice(-1)}`;
   return (
     <>
@@ -39,16 +43,16 @@ export default function Hosts() {
             <h1>Don’t let a guest leave your country without experiencing it <em>with you.</em></h1>
             <p className="lead">Your culture. Your knowledge. Your stories. Your opportunity to earn.</p>
             <div className="hero-ctas hosts-intro__ctas">
-              <Link to="/join?as=host" className="btn btn--navy btn--big">Become a host</Link>
+              <Link to={apply} className="btn btn--navy btn--big">{applyLabel}</Link>
               <a href="#how" className="btn btn--outline btn--big">How it works</a>
             </div>
             <ul className="hosts-trust">
-              <li><Shield />Vetted by ZaNiheza</li>
+              <li><Shield />ID-verified by ZaNiheza</li>
               <li><Wallet />Paid for every Trip</li>
               <li><IconUsers />Your own page and followers</li>
             </ul>
           </div>
-          <HostCardStack />
+          <HostCardStack cards={hostCards(featured)} />
         </div>
       </section>
 
@@ -81,48 +85,25 @@ export default function Hosts() {
           <h2>From sign-up to your first Trip</h2>
           <ol className="how-steps">
             <li><strong>Join and apply</strong><span>Pick your district anywhere in Rwanda.</span></li>
-            <li><strong>Get vetted</strong><span>A coffee with our team, then your first Trip co-hosted.</span></li>
+            <li><strong>Get verified online</strong><span>Your profile, the safety pledge and your ID. No meeting needed.</span></li>
             <li><strong>Add your Trips</strong><span>We approve them and set the final price.</span></li>
             <li><strong>Host and get paid</strong><span>Travelers review you, and you build a following.</span></li>
           </ol>
         </div>
       </section>
 
-      <section className="section">
-        <div className="container">
-          <div className="section-head section-head--row">
-            <h2 style={{ margin: 0 }}>Meet our hosts</h2>
-            <Link to="/community" className="link-arrow">Swipe through the Community</Link>
-          </div>
-          {loading ? <Loading /> : data?.length ? (
-            <div className="host-tiles">
-              {data.map((h) => (
-                <Link key={h.id} to={`/hosts/${h.slug || h.id}`} className="host-tile">
-                  {h.photo_url ? <img src={h.photo_url} alt="" /> : <span className="host-tile__empty" aria-hidden="true">{initials(h.name)}</span>}
-                  <span className="host-tile__shade" />
-                  <span className="role-pill role-pill--host">Host</span>
-                  <strong>{h.name}</strong>
-                  <span>{hostPlace(h)}</span>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="empty"><strong>Our first hosts are being vetted now</strong>Their pages appear here once approved. Yours could be one of the first.</div>
-          )}
-        </div>
-      </section>
 
       <section className="cta-band section">
         <div className="container cta-inner">
           <div>
             <h2>Your town deserves to be seen.</h2>
-            <p>Apply from any district in Rwanda. We’re vetting hosts in {towns} first.</p>
+            <p>Apply from any district in Rwanda. We’re welcoming hosts in {towns} first.</p>
           </div>
-          <Link to="/join?as=host" className="btn btn--navy">Become a host</Link>
+          <Link to={apply} className="btn btn--navy">{applyLabel}</Link>
         </div>
       </section>
 
-      <div className="mobile-cta"><Link to="/join?as=host" className="btn btn--amber btn--block">Become a host</Link></div>
+      <div className="mobile-cta"><Link to={apply} className="btn btn--amber btn--block">{applyLabel}</Link></div>
     </>
   );
 }

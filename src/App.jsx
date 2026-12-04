@@ -25,6 +25,7 @@ import { OrgFooter, OrgHeader, ToMainSite, ToOrganizerSite } from './components/
 import { ORGANIZER_SITE } from './lib/organizerSite';
 import About from './pages/About';
 import Contact from './pages/Contact';
+import Help from './pages/Help';
 import BookingResult from './pages/BookingResult';
 import NotFound from './pages/NotFound';
 
@@ -105,6 +106,8 @@ export default function App() {
         <Route path="stories/*" element={<Navigate to="/feed" replace />} />
         <Route path="about" element={<About />} />
         <Route path="contact" element={<Contact />} />
+        <Route path="help" element={<Help />} />
+        <Route path="faq" element={<Navigate to="/help" replace />} />
         <Route path="booking/success" element={<BookingResult />} />
         {/* Old addresses */}
         <Route path="umwimerere" element={<Navigate to="/trips" replace />} />

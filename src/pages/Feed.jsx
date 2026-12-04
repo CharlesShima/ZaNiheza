@@ -17,6 +17,8 @@ const ago = (iso) => {
   if (m < 1440) return `${Math.round(m / 60)}h`;
   return formatDate(iso, { day: 'numeric', month: 'short' });
 };
+// Signed-out visitors see this many posts, then a card to join or sign in
+const PREVIEW = 4;
 const Plus = () => <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
 const Close = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
 
@@ -240,8 +242,18 @@ export default function Feed() {
               </div>
             )}
             {posts.loading ? <Loading /> : (posts.data || []).length
-              ? posts.data.map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} />)
+              ? (user ? posts.data : posts.data.slice(0, PREVIEW)).map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} />)
               : <div className="empty"><strong>{group ? `Nothing in #${group.name} yet` : 'Nothing here yet'}</strong></div>}
+            {!user && !posts.loading && (
+              <div className="feed-gate">
+                <strong>{(posts.data || []).length > PREVIEW ? 'There’s more on the Feed' : 'Join the conversation'}</strong>
+                <span>Join free to see every post, join groups and share your own plans.</span>
+                <div className="feed-gate__ctas">
+                  <Link to={`/join?next=${encodeURIComponent(`/feed${group ? `?g=${group.slug}` : ''}`)}`} className="btn btn--amber">Join free</Link>
+                  <Link to={`/login?next=${encodeURIComponent('/feed')}`} className="btn btn--outline">Sign in</Link>
+                </div>
+              </div>
+            )}
           </div>
           <aside className="feed-side">
             <div className="feed-upcoming">

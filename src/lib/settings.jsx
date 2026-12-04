@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS = {
   hero_position: 'center 30%',
   hero_title: 'Africa’s Friendliest Travel Community',
   hero_subtitle: 'Youth-hosted Trips, launching first in Rwanda. Lunch, tours, translation & content — with local young people who love their town. Kigali + small towns first, Africa from there.',
-  about_text: 'ZaNiheza is Africa’s Friendliest Travel Community: a community of young travelers and the local youth who host them. We are launching first in Rwanda for hosting, in Kigali, Nyanza and Musanze, and growing across Africa from there.',
+  about_text: 'An in-person social travel app where AI matches travelers with young local hosts and each other for meetups, group plans and shared experiences across Africa.',
   email: 'muraho@zaniheza.com',
   whatsapp: '250787426884',
   phone: '+250 787 426 884',
@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS = {
 
 const SettingsContext = createContext({ settings: DEFAULT_SETTINGS, reload: () => {} });
 
-const CACHE_KEY = 'zn-settings-v3';
+const CACHE_KEY = 'zn-settings-v4';
 function readCache() {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { return {}; }
 }

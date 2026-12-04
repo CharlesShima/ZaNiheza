@@ -571,16 +571,18 @@ export default function HostApply() {
   // Not a host yet: the application page
   // New members choose traveler or host in onboarding first
   if (user && !host && !profile?.profile_done) return <Navigate to="/me?as=host" replace />;
+  // Not signed in: the Become a host page is zaniheza.com/hosts
+  if (!user) return <Navigate to="/hosts" replace />;
   if (!user || !host) {
     return (
       <>
-        <Seo title="Host a Trip" description="Become a ZaNiheza host: show travelers your town in Rwanda. Get vetted, add Trips, get reviewed and paid." />
+        <Seo title="Apply to host" noindex />
         <section className="page-head">
           <div className="container dash-head">
             <div>
               <span className="kicker">In Rwanda for now</span>
               <h1>{user ? 'Apply to host' : 'Host a Trip'}</h1>
-              <p>Show travelers your town. Create a host profile, get vetted, then add your own Trips.</p>
+              <p>Show travelers your town. Create your host profile, get verified online, then add your own Trips.</p>
             </div>
             {user && <Link className="btn btn--outline" to="/me">Back to traveler dashboard</Link>}
           </div>

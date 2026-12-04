@@ -41,7 +41,7 @@ export default function DashLayout({ role, kicker, subtitle, items, current, onS
           <div className="dash-actions">
             <nav className="dash-switch" aria-label="Choose dashboard">
               <Link to="/me" className={role === 'traveler' ? 'is-on' : ''} aria-current={role === 'traveler' ? 'page' : undefined}>Traveling</Link>
-              <Link to="/host" className={role === 'host' ? 'is-on' : ''} aria-current={role === 'host' ? 'page' : undefined}>{host ? 'Hosting' : 'Become a host'}</Link>
+              <Link to={host ? '/host' : '/hosts'} className={role === 'host' ? 'is-on' : ''} aria-current={role === 'host' ? 'page' : undefined}>{host ? 'Hosting' : 'Become a host'}</Link>
             </nav>
             <button type="button" className="btn btn--text dash-logout" onClick={signOut}>Log out</button>
           </div>

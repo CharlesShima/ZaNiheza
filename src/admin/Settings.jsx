@@ -7,7 +7,7 @@ import { ImageInput } from './Fields';
 const TEXT = [
   ['hero_title', 'Hero headline (the last two words are highlighted in amber)'],
   ['hero_subtitle', 'Hero sub-headline', 'textarea'],
-  ['about_text', 'The idea page intro', 'textarea'],
+  ['about_text', 'About us: intro line', 'textarea'],
   ['email', 'Email'],
   ['whatsapp_community_url', 'WhatsApp Community invite link (shown once, in the Community section)'],
   ['instagram_url', 'Instagram link'],

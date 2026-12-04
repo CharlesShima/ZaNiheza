@@ -87,6 +87,7 @@ export const CONFIGS = {
     fields: [
       { key: 'name', label: 'Name' },
       { key: 'status', label: 'Status', type: 'select', options: ['pending', 'waitlist', 'approved', 'paused', 'rejected'], default: 'pending', help: 'Hosts become approved (verified) automatically when their ID is approved. Use paused or rejected to take a page down.' },
+      { key: 'is_featured', label: 'Featured on Become a host', type: 'checkbox', default: false, help: 'Shows them in the photo slider at zaniheza.com/hosts. Pick 3 at most; they need a photo.' },
       { key: 'verification', label: 'Verification', type: 'readonly', wide: true, render: (r) => VETTING_STEPS.map(([k, l]) => `${r[k] ? '✓' : '○'} ${l}`).join('   ') + (r.id_reviewed_at ? `   (ID checked ${formatDate(r.id_reviewed_at)})` : '') },
       { key: 'province', label: 'Province', type: 'select', options: ['', ...PROVINCES.map((p) => p.name)], default: '' },
       { key: 'district', label: 'District', type: 'select', options: ['', ...ALL_DISTRICTS.map((d) => d.name)], default: '', help: 'The town shown to travelers updates automatically (Kigali districts show as Kigali).' },

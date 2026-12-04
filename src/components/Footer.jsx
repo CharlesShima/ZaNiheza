@@ -18,12 +18,12 @@ export default function Footer() {
         </div>
         <nav aria-label="Footer" className="footer-slim__links">
           <Link to="/trips">Trips</Link>
-          <Link to="/hosts">Hosts</Link>
+          <Link to="/hosts">Become a host</Link>
           <Link to="/community">Community</Link>
           <Link to="/about">About us</Link>
-          <Link to="/host">Become a host</Link>
           <OrgLink to="/">Organizers</OrgLink>
-          <Link to="/contact">Contact</Link>
+          <Link to="/help">Help Center</Link>
+          <Link to="/contact">Contact us</Link>
         </nav>
         <div className="footer-slim__social">
           <Social className="social-icons social-icons--light" />
