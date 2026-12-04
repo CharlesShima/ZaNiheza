@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
+import ConfirmButton from '../components/ConfirmButton';
 import AuthPanel from '../components/AuthPanel';
 import PhotoField from '../components/PhotoField';
 import { Loading, Pick, ReviewCard } from '../components/Common';
@@ -8,10 +9,11 @@ import DashLayout from '../components/DashLayout';
 import { IconCalendar, IconHome, IconPin, IconStar, IconTicket, IconUser, IconUsers } from '../components/Icons';
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
-import { cancelEvent, getAllHostBookings, getHostEvents, getHostRates, getReviews, saveHostRates } from '../lib/api';
+import { cancelEvent, getAllHostBookings, getHostEvents, getHostRates, getMyHostGroups, getReviews, saveHostRates, stopGroup } from '../lib/api';
 import { HostRule, HostSteps } from '../components/Sections';
 import { useAuth } from '../lib/auth';
 import { setMode } from '../lib/mode';
+import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { deletePrivateIds, supabase, uploadPrivateId } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import { DIFFICULTY, HOST_FORMATS, ID_TYPES, INTERESTS, LANGUAGES, SAFETY_PLEDGE, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
@@ -29,6 +31,8 @@ export function HostProfileForm({ compactIntro = false }) {
     availability: host?.availability || '', bio: host?.bio || '',
     gallery: host?.gallery || [], featured_photo: host?.featured_photo || null,
   }));
+  // Phone lives on the member's profile (private), not on the public host record
+  const [phone, setPhone] = useState(profile?.phone || '');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
@@ -36,14 +40,21 @@ export function HostProfileForm({ compactIntro = false }) {
   async function save(e) {
     e.preventDefault();
     if (!v.district || !v.formats.length) { setMsg('Choose your district and at least one way to host.'); return; }
+    const p = normalizePhone(phone);
+    if (!p || !phoneLooksRight(p)) { setMsg('Add your phone (WhatsApp) number with the country code, e.g. +250 788 123 456. Hosts need one so we and your guests can reach you.'); return; }
+    if (busy) return;
     setBusy(true); setMsg('');
+    if (p !== profile?.phone) {
+      const { error: pErr } = await supabase.from('profiles').update({ phone: p }).eq('id', user.id);
+      if (pErr) { setBusy(false); setMsg(friendlyError(pErr)); return; }
+    }
     const d = findDistrict(v.district);
     const payload = { ...v, province: d?.province || v.province, town: d?.town || v.district, area: v.area.trim() || null, three_places: v.three_places.map((p) => p.trim()).filter(Boolean) };
     const { error } = host
       ? await supabase.from('hosts').update(payload).eq('id', host.id)
       : await supabase.from('hosts').insert({ ...payload, user_id: user.id, status: isLaunchDistrict(v.district) ? 'pending' : 'waitlist' });
     setBusy(false);
-    if (error) { setMsg(`Not saved: ${error.message}`); return; }
+    if (error) { setMsg(friendlyError(error)); return; }
     await refresh();
     setMsg('Saved.');
   }
@@ -53,6 +64,7 @@ export function HostProfileForm({ compactIntro = false }) {
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{host ? 'Your host profile' : 'Create your host profile'}</h2>
       <div className="form-grid">
         <label>Name<input required value={v.name} onChange={(e) => set('name')(e.target.value)} /></label>
+        <label>Phone (WhatsApp)<input type="tel" inputMode="tel" autoComplete="tel" required value={phone} placeholder="+250 788 123 456" onChange={(e) => setPhone(e.target.value)} onBlur={() => setPhone(normalizePhone(phone))} /><span className="hint">Private: only the ZaNiheza team sees it.</span></label>
       </div>
       <fieldset>
         <legend>Where you host <span className="hint">(Rwanda for now)</span></legend>
@@ -83,7 +95,7 @@ export function HostProfileForm({ compactIntro = false }) {
         <label>Where you’re from: city <span className="hint">(optional)</span><input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>
         <label>Country<input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
       </div>
-      <PhotoField label="Profile photo (a clear photo of your face)" value={v.photo_url} onChange={set('photo_url')} userId={user.id} />
+      <PhotoField label="Profile photo" value={v.photo_url} onChange={(url, m) => setV((x) => ({ ...x, photo_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
       <GalleryField value={v.gallery} featured={v.featured_photo} onChange={set('gallery')} onFeature={set('featured_photo')} userId={user.id} />
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
       <Pick legend="How you’d like to host" options={HOST_FORMATS} value={v.formats} onChange={set('formats')} />
@@ -285,7 +297,7 @@ function StatusNote() {
 // What the host should do next to get verified (all online: profile, safety pledge, ID)
 function nextStep(host) {
   if (host.status === 'approved') return null;
-  if (!host.vet_profile) return ['profile', 'Add a photo and a few lines about you'];
+  if (!host.vet_profile) return ['profile', 'Add a photo, a few lines about you and your phone'];
   if (!host.vet_safety) return ['verification', 'Agree to the safety pledge'];
   if (host.id_status === 'rejected') return ['verification', 'Upload your ID again'];
   if (host.id_status === 'submitted') return ['verification', 'We’re checking your ID (usually within 2 working days)'];
@@ -381,7 +393,7 @@ function Verification({ go }) {
       </section>
 
       <section className="card vstep">
-        <StepHead n={2} done={host.vet_profile} title="Complete your profile">A clear photo of you and a few lines about yourself. Travelers see this on your page.</StepHead>
+        <StepHead n={2} done={host.vet_profile} title="Complete your profile">A clear photo of you, a few lines about yourself and your phone (WhatsApp) number. Travelers see your photo and words; only our team sees your phone.</StepHead>
         {!host.vet_profile && <button type="button" className="btn btn--outline btn--small" onClick={() => go('profile')}>Edit my host profile</button>}
       </section>
 
@@ -418,7 +430,7 @@ function Verification({ go }) {
 function CreateOptions({ go }) {
   const opts = [
     ['create-trip', 'Trip', 'A dated small-group plan, paid per seat'],
-    ['create-event', 'Event', 'A gathering, free or paid; public or link-only'],
+    ['create-event', 'Event', 'Host a gathering, or take travelers to one (a concert, CarFree Day…)'],
     ['rates', 'Book me', 'Travelers book your time: per hour, half day or full day'],
   ];
   return (
@@ -445,11 +457,15 @@ function HostEvents({ tick, go }) {
   const { host } = useAuth();
   const [t2, setT2] = useState(0);
   const { data, loading } = useAsync(() => getHostEvents(host.id), [host.id, tick, t2]);
+  // Who said "I'm in" to each event: first names and how many people (never emails)
+  const joiners = useAsync(() => getAllHostBookings().catch(() => []), [host.id, tick, t2]);
+  const groups = useAsync(() => getMyHostGroups(host.id).catch(() => []), [host.id, tick, t2]);
+  const byEvent = {};
+  (joiners.data || []).filter((b) => b.kind === 'event' && b.event_id).forEach((b) => { (byEvent[b.event_id] ||= []).push(b); });
   if (loading) return <Loading />;
   const label = { approved: 'Live', pending: 'Waiting for review', draft: 'Draft', cancelled: 'Cancelled', rejected: 'Not approved' };
   async function cancel(id) {
-    if (!window.confirm('Cancel this event? Its link stops working.')) return;
-    await cancelEvent(id).catch(() => {});
+    await cancelEvent(id);
     setT2((x) => x + 1);
   }
   return (
@@ -465,15 +481,50 @@ function HostEvents({ tick, go }) {
               <span>
                 <strong>{e.status === 'approved' ? <Link to={`/events/${e.slug}${e.visibility === 'link' ? `?invite=${e.link_token}` : ''}`}>{e.title}</Link> : e.title}</strong><br />
                 <span className="small">{formatDate(e.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTime(e.starts_at)} · {Number(e.price) > 0 ? formatPrice(e.price, e.currency) : 'Free'} · {e.visibility === 'link' ? 'Link only' : 'Public'} · {e.going_count} going</span>
+                {byEvent[e.id]?.length > 0 && (
+                  <details className="joiners">
+                    <summary>Who’s in ({byEvent[e.id].reduce((n, b) => n + b.seats, 0)})</summary>
+                    <ul>{byEvent[e.id].map((b) => <li key={b.id}>{b.first_name || 'Traveler'}{b.seats > 1 ? ` + ${b.seats - 1}` : ''} <span className="muted">· {{ going: 'going', requested: 'requested', confirmed: 'confirmed', paid: 'paid' }[b.status] || b.status}</span></li>)}</ul>
+                  </details>
+                )}
               </span>
               <span className="row-actions">
                 <span className={`status-pill ${e.status === 'approved' ? 'status-pill--live' : ''}`}>{label[e.status] || e.status}</span>
                 {e.status === 'approved' && <CopyLink url={inviteUrl(e)} label={e.visibility === 'link' ? 'Copy invite' : 'Copy link'} />}
-                {(e.status === 'approved' || e.status === 'pending' || e.status === 'draft') && new Date(e.starts_at) > new Date() && <button type="button" className="link-btn small" onClick={() => cancel(e.id)}>Cancel</button>}
+                {(e.status === 'approved' || e.status === 'pending' || e.status === 'draft') && new Date(e.starts_at) > new Date() && <ConfirmButton question="Cancel this event? Its link stops working." yes="Cancel event" no="Keep it" onConfirm={() => cancel(e.id)}>Cancel</ConfirmButton>}
               </span>
             </li>
           ))}
         </ul>
+      )}
+      {(groups.data || []).length > 0 && (
+        <section className="stack" style={{ marginTop: '1rem' }}>
+          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Groups you’re leading</h2>
+          <ul className="data-list">
+            {groups.data.map((g) => {
+              const who = (joiners.data || []).filter((b) => b.kind === 'go_together' && b.event_id === g.event_id);
+              const past = g.event?.starts_at && new Date(g.event.starts_at) < new Date();
+              return (
+                <li key={g.id}>
+                  <span>
+                    <strong>{g.event ? <Link to={`/events/${g.event.slug}`}>{g.event.title}</Link> : 'Event'}</strong><br />
+                    <span className="small">{g.event ? `${formatDate(g.event.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, ${formatTime(g.event.starts_at)} · ` : ''}{Number(g.price) > 0 ? `${formatPrice(g.price, g.currency)} per person` : 'Free'} · {who.reduce((n, b) => n + b.seats, 0)} of {g.max_group} places · meet at {g.meeting_point}</span>
+                    {who.length > 0 && (
+                      <details className="joiners">
+                        <summary>Who’s coming ({who.reduce((n, b) => n + b.seats, 0)})</summary>
+                        <ul>{who.map((b) => <li key={b.id}>{b.first_name || 'Traveler'}{b.seats > 1 ? ` + ${b.seats - 1}` : ''} <span className="muted">· {{ going: 'going', requested: 'requested', confirmed: 'confirmed', paid: 'paid' }[b.status] || b.status}</span></li>)}</ul>
+                      </details>
+                    )}
+                  </span>
+                  <span className="row-actions">
+                    <span className={`status-pill ${g.status === 'active' ? 'status-pill--live' : ''}`}>{{ active: 'Live', pending: 'Waiting for price approval', cancelled: 'Stopped' }[g.status] || g.status}</span>
+                    {g.status !== 'cancelled' && !past && <ConfirmButton question="Stop this group?" yes="Stop group" no="Keep it" onConfirm={async () => { await stopGroup(g.id); setT2((x) => x + 1); }}>Stop</ConfirmButton>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
     </div>
   );

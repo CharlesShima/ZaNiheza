@@ -13,7 +13,7 @@ const Shield = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
 const Spark = () => <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></svg>;
 
 const WHY = [
-  [<Wallet key="w" />, 'Earn on your own terms', 'Choose your days and your formats. Get paid for every Trip you host, with ZaNiheza handling bookings and payments.'],
+  [<Wallet key="w" />, 'Earn on your own terms', 'Choose your days and your formats. Earn on paid Trips you host, with ZaNiheza handling bookings and payments.'],
   [<Globe key="g" />, 'Be an ambassador', 'Show the world your town through your own eyes, not a tour script.'],
   [<IconUsers key="u" />, 'Build global connections', 'Meet travelers from across Africa and the world. Travelers follow you and come back.'],
   [<Spark key="s" />, 'Become an entrepreneur', 'Grow your own travel business, with AI matching sending you travelers who fit your Trips.'],
@@ -48,7 +48,7 @@ export default function Hosts() {
             </div>
             <ul className="hosts-trust">
               <li><Shield />ID-verified by ZaNiheza</li>
-              <li><Wallet />Paid for every Trip</li>
+              <li><Wallet />Earn on paid Trips</li>
               <li><IconUsers />Your own page and followers</li>
             </ul>
           </div>

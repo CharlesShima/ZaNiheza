@@ -11,52 +11,78 @@ export const eventWhen = (e) => (e?.starts_at
   ? `${formatDate(e.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, ${formatTime(e.starts_at)}${e.ends_at ? `–${formatTime(e.ends_at)}` : ''}`
   : 'Date to be confirmed');
 
-// Who posted it: a round face is a person (host), a square logo is a place (venue)
+// Who runs an event is not always who posted it: a host can share the City of Kigali's CarFree Day.
+// 'outside' = a third party with no account; 'partner' = one of our partners; 'venue' = a registered venue
+// running its own event; 'ours' = ZaNiheza or the host who posted it.
+export function eventType(e) {
+  if (e?.runner_type === 'outside') return 'outside';
+  if (e?.runner_type === 'partner') return 'partner';
+  if (e?.posted_by === 'organizer') return 'venue';
+  return 'ours';
+}
+export function posterName(e) {
+  if (e.posted_by === 'organizer') return e.organizer?.name || 'a venue';
+  if (e.posted_by === 'host') return e.host?.name || 'a ZaNiheza host';
+  return 'ZaNiheza team';
+}
+export function runnerName(e) {
+  const t = eventType(e);
+  if (t === 'outside') return e.runner_name || 'an outside organizer';
+  if (t === 'partner') return e.partner?.name || 'a ZaNiheza partner';
+  if (t === 'venue') return e.organizer?.name || 'the venue';
+  return e.posted_by === 'host' ? e.host?.name || 'the host' : 'ZaNiheza';
+}
+
+// "Posted by" and "Runs it", always both, never merged into one label
 export function EventByline({ event, small = false }) {
   const size = small ? 36 : 48;
-  if (event.posted_by === 'organizer' && event.organizer) {
-    const o = event.organizer;
-    return (
-      <div className="ev-by">
-        {o.logo_url ? <img className="ev-by__logo" src={o.logo_url} alt="" width={size} height={size} /> : <span className="ev-by__logo ev-by__logo--blank" style={{ width: size, height: size }}>{initials(o.name)}</span>}
-        <span><b>By {o.name}</b><span className="ev-badge ev-badge--venue">Venue</span></span>
-      </div>
-    );
+  const e = event;
+  let face;
+  if (e.posted_by === 'organizer' && e.organizer) {
+    const o = e.organizer;
+    face = o.logo_url ? <img className="ev-by__logo" src={o.logo_url} alt="" width={size} height={size} /> : <span className="ev-by__logo ev-by__logo--blank" style={{ width: size, height: size }}>{initials(o.name)}</span>;
+  } else if (e.posted_by === 'host' && e.host) {
+    const h = e.host;
+    face = h.photo_url ? <img className="ev-by__face" src={h.photo_url} alt="" width={size} height={size} /> : <span className="ev-by__face ev-by__face--blank" style={{ width: size, height: size }}>{initials(h.name || 'Host')}</span>;
+  } else {
+    face = <span className="ev-by__logo ev-by__logo--z" style={{ width: size, height: size }}>Z</span>;
   }
-  if (event.posted_by === 'zaniheza') {
-    return (
-      <div className="ev-by">
-        <span className="ev-by__logo ev-by__logo--z" style={{ width: size, height: size }}>Z</span>
-        <span><b>A ZaNiheza event</b><span className="ev-badge">ZaNiheza</span></span>
-      </div>
-    );
-  }
-  const h = event.host;
+  const poster = e.posted_by === 'host' && e.host?.slug ? <Link to={`/hosts/${e.host.slug}`}>{posterName(e)}</Link> : posterName(e);
+  const badge = e.posted_by === 'organizer' ? <span className="ev-badge ev-badge--venue">Venue</span> : e.posted_by === 'host' ? <span className="ev-badge ev-badge--host">Verified host</span> : null;
   return (
     <div className="ev-by">
-      {h?.photo_url ? <img className="ev-by__face" src={h.photo_url} alt="" width={size} height={size} /> : <span className="ev-by__face ev-by__face--blank" style={{ width: size, height: size }}>{initials(h?.name || 'Host')}</span>}
-      <span><b>Hosted by {h?.slug ? <Link to={`/hosts/${h.slug}`}>{h.name}</Link> : (h?.name || 'a ZaNiheza host')}</b><span className="ev-badge ev-badge--host">Verified host</span></span>
+      {face}
+      <span>
+        <span className="ev-by__line"><span className="ev-by__k">Posted by</span> <b>{poster}</b>{!small && badge}</span>
+        <span className="ev-by__line"><span className="ev-by__k">Runs it</span> <b>{runnerName(e)}</b></span>
+      </span>
     </div>
   );
 }
 
-export function EventCard({ event, token }) {
+export function EventCard({ event, token, groups = [] }) {
   const free = isFree(event);
-  const left = event.capacity ? Math.max(0, event.capacity - (event.going_count || 0)) : null;
+  const left = event.capacity && eventType(event) !== 'outside' ? Math.max(0, event.capacity - (event.going_count || 0)) : null;
   return (
     <article className="ev-card">
       <Link to={eventHref(event, token)} className="ev-card__img" aria-hidden="true" tabIndex={-1}>
         {event.cover_image ? <img src={event.cover_image} alt="" loading="lazy" /> : <span className="ev-card__date"><b>{dayNum(event.starts_at)}</b>{formatDate(event.starts_at, { month: 'short' })}</span>}
       </Link>
       <div className="ev-card__body">
-        <span className="ev-card__kicker">{event.posted_by === 'organizer' ? 'Venue event' : 'Event'} · {free ? 'Free' : formatPrice(event.price, event.currency)}</span>
+        <span className="ev-card__kicker">{event.is_featured && <span className="ev-feat">Featured</span>}{event.posted_by === 'organizer' ? 'Venue event' : 'Event'} · {free ? (event.ticket_url ? 'Tickets from organizer' : 'Free') : formatPrice(event.price, event.currency)}</span>
         <h3><Link to={eventHref(event, token)}>{event.title}</Link></h3>
         <p className="ev-card__meta"><IconCalendar />{eventWhen(event)}{event.place || event.town ? <> · <IconPin />{event.place || event.town}</> : null}</p>
+        {groups.length > 0 && (
+          <p className="ev-card__groups">
+            {groups.slice(0, 2).map((g) => <span key={g.id}>Go with <b>{g.host?.name?.split(' ')[0] || 'a host'}</b> · {Number(g.price) > 0 ? formatPrice(g.price, g.currency) : 'Free'}</span>)}
+            {groups.length > 2 && <span>+{groups.length - 2} more</span>}
+          </p>
+        )}
         <div className="ev-card__foot">
           <EventByline event={event} small />
-          <span className="small">{event.going_count || 0} going{left !== null ? ` · ${left} left` : ''}</span>
+          {eventType(event) !== 'outside' && <span className="small">{event.going_count || 0} going{left !== null ? ` · ${left} left` : ''}</span>}
         </div>
-        <Link className="btn btn--amber btn--small" to={eventHref(event, token)}>{free ? 'I’m in' : 'Request to book'}</Link>
+        <Link className="btn btn--amber btn--small" to={eventHref(event, token)}>See event</Link>
       </div>
     </article>
   );
@@ -64,6 +90,7 @@ export function EventCard({ event, token }) {
 
 const STATUS_TEXT = {
   going: 'You’re in. See you there!',
+  going_outside: 'You’re in the headcount. Just turn up: no ticket needed.',
   requested: 'Request sent. We’ll confirm your place and how to pay.',
   confirmed: 'Confirmed. We’ll send you how to pay.',
   paid: 'Paid. You’re all set.',
@@ -79,7 +106,8 @@ export function EventJoin({ event, token }) {
   const [error, setError] = useState('');
   const free = isFree(event);
   const started = event.starts_at && new Date(event.starts_at) < new Date();
-  const left = event.capacity ? Math.max(0, event.capacity - (event.going_count || 0)) : 10;
+  const outside = eventType(event) === 'outside';
+  const left = event.capacity && !outside ? Math.max(0, event.capacity - (event.going_count || 0)) : 10;
 
   useEffect(() => {
     if (!user) return;
@@ -105,7 +133,7 @@ export function EventJoin({ event, token }) {
   if (mine) {
     return (
       <div className="stack" style={{ gap: '.6rem' }}>
-        <p className="ev-done" role="status">{STATUS_TEXT[mine.status] || mine.status}</p>
+        <p className="ev-done" role="status">{(mine.status === 'going' && eventType(event) === 'outside' ? STATUS_TEXT.going_outside : STATUS_TEXT[mine.status]) || mine.status}</p>
         {mine.status !== 'paid' && <button type="button" className="btn btn--outline btn--block" onClick={cancel} disabled={busy}>{free ? 'I can’t make it' : 'Cancel my request'}</button>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>
@@ -128,7 +156,7 @@ export function EventJoin({ event, token }) {
         ? <button type="button" className="btn btn--amber btn--block" onClick={join} disabled={busy}>{busy ? 'One moment…' : free ? 'I’m in' : 'Request to book'}</button>
         : <Link className="btn btn--amber btn--block" to={`/join?next=${encodeURIComponent(pathname + search)}`}>Join free to {free ? 'say I’m in' : 'request a place'}</Link>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <p className="small muted" style={{ margin: 0 }}>{free ? 'Free. Tap “I can’t make it” anytime if plans change.' : 'No payment now. We confirm your place, then send you how to pay.'}</p>
+      <p className="small muted" style={{ margin: 0 }}>{outside ? 'Just turn up: no ticket. This does not register you with the organizer.' : free ? 'Free. Tap “I can’t make it” anytime if plans change.' : 'No payment now. We confirm your place, then send you how to pay.'}</p>
     </div>
   );
 }

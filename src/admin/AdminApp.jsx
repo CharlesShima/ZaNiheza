@@ -8,6 +8,7 @@ import Login from './Login';
 import Dashboard from './Dashboard';
 import Inquiries from './Inquiries';
 import IdChecks from './IdChecks';
+import Travelers from './Travelers';
 import CrudManager from './CrudManager';
 import Settings from './Settings';
 import Team from './Team';
@@ -63,6 +64,8 @@ function Layout() {
           <span className="side-group">Community</span>
           {link('/admin/trips', 'Trips')}
           {link('/admin/events', 'Events')}
+          {link('/admin/event_hosts', 'Go together groups')}
+          {link('/admin/partners', 'Partners')}
           {link('/admin/host_rates', 'Book-me rates')}
           {link('/admin/bookings', 'Bookings')}
           {link('/admin/trip_private', 'Trip chat links')}
@@ -99,6 +102,7 @@ export default function AdminApp() {
         <Route index element={<Dashboard />} />
         <Route path="inquiries" element={<Inquiries />} />
         <Route path="id-checks" element={<IdChecks />} />
+        <Route path="travelers" element={<Travelers />} />
         {['trips', 'events', 'host_rates', 'posts', 'organizers', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
           <Route key={k} path={k} element={<CrudManager key={k} config={CONFIGS[k]} />} />
         ))}

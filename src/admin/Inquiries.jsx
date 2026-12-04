@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase, run } from '../lib/supabase';
 import { formatDate, whatsappLink } from '../lib/format';
 import { useAuth } from '../lib/auth';
+import ConfirmButton from '../components/ConfirmButton';
 
 const STATUSES = ['new', 'contacted', 'quoted', 'confirmed', 'cancelled'];
 
@@ -13,6 +14,7 @@ export default function Inquiries() {
   const [mine, setMine] = useState(false);
   const [openId, setOpenId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState('');
 
   async function load() {
     setLoading(true);
@@ -33,16 +35,17 @@ export default function Inquiries() {
   async function patch(id, values) {
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...values } : r)));
     const { error } = await supabase.from('inquiries').update(values).eq('id', id);
-    if (error) { alert(`Not saved: ${error.message}`); load(); }
+    if (error) { setNotice(`Not saved: ${error.message}`); load(); }
   }
   async function remove(id) {
-    if (!confirm('Delete this inquiry permanently?')) return;
-    await supabase.from('inquiries').delete().eq('id', id);
+    const { error } = await supabase.from('inquiries').delete().eq('id', id);
+    if (error) throw error;
     load();
   }
 
   return (
     <div>
+      {notice && <p className="form-error" role="alert">{notice}</p>}
       <div className="admin-head">
         <h1>Inquiries & bookings</h1>
         <div className="admin-head__actions">
@@ -98,7 +101,7 @@ export default function Inquiries() {
                         <textarea rows="3" defaultValue={r.notes || ''} onBlur={(e) => e.target.value !== (r.notes || '') && patch(r.id, { notes: e.target.value })} />
                       </label>
                     </div>
-                    {isAdmin && <button className="btn btn--small btn--text danger" onClick={() => remove(r.id)}>Delete inquiry</button>}
+                    {isAdmin && <ConfirmButton className="btn btn--small btn--text danger" question="Delete this inquiry permanently?" yes="Delete" onConfirm={() => remove(r.id)}>Delete inquiry</ConfirmButton>}
                   </div>
                 )}
               </li>

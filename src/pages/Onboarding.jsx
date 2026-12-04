@@ -7,6 +7,7 @@ import { IconCamera, IconCup, IconFork, IconGem, IconHome, IconLandmark, IconMou
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { joinGroups, requestAiMatches } from '../lib/api';
+import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { groupsOf } from '../lib/categories';
 import { JOIN_AS_KEY } from '../components/JoinChooser';
 import { HOST_FORMATS, LANGUAGES, TOWNS } from '../lib/content';
@@ -40,7 +41,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(chosen ? 1 : 0);
   const [role, setRole] = useState(chosen);
   const [v, setV] = useState({
-    full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', home_city: '', country: '',
+    full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', photo_hash: null, phone: profile?.phone || '', home_city: '', country: '',
     province: '', district: '', area: '', languages: profile?.languages?.length ? profile.languages : ['English'],
     interests: [], towns: [], formats: [],
   });
@@ -55,6 +56,9 @@ export default function Onboarding() {
     if (step === 0 && !role) return;
     if (step === 1) {
       if (!v.full_name.trim()) { setErr('Please add your name.'); return; }
+      const phone = normalizePhone(v.phone);
+      if (host && !phone) { setErr('Add your phone (WhatsApp) number. Hosts need one so we and your guests can reach you.'); return; }
+      if (phone && !phoneLooksRight(phone)) { setErr('That phone number doesn’t look right. Include the country code, e.g. +250 788 123 456.'); return; }
       if (host && !v.district) { setErr('Choose the district where you’d host.'); return; }
     }
     if (step === 2) { save(); return; }
@@ -64,22 +68,28 @@ export default function Onboarding() {
 
   async function save() {
     if (host && !v.formats.length) { setErr('Choose at least one way you’d host.'); return; }
+    if (busy) return; // a double tap can't send twice
     setBusy(true);
-    const base = { full_name: v.full_name.trim(), avatar_url: v.avatar_url || null, languages: v.languages, interests: v.interests, profile_done: true };
+    // 1. Profile (the phone number is checked here: one account per number)
+    const base = { full_name: v.full_name.trim(), avatar_url: v.avatar_url || null, phone: normalizePhone(v.phone) || null, languages: v.languages, interests: v.interests };
     const profilePatch = host ? base : { ...base, home_city: v.home_city || null, country: v.country || null, towns: v.towns };
     const { error } = await supabase.from('profiles').update(profilePatch).eq('id', user.id);
-    if (error) { setBusy(false); setErr(`Not saved: ${error.message}`); return; }
+    if (error) { setBusy(false); setErr(friendlyError(error)); return; }
+    // 2. Host application (the database stops a second application from the same person under another account).
+    //    hosts.user_id is unique, so a repeat from this account can never create a second record.
     if (host) {
       const d = findDistrict(v.district);
       const { error: hErr } = await supabase.from('hosts').insert({
-        user_id: user.id, name: v.full_name.trim(), photo_url: v.avatar_url || null, province: d?.province, district: v.district,
+        user_id: user.id, name: v.full_name.trim(), photo_url: v.avatar_url || null, photo_hash: v.photo_hash, province: d?.province, district: v.district,
         town: d?.town || v.district, area: v.area.trim() || null, home_city: v.home_city || null, home_country: v.country || null,
         languages: v.languages, formats: v.formats, interests: v.interests, status: isLaunchDistrict(v.district) ? 'pending' : 'waitlist',
       });
-      if (hErr) { setBusy(false); setErr(`Not saved: ${hErr.message}`); return; }
+      if (hErr && !/hosts_user_id_key/.test(hErr.message)) { setBusy(false); setErr(friendlyError(hErr)); return; }
     } else {
       requestAiMatches().catch(() => {});
     }
+    // 3. Only now is setup done
+    await supabase.from('profiles').update({ profile_done: true }).eq('id', user.id);
     joinGroups(user.id, groupsOf({ interests: v.interests, formats: v.formats })).catch(() => {});
     try { localStorage.removeItem(JOIN_AS_KEY); } catch { /* private mode */ }
     setBusy(false);
@@ -139,9 +149,13 @@ export default function Onboarding() {
           {step === 1 && (
             <section className="card stack" style={{ maxWidth: 720 }}>
               <h1 style={{ fontSize: '2rem', margin: 0 }}>About you</h1>
-              <PhotoField label="Your photo" value={v.avatar_url} onChange={set('avatar_url')} userId={user.id} />
+              <PhotoField label="Your photo" value={v.avatar_url} onChange={(url, m) => setV((x) => ({ ...x, avatar_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
               <div className="form-grid">
                 <label>Your name<input value={v.full_name} onChange={(e) => set('full_name')(e.target.value)} autoComplete="name" /></label>
+                <label>Phone (WhatsApp) {host ? '' : <span className="hint">(optional)</span>}
+                  <input type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={(e) => set('phone')(e.target.value)} onBlur={() => set('phone')(normalizePhone(v.phone))} />
+                  <span className="hint">Private: never shown on your profile.{host ? ' Hosts need one so we and your guests can reach you.' : ''}</span>
+                </label>
                 {!host && <label>Home city<input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>}
                 {!host && <label>Country<input value={v.country} placeholder="e.g. Nigeria" onChange={(e) => set('country')(e.target.value)} autoComplete="country-name" /></label>}
                 {host && (

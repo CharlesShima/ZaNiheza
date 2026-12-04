@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, uploadImage } from '../lib/supabase';
 import ItineraryEditor from './ItineraryEditor';
+import { fromKigali, kigaliInput } from '../lib/format';
 
 export function emptyFor(f) {
   if (f.default !== undefined) return f.default;
@@ -112,11 +113,6 @@ function RelationInput({ value, onChange, relation }) {
 }
 
 // ISO time from the database <-> the browser's date-time box (shown in the admin's local time)
-const toLocalInput = (iso) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
 
 function ChecksInput({ value = [], onChange, options }) {
   const list = value || [];
@@ -132,7 +128,8 @@ function ChecksInput({ value = [], onChange, options }) {
 export function FieldInput({ field: f, value, onChange, values, folder }) {
   switch (f.type) {
     case 'datetime':
-      return <input type="datetime-local" value={toLocalInput(value)} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)} />;
+      // Kigali time, whatever the computer's own time zone is
+      return <span className="dt-kigali"><input type="datetime-local" value={kigaliInput(value)} onChange={(e) => onChange(fromKigali(e.target.value))} /><small>Kigali time</small></span>;
     case 'checks':
       return <ChecksInput value={value} onChange={onChange} options={f.options} />;
     case 'readonly':
@@ -146,7 +143,7 @@ export function FieldInput({ field: f, value, onChange, values, folder }) {
     case 'select':
       return (
         <select value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-          {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+          {f.options.map((o) => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>))}
         </select>
       );
     case 'checkbox':

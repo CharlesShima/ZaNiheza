@@ -18,6 +18,8 @@ const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/
 const isUuid = (s) => /^[0-9a-f-]{36}$/i.test(s || '');
 
 export default function HostProfile() {
+  // An old photo in a format browsers can't show (e.g. an iPhone HEIC) falls back to initials instead of a blank circle
+  const [photoBroken, setPhotoBroken] = useState(false);
   const { slug } = useParams();
   const host = useAsync(() => getHost(slug), [slug]);
   const h = host.data;
@@ -59,15 +61,17 @@ export default function HostProfile() {
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Person', name: h.name, image: h.photo_url || undefined, homeLocation: h.town, url }} />
       <section className="host-hero">
         <div className="container host-hero__inner">
-          {h.photo_url ? <img className="host-photo" src={h.photo_url} alt={h.name} /> : <span className="host-photo host-photo--empty" aria-hidden="true">{initials(h.name)}</span>}
+          {h.photo_url && !photoBroken
+            ? <img className="host-photo" src={h.photo_url} alt={h.name} onError={() => setPhotoBroken(true)} />
+            : <span className="host-photo host-photo--empty" aria-hidden="true">{initials(h.name)}</span>}
           <div className="stack" style={{ gap: '.6rem', flex: '1 1 340px', minWidth: 0 }}>
             <h1 style={{ fontSize: 'clamp(2.2rem, 5vw, 3.4rem)', margin: 0 }}>{h.name}</h1>
             <p className="lead" style={{ margin: 0, color: 'var(--ink)' }}>Hosts in <strong>{hostPlace(h)}</strong>{from && <>, from <strong>{from}</strong></>}</p>
             <div className="chips">
               {hosted === 0 || !list.length
-                ? <span className="status-pill">New host — first Trip co-hosted by ZaNiheza</span>
+                ? <span className="status-pill">New host</span>
                 : <span className="status-pill status-pill--live"><Stars value={avg} /> {avg.toFixed(1)} from {list.length} review{list.length > 1 ? 's' : ''}, {hosted} Trip{hosted > 1 ? 's' : ''} hosted</span>}
-              <span className="status-pill status-pill--navy">Vetted by ZaNiheza</span>
+              <span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>
             </div>
           </div>
           <div className="stack" style={{ gap: '.5rem', justifyItems: 'center' }}>

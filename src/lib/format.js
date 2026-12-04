@@ -44,3 +44,8 @@ export const initials = (name = '') => name.trim().split(/\s+/).filter((p) => /^
 export const seatsLeft = (t) => Math.max(0, (t?.capacity || 0) - (t?.seats_booked || 0));
 export const priceText = (t) => formatPrice(t?.price, t?.currency) || 'Price confirmed in the community';
 export const hostName = (t) => t?.host?.name || t?.host_label || 'Host to be confirmed';
+
+// Event times are typed and stored as Kigali time (UTC+2, no daylight saving), wherever the
+// person typing happens to be. Before this, 07:00 typed in Vancouver was saved as 16:00 in Kigali.
+export const fromKigali = (local) => (local ? new Date(`${local.length === 16 ? local : local.slice(0, 16)}:00+02:00`).toISOString() : null);
+export const kigaliInput = (iso) => (iso ? new Date(new Date(iso).getTime() + 2 * 3600 * 1000).toISOString().slice(0, 16) : '');

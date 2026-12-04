@@ -9,6 +9,7 @@ import { IconHome, IconSparkle, IconTicket, IconUser } from '../components/Icons
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
 import { useAuth } from '../lib/auth';
 import { setMode } from '../lib/mode';
+import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { supabase, uploadImage } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import { cancelMyBooking, getAiMatches, getChatLink, getHosts, getMyBookings, getMyReviews, getTrips, requestAiMatches } from '../lib/api';
@@ -24,7 +25,7 @@ export function ProfileForm({ onSaved }) {
     country: profile?.country || '', languages: profile?.languages || [], interests: profile?.interests || [],
     towns: profile?.towns || [], travel_style: profile?.travel_style || '', rwanda_from: profile?.rwanda_from || '',
     rwanda_to: profile?.rwanda_to || '', is_public: profile?.is_public ?? true, buddy_matching: profile?.buddy_matching ?? false, share_trips: profile?.share_trips ?? false,
-    gallery: profile?.gallery || [], featured_photo: profile?.featured_photo || null,
+    gallery: profile?.gallery || [], featured_photo: profile?.featured_photo || null, phone: profile?.phone || '',
   }));
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,12 +35,15 @@ export function ProfileForm({ onSaved }) {
   async function save(e) {
     e.preventDefault();
     if (!v.full_name.trim()) { setMsg('Please add your name.'); return; }
+    const phone = normalizePhone(v.phone);
+    if (phone && !phoneLooksRight(phone)) { setMsg('That phone number doesn’t look right. Include the country code, e.g. +250 788 123 456.'); return; }
+    if (busy) return;
     setBusy(true); setMsg('');
     const { error } = await supabase.from('profiles').update({
-      ...v, rwanda_from: v.rwanda_from || null, rwanda_to: v.rwanda_to || null, profile_done: true,
+      ...v, phone: phone || null, rwanda_from: v.rwanda_from || null, rwanda_to: v.rwanda_to || null, profile_done: true,
     }).eq('id', user.id);
     setBusy(false);
-    if (error) { setMsg(`Not saved: ${error.message}`); return; }
+    if (error) { setMsg(friendlyError(error)); return; }
     await refresh();
     setMsg('Saved.');
     onSaved?.();
@@ -51,6 +55,7 @@ export function ProfileForm({ onSaved }) {
       <p className="muted" style={{ margin: 0 }}>8 quick questions. We use them to match you with Trips and travel buddies.</p>
       <div className="form-grid">
         <label>1. Your name<input value={v.full_name} onChange={ev('full_name')} autoComplete="name" required /></label>
+        <label>Phone (WhatsApp) <span className="hint">(optional, private)</span><input type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={ev('phone')} onBlur={() => set('phone')(normalizePhone(v.phone))} /></label>
         <PhotoField label="2. Your photo (optional)" value={v.avatar_url} onChange={set('avatar_url')} userId={user.id} />
         <GalleryField value={v.gallery} featured={v.featured_photo} onChange={set('gallery')} onFeature={set('featured_photo')} userId={user.id} />
         <label>3. Home city<input value={v.home_city} onChange={ev('home_city')} autoComplete="address-level2" /></label>
@@ -129,6 +134,7 @@ const BOOKING_STATUS = {
 };
 function bookingTitle(b) {
   if (b.kind === 'event') return { title: b.event?.title || 'Event', href: b.event ? `/events/${b.event.slug}` : null, when: b.event?.starts_at, where: b.event?.place || b.event?.town };
+  if (b.kind === 'go_together') return { title: `${b.event?.title || 'Event'}, with ${b.host?.name || 'a host'}`, href: b.event ? `/events/${b.event.slug}` : null, when: b.event?.starts_at, where: b.event?.place || b.event?.town };
   if (b.kind === 'host_time') return { title: `Book ${b.host?.name || 'a host'}${b.hours ? `, ${b.hours} h` : ''}`, href: b.host ? `/hosts/${b.host.slug}` : null, when: b.starts_at, where: '' };
   return { title: b.trip?.title || 'Trip', href: b.trip ? `/trips/${b.trip.slug}` : null, when: b.trip?.starts_at, where: b.trip?.town };
 }

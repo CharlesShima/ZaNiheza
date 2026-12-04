@@ -8,7 +8,8 @@ import { Faq, HostRule, HostSteps, KigaliVideo, TravelerSteps } from '../compone
 import { useSettings, useContent } from '../lib/settings';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
-import { getHosts, getMembers, getTrips } from '../lib/api';
+import { getEvents, getHosts, getMembers, getTrips } from '../lib/api';
+import { dayNum, formatDate, formatTime } from '../lib/format';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { hostPlace } from '../lib/rwanda';
 import { matchedTrips } from '../lib/match';
@@ -27,6 +28,32 @@ function HeroTitle({ text }) {
   const words = String(text).trim().split(' ');
   if (words.length < 3) return <h1>{text}</h1>;
   return <h1>{words.slice(0, -2).join(' ')} <em>{words.slice(-2).join(' ')}</em></h1>;
+}
+
+// The next few events, linking to the What's on page
+function WhatsOnStrip() {
+  const { data } = useAsync(() => getEvents({ limit: 4 }).catch(() => []), []);
+  if (!data?.length) return null;
+  return (
+    <section className="section wo-strip" aria-labelledby="wo-title">
+      <div className="container">
+        <div className="section-head section-head--row">
+          <h2 id="wo-title" style={{ margin: 0 }}>What’s on</h2>
+          <Link to="/events" className="link-arrow">All events</Link>
+        </div>
+        <ul className="wo-strip__list">
+          {data.map((e) => (
+            <li key={e.id}>
+              <Link to={`/events/${e.slug}`}>
+                <span className="wo-strip__date"><b>{dayNum(e.starts_at)}</b>{formatDate(e.starts_at, { month: 'short' })}</span>
+                <span className="wo-strip__text"><b>{e.title}</b><span>{formatTime(e.starts_at)} · {e.place || e.town}</span></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
 }
 
 export default function Home() {
@@ -95,6 +122,8 @@ export default function Home() {
       <Imigongo />
 
       {/* 2. COMMUNITY FIRST: interest categories, then real people */}
+      <WhatsOnStrip />
+
       <section className="section section--sand" id="community">
         <div className="container">
           <div className="section-head">

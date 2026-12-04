@@ -26,6 +26,7 @@ import { ORGANIZER_SITE } from './lib/organizerSite';
 import About from './pages/About';
 import Contact from './pages/Contact';
 import Help from './pages/Help';
+import WhatsOn from './pages/WhatsOn';
 import BookingResult from './pages/BookingResult';
 import NotFound from './pages/NotFound';
 
@@ -96,6 +97,7 @@ export default function App() {
         <Route path="host" element={<HostApply />} />
         <Route path="host/:slug" element={<HostRedirect />} />
         <Route path="feed" element={<Feed />} />
+        <Route path="events" element={<WhatsOn />} />
         <Route path="events/:slug" element={<EventDetail />} />
         <Route path="venues/:slug" element={<VenuePage />} />
         {/* On zaniheza.com these move to organizer.zaniheza.com; on previews they show here */}

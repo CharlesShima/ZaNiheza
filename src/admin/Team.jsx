@@ -13,7 +13,7 @@ export default function Team() {
 
   async function setRole(id, role) {
     const { error } = await supabase.from('profiles').update({ role }).eq('id', id);
-    if (error) alert(error.message);
+    if (error) setMsg(`Not saved: ${error.message}`);
     load();
   }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import Seo from '../../components/Seo';
+import ConfirmButton from '../../components/ConfirmButton';
 import { Loading } from '../../components/Common';
 import EventForm, { CopyLink, CURRENCIES, inviteUrl } from '../../components/EventForm';
 import { useAuth } from '../../lib/auth';
@@ -65,8 +66,7 @@ export default function OrgDashboard() {
   const go = (k) => { setTab(k); window.scrollTo(0, 0); };
 
   async function cancel(id) {
-    if (!window.confirm('Cancel this event? Its link stops working.')) return;
-    await cancelEvent(id).catch(() => {});
+    await cancelEvent(id);
     setTick((t) => t + 1);
   }
 
@@ -134,7 +134,7 @@ export default function OrgDashboard() {
                       <span className="row-actions">
                         <span className={`status-pill ${e.status === 'approved' ? 'status-pill--live' : ''}`}>{STATUS[e.status] || e.status}</span>
                         {e.status === 'approved' && <CopyLink url={inviteUrl(e)} label={e.visibility === 'link' ? 'Copy invite' : 'Copy link'} />}
-                        {e.status !== 'cancelled' && new Date(e.starts_at) > new Date() && <button type="button" className="link-btn small" onClick={() => cancel(e.id)}>Cancel</button>}
+                        {e.status !== 'cancelled' && new Date(e.starts_at) > new Date() && <ConfirmButton question="Cancel this event? Its link stops working." yes="Cancel event" no="Keep it" onConfirm={() => cancel(e.id)}>Cancel</ConfirmButton>}
                       </span>
                     </li>
                   ))}

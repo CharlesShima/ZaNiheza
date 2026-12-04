@@ -3,9 +3,10 @@ import { supabase, run } from '../lib/supabase';
 import { slugify } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { FieldInput, emptyFor } from './Fields';
+import ConfirmButton from '../components/ConfirmButton';
 
 export default function CrudManager({ config }) {
-  const { table, title, singular, fields, columns, orderBy = 'created_at', ascending = false, select = '*', folder, noAdd = false, intro, idKey = 'id', filter, readOnly = false } = config;
+  const { table, title, singular, fields, columns, orderBy = 'created_at', ascending = false, select = '*', folder, noAdd = false, intro, idKey = 'id', filter, readOnly = false, enrich, Extra } = config;
   const { isAdmin } = useAuth();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -13,12 +14,15 @@ export default function CrudManager({ config }) {
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState('');
+  // Shown on the page (browser pop-ups get blocked, which made Save look like it did nothing)
+  const [saveError, setSaveError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const blank = useMemo(() => Object.fromEntries(fields.map((f) => [f.key, emptyFor(f)])), [fields]);
 
   async function load() {
     setLoading(true);
-    try { let q = supabase.from(table).select(select).order(orderBy, { ascending }); if (filter) q = filter(q); setRows(await run(q)); setError(''); }
+    try { let q = supabase.from(table).select(select).order(orderBy, { ascending }); if (filter) q = filter(q); let data = await run(q); if (enrich) data = await enrich(data); setRows(data); setError(''); }
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
   }
@@ -26,9 +30,9 @@ export default function CrudManager({ config }) {
 
   async function save(e) {
     e.preventDefault();
-    setSaving(true);
+    setSaving(true); setSaveError(''); setNotice('');
     const payload = {};
-    for (const f of fields.filter((x) => x.type !== 'readonly')) {
+    for (const f of fields.filter((x) => x.type !== 'readonly' && !x.virtual)) {
       let v = editing[f.key];
       if (f.type === 'list' && Array.isArray(v)) v = v.map((s) => s.trim()).filter(Boolean);
       if (f.type === 'slug' && !v) v = slugify(editing[f.from]);
@@ -36,18 +40,26 @@ export default function CrudManager({ config }) {
     }
     if ('updated_at' in (editing || {})) payload.updated_at = new Date().toISOString();
     try {
-      if (editing.__existing) await run(supabase.from(table).update(payload).eq(idKey, editing[idKey]));
-      else await run(supabase.from(table).insert(payload));
+      // .select() so a save the database silently skipped (no permission) is reported, not ignored
+      const res = editing.__existing
+        ? await run(supabase.from(table).update(payload).eq(idKey, editing[idKey]).select(idKey))
+        : await run(supabase.from(table).insert(payload).select(idKey));
+      if (!res?.length) throw new Error('Nothing was saved: you may not have permission to change this.');
+      const name = editing[columns[0].key] || singular;
       setEditing(null);
+      setNotice(`Saved ${name}.`);
       await load();
-    } catch (err) { alert(`Not saved: ${err.message}`); }
-    finally { setSaving(false); }
+    } catch (err) {
+      setSaveError(err.message);
+      window.scrollTo(0, 0);
+    } finally { setSaving(false); }
   }
 
   async function remove(row) {
-    if (!confirm(`Delete "${row[columns[0].key] || singular}"? This can't be undone.`)) return;
-    try { await run(supabase.from(table).delete().eq(idKey, row[idKey])); await load(); }
-    catch (err) { alert(`Not deleted: ${err.message}`); }
+    const res = await run(supabase.from(table).delete().eq(idKey, row[idKey]).select(idKey));
+    if (!res?.length) throw new Error('Not deleted: you may not have permission.');
+    setNotice(`Deleted ${row[columns[0].key] || singular}.`);
+    await load();
   }
 
   const shown = rows.filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
@@ -59,10 +71,12 @@ export default function CrudManager({ config }) {
         <div className="admin-head">
           <h1>{editing.__existing ? `Edit ${singular}` : `New ${singular}`}</h1>
           <div className="admin-head__actions">
-            <button type="button" className="btn btn--outline" onClick={() => setEditing(null)}>Cancel</button>
+            <button type="button" className="btn btn--outline" onClick={() => { setEditing(null); setSaveError(''); }}>Cancel</button>
             <button className="btn btn--navy" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
           </div>
         </div>
+        {saveError && <p className="form-error editor-error" role="alert"><b>Not saved.</b> {saveError}</p>}
+        {Extra && editing.__existing && <Extra row={editing} reload={async () => { setEditing(null); await load(); }} setNotice={setNotice} />}
         <div className="editor-grid">
           {fields.map((f) => (
             <div key={f.key} className={`field ${f.wide ? 'field--wide' : ''} ${f.type === 'checkbox' ? 'field--check' : ''}`}>
@@ -98,6 +112,7 @@ export default function CrudManager({ config }) {
         </div>
       </div>
       {error && <p className="form-error">{error}</p>}
+      {notice && <p className="note" role="status">{notice}</p>}
       {loading ? <p>Loading…</p> : shown.length === 0 ? (
         <div className="empty">
           <p>No {title.toLowerCase()} yet.</p>
@@ -112,8 +127,8 @@ export default function CrudManager({ config }) {
                 <tr key={r[idKey]}>
                   {columns.map((c) => <td key={c.key} data-label={c.label}>{cell(r, c)}</td>)}
                   <td className="row-actions">
-                    {!readOnly && <button className="btn btn--small btn--outline" onClick={() => setEditing({ ...blank, ...r, __existing: true })}>Edit</button>}
-                    {!readOnly && isAdmin && <button className="btn btn--small btn--text danger" onClick={() => remove(r)}>Delete</button>}
+                    {!readOnly && <button className="btn btn--small btn--outline" onClick={() => { setSaveError(''); setNotice(''); setEditing({ ...blank, ...r, __existing: true }); }}>Edit</button>}
+                    {!readOnly && isAdmin && <ConfirmButton className="btn btn--small btn--text danger" question={`Delete “${r[columns[0].key] || singular}”? This can’t be undone.`} yes="Delete" onConfirm={() => remove(r)}>Delete</ConfirmButton>}
                   </td>
                 </tr>
               ))}

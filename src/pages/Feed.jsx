@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
+import ConfirmButton from '../components/ConfirmButton';
 import { Loading } from '../components/Common';
 import { EventCard, eventHref } from '../components/Events';
 import { IconPin } from '../components/Icons';
@@ -153,8 +154,7 @@ function Author({ post }) {
 
 function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted }) {
   async function remove() {
-    if (!window.confirm('Delete this post?')) return;
-    await deletePost(post.id).catch(() => {});
+    await deletePost(post.id);
     onDeleted();
   }
   const photos = post.photos || [];
@@ -162,7 +162,7 @@ function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted }) {
     <article className="feed-post">
       <div className="feed-post__head">
         <Author post={post} />
-        {(mine || canRemove) && <button type="button" className="link-btn small" onClick={remove}>Delete</button>}
+        {(mine || canRemove) && <ConfirmButton question="Delete this post?" yes="Delete" onConfirm={remove}>Delete</ConfirmButton>}
       </div>
       {post.kind === 'plan' && (
         <div className="feed-plan">

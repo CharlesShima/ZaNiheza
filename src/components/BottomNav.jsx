@@ -32,7 +32,7 @@ export default function BottomNav() {
   const meActive = ['/me', '/host', '/join', '/login'].includes(pathname);
   const items = [
     ['/trips', 'Trips', <IconPin key="i" />],
-    ['/hosts', 'Host', <IconHome key="i" />],
+    ['/events', 'Events', <IconCalendar key="i" />],
     ['/community', 'Community', <IconUsers key="i" />],
     ['/feed', 'Feed', <IconFeed key="i" />],
   ];

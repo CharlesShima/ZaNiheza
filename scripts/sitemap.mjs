@@ -1,10 +1,10 @@
-// Runs after `vite build`: writes dist/sitemap.xml with every live Trip, Story and host.
+// Runs after `vite build`: writes dist/sitemap.xml with every live Trip, host, public event and venue.
 import { writeFileSync } from 'node:fs';
 
 const site = (process.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 const url = (process.env.VITE_SUPABASE_URL || '').trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
 const key = (process.env.VITE_SUPABASE_ANON_KEY || '').trim();
-const paths = ['/', '/trips', '/hosts', '/community', '/stories', '/join', '/host', '/umwimerere', '/about', '/contact'];
+const paths = ['/', '/trips', '/hosts', '/community', '/feed', '/about', '/help', '/contact'];
 
 async function rows(query) {
   if (!url || !key) return [];
@@ -15,8 +15,9 @@ async function rows(query) {
 }
 
 (await rows('trips?select=slug&status=in.(approved,completed)')).forEach((r) => paths.push(`/trips/${r.slug}`));
-(await rows('stories?select=slug&status=eq.published')).forEach((r) => paths.push(`/stories/${r.slug}`));
 (await rows('hosts?select=id,slug&status=eq.approved')).forEach((r) => paths.push(`/hosts/${r.slug || r.id}`));
+(await rows(`events?select=slug&status=eq.approved&visibility=eq.public&starts_at=gte.${new Date().toISOString()}`)).forEach((r) => paths.push(`/events/${r.slug}`));
+(await rows('organizers?select=slug&status=eq.approved')).forEach((r) => r.slug && paths.push(`/venues/${r.slug}`));
 
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

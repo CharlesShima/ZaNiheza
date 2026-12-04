@@ -48,9 +48,10 @@ export default function Header() {
               <button type="button" className="menu-btn menu-btn--close" aria-label="Close menu" onClick={() => setOpen(false)}><CloseIcon /></button>
             </div>
             <nav aria-label="More" className="menu-sheet__links">
-              {/* On phones Trips, Become a host (Host) and Community are already in the bottom menu */}
+              {/* On phones Trips and Community are already in the bottom menu */}
               <Link to="/trips" className="menu-wide-only">Trips</Link>
-              <Link to="/hosts" className="menu-wide-only">Become a host</Link>
+              <Link to="/events" className="menu-wide-only">What’s on</Link>
+              <Link to="/hosts">Become a host</Link>
               <Link to="/community" className="menu-wide-only">Community</Link>
               <Link to="/about">About us</Link>
               <OrgLink to="/">Organizers</OrgLink>

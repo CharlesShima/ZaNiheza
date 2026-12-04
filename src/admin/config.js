@@ -1,6 +1,8 @@
 import { formatDate, formatPrice } from '../lib/format';
 import { DIFFICULTY, HOST_FORMATS, INTERESTS, LANGUAGES, TOWNS, VETTING_STEPS } from '../lib/content';
 import { ALL_DISTRICTS, PROVINCES, hostPlace } from '../lib/rwanda';
+import { supabase } from '../lib/supabase';
+import HostDuplicate from './HostDuplicate';
 
 const yes = (v) => (v ? 'Yes' : 'No');
 const CURRENCIES = ['USD', 'RWF', 'EUR', 'GBP'];
@@ -34,8 +36,15 @@ export const CONFIGS = {
       { key: 'theme', label: 'Theme', type: 'select', options: ['kigali-yacu', 'sura-ahandi', 'umwami'], default: 'kigali-yacu' },
       { key: 'town', label: 'Town', type: 'select', options: TOWNS, default: 'Kigali' },
       { key: 'format', label: 'Format', type: 'select', options: ['', ...HOST_FORMATS], default: '' },
+      { key: 'runner_type', label: 'Who runs this event?', type: 'select', options: ['own', 'outside', 'partner'], default: 'own', help: 'own = ZaNiheza or the host/venue who posted it. outside = a third party with no account (e.g. City of Kigali). partner = one of our partners.' },
+      { key: 'runner_name', label: 'Outside organizer’s name', help: 'Only for outside, e.g. City of Kigali.' },
+      { key: 'partner_id', label: 'Partner', type: 'relation', relation: { table: 'partners', label: 'name', empty: 'None' }, help: 'Only for partner. Add partners in Admin > Partners.' },
+      { key: 'ticket_url', label: 'Their own ticket or registration link', help: 'Only for outside or venue events. Never a social media post.' },
+      { key: 'checked_on', label: 'Listing checked on', type: 'date', help: 'The day someone last checked the time and place with the organizer. Shown on the page.' },
       { key: 'starts_at', label: 'Starts', type: 'datetime' },
       { key: 'ends_at', label: 'Ends', type: 'datetime' },
+      { key: 'meet_point', label: 'Meeting point', help: 'Where the group meets, e.g. KCC main gate.' },
+      { key: 'meet_at', label: 'Meeting time', type: 'datetime' },
       { key: 'duration_text', label: 'Length shown', placeholder: 'e.g. Saturday evening' },
       { key: 'meeting_point', label: 'Meeting point' },
       { key: 'capacity', label: 'Capacity (max 15)', type: 'number', default: 15 },
@@ -74,19 +83,29 @@ export const CONFIGS = {
   },
   hosts: {
     table: 'hosts', title: 'Hosts', singular: 'host',
-    intro: 'Hosts verify themselves online: profile, safety pledge and ID. Check IDs in Admin > ID checks; approving the ID verifies the host automatically (page live at zaniheza.com/hosts/their-name, Verified badge, Trips open). Applicants outside the launch areas arrive as waitlist; move them to pending when you open their district.',
+    intro: 'Hosts verify themselves online: profile (with phone), safety pledge and ID. Check IDs in Admin > ID checks; approving the ID verifies the host automatically. If you checked someone’s ID another way (e.g. in person), set “ID check” to approved and Status to approved here, then Save. Applicants outside the launch areas arrive as waitlist.',
+    // Each host's sign-in email and phone (team only), and the name of a possible duplicate
+    enrich: async (rows) => {
+      const { data } = await supabase.from('admin_host_contacts').select('*');
+      const c = Object.fromEntries((data || []).map((x) => [x.host_id, x]));
+      const names = Object.fromEntries(rows.map((r) => [r.id, r.name]));
+      return rows.map((r) => ({ ...r, email: c[r.id]?.email || '', phone: c[r.id]?.phone || '', duplicate_name: r.possible_duplicate_of ? names[r.possible_duplicate_of] || 'another host' : '' }));
+    },
+    Extra: HostDuplicate,
     columns: [
-      { key: 'name', label: 'Host' },
+      { key: 'name', label: 'Host', render: (r) => (r.possible_duplicate_of && r.status !== 'rejected' ? `${r.name} ⚠ possible duplicate` : r.name) },
+      { key: 'email', label: 'Email' },
       { key: 'place', label: 'Hosts in', render: (r) => hostPlace(r) },
       { key: 'district', label: 'District' },
-      { key: 'from', label: 'From', render: (r) => [r.home_city, r.home_country].filter(Boolean).join(', ') },
       { key: 'vetting', label: 'Verification', render: (r) => `${VETTING_STEPS.filter(([k]) => r[k]).length} of ${VETTING_STEPS.length}${r.id_status === 'submitted' ? ' · ID waiting' : r.id_status === 'rejected' ? ' · ID sent back' : ''}` },
       { key: 'status', label: 'Status' },
       { key: 'slug', label: 'Page', render: (r) => (r.slug ? `/hosts/${r.slug}` : '') },
     ],
     fields: [
       { key: 'name', label: 'Name' },
-      { key: 'status', label: 'Status', type: 'select', options: ['pending', 'waitlist', 'approved', 'paused', 'rejected'], default: 'pending', help: 'Hosts become approved (verified) automatically when their ID is approved. Use paused or rejected to take a page down.' },
+      { key: 'contact', label: 'Sign-in email and phone (team only)', type: 'readonly', wide: true, render: (r) => [r.email || 'no email', r.phone || 'no phone yet'].join('   ·   ') },
+      { key: 'status', label: 'Status', type: 'select', options: ['pending', 'waitlist', 'approved', 'paused', 'rejected'], default: 'pending', help: 'Approved = verified: page live with the Verified badge. Needs “ID check” approved first. Use paused or rejected to take a page down.' },
+      { key: 'id_status', label: 'ID check', type: 'select', options: ['none', 'submitted', 'approved', 'rejected'], default: 'none', help: 'Normally set from Admin > ID checks. Choose approved here only if you checked their ID another way.' },
       { key: 'is_featured', label: 'Featured on Become a host', type: 'checkbox', default: false, help: 'Shows them in the photo slider at zaniheza.com/hosts. Pick 3 at most; they need a photo.' },
       { key: 'verification', label: 'Verification', type: 'readonly', wide: true, render: (r) => VETTING_STEPS.map(([k, l]) => `${r[k] ? '✓' : '○'} ${l}`).join('   ') + (r.id_reviewed_at ? `   (ID checked ${formatDate(r.id_reviewed_at)})` : '') },
       { key: 'province', label: 'Province', type: 'select', options: ['', ...PROVINCES.map((p) => p.name)], default: '' },
@@ -103,27 +122,13 @@ export const CONFIGS = {
       { key: 'admin_notes', label: 'Vetting notes (team only)', type: 'textarea', wide: true, help: 'Anything the team should know. ID photos live only in ID checks and are deleted after the decision.' },
     ],
   },
-  travelers: {
-    table: 'profiles', title: 'Travelers', singular: 'traveler', noAdd: true, readOnly: true,
-    filter: (q) => q.eq('role', 'traveler'),
-    intro: 'Everyone who joined to travel, from anywhere. Hosts also appear here (a host account is a traveler account too). To make someone a team member, use Team.',
-    columns: [
-      { key: 'full_name', label: 'Name', render: (r) => r.full_name || '(no name yet)' },
-      { key: 'email', label: 'Email' },
-      { key: 'from', label: 'From', render: (r) => [r.home_city, r.country].filter(Boolean).join(', ') },
-      { key: 'created_at', label: 'Joined', render: (r) => formatDate(r.created_at) },
-      { key: 'profile_done', label: 'Profile', render: (r) => (r.profile_done ? 'Complete' : 'Started') },
-      { key: 'dates', label: 'In Rwanda', render: (r) => (r.rwanda_from ? `${formatDate(r.rwanda_from)}${r.rwanda_to ? ` – ${formatDate(r.rwanda_to)}` : ''}` : '') },
-    ],
-    fields: [],
-  },
   bookings: {
     table: 'bookings', title: 'Bookings', singular: 'booking', noAdd: true,
     select: '*, trip:trips!bookings_trip_id_fkey(title), event:events!bookings_event_id_fkey(title), host:hosts!bookings_host_id_fkey(name)',
     intro: 'Trip seats, paid event places and Book-me time arrive as requests (online payment comes later). Confirm the request, collect payment (e.g. mobile money), then set the status to paid: that takes the seats, records the payment and opens the Trip chat. Free events show as “going”.',
     columns: [
       { key: 'created_at', label: 'Date', render: (r) => formatDate(r.created_at) },
-      { key: 'kind', label: 'Type', render: (r) => ({ trip: 'Trip', event: 'Event', host_time: 'Book me' }[r.kind] || r.kind) },
+      { key: 'kind', label: 'Type', render: (r) => ({ trip: 'Trip', event: 'Event', host_time: 'Book me', go_together: 'Go together' }[r.kind] || r.kind) },
       { key: 'what', label: 'For', render: (r) => r.trip?.title || r.event?.title || (r.host ? `${r.host.name}${r.hours ? `, ${r.hours} h` : ''}` : '') },
       { key: 'who', label: 'Traveler', render: (r) => r.name || r.email },
       { key: 'seats', label: 'People' },
@@ -138,12 +143,13 @@ export const CONFIGS = {
   },
   events: {
     table: 'events', title: 'Events', singular: 'event', orderBy: 'starts_at', ascending: true,
-    select: '*, host:hosts!events_host_id_fkey(name), organizer:organizers!events_organizer_id_fkey(name)',
-    intro: 'Public events go live when you set them to approved. Link-only events from verified hosts are live straight away; set one to cancelled to switch it off (its link stops working).',
+    select: '*, host:hosts!events_host_id_fkey(name), organizer:organizers!events_organizer_id_fkey(name), partner:partners!events_partner_id_fkey(name)',
+    intro: 'Public events go live when you set them to approved. Link-only events from verified hosts are live straight away; set one to cancelled to switch it off (its link stops working). Times are Kigali time. For an event someone else runs (e.g. City of Kigali), choose “outside”: it stays free with no seats, and joining is a headcount only.',
     columns: [
       { key: 'title', label: 'Event' },
       { key: 'starts_at', label: 'When', render: (r) => when(r.starts_at) },
-      { key: 'by', label: 'Posted by', render: (r) => (r.posted_by === 'organizer' ? `Venue: ${r.organizer?.name || ''}` : r.posted_by === 'zaniheza' ? 'ZaNiheza' : `Host: ${r.host?.name || ''}`) },
+      { key: 'by', label: 'Posted by', render: (r) => (r.posted_by === 'organizer' ? `Venue: ${r.organizer?.name || ''}` : r.posted_by === 'zaniheza' ? 'ZaNiheza team' : `Host: ${r.host?.name || ''}`) },
+      { key: 'runs', label: 'Runs it', render: (r) => (r.runner_type === 'outside' ? r.runner_name : r.runner_type === 'partner' ? `Partner: ${r.partner?.name || ''}` : r.posted_by === 'organizer' ? r.organizer?.name : r.posted_by === 'host' ? r.host?.name : 'ZaNiheza') },
       { key: 'visibility', label: 'Who sees it', render: (r) => (r.visibility === 'link' ? 'Link only' : 'Public') },
       { key: 'price', label: 'Price', render: (r) => (Number(r.price) > 0 ? formatPrice(r.price, r.currency) : 'Free') },
       { key: 'going', label: 'Going', render: (r) => `${r.going_count}${r.capacity ? ` / ${r.capacity}` : ''}` },
@@ -152,7 +158,7 @@ export const CONFIGS = {
     fields: [
       { key: 'title', label: 'Event title' },
       { key: 'status', label: 'Status', type: 'select', options: ['pending', 'approved', 'draft', 'cancelled', 'rejected'], default: 'approved' },
-      { key: 'posted_by', label: 'Posted by', type: 'select', options: ['zaniheza', 'host', 'organizer'], default: 'zaniheza', help: 'host needs a Host below; organizer needs an organizer.' },
+      { key: 'posted_by', label: 'Post as', type: 'select', options: [['zaniheza', 'ZaNiheza (the brand)'], ['host', 'A host (choose below; pick yourself to post as you)'], ['organizer', 'A venue (choose below)']], default: 'zaniheza', help: 'Team members who are also hosts: to post as yourself, choose “A host” and pick your own name, or post from your host dashboard.' },
       { key: 'host_id', label: 'Host', type: 'relation', relation: { table: 'hosts', label: 'name', empty: 'None' } },
       { key: 'organizer_id', label: 'Organizer (venue)', type: 'relation', relation: { table: 'organizers', label: 'name', empty: 'None' } },
       { key: 'visibility', label: 'Who can see it', type: 'select', options: ['public', 'link'], default: 'public', help: 'link = only people with the invite link.' },
@@ -161,10 +167,11 @@ export const CONFIGS = {
       { key: 'ends_at', label: 'Ends', type: 'datetime' },
       { key: 'town', label: 'Town', type: 'select', options: TOWNS, default: 'Kigali' },
       { key: 'place', label: 'Place', placeholder: 'Café, venue or meeting point' },
-      { key: 'capacity', label: 'Max people', type: 'number' },
-      { key: 'price', label: 'Price per person (0 = free)', type: 'number', default: 0 },
+      { key: 'capacity', label: 'Max people', type: 'number', help: 'Leave empty for public street events (no seats; outside events are always unlimited).' },
+      { key: 'price', label: 'Price per person (0 = free)', type: 'number', default: 0, help: 'Outside events are always 0: ZaNiheza never takes payment for someone else’s event.' },
       { key: 'currency', label: 'Currency', type: 'select', options: CURRENCIES, default: 'USD' },
       { key: 'share_to_feed', label: 'Share to the Feed when live', type: 'checkbox', default: true },
+      { key: 'is_featured', label: 'Featured on What’s on', type: 'checkbox', default: false, help: 'Shown at the top of zaniheza.com/events (e.g. venues on the Community plan).' },
       { key: 'cover_image', label: 'Photo', type: 'image' },
       { key: 'description', label: 'About the event', type: 'textarea', rows: 5, wide: true },
       { key: 'admin_notes', label: 'Notes (team only)', type: 'textarea', wide: true },
@@ -289,6 +296,46 @@ export const CONFIGS = {
       { key: 'video_url', label: 'Video link', help: 'YouTube link, or an .mp4 link.' },
       { key: 'cover_image', label: 'Cover photo', type: 'image' },
       { key: 'photos', label: 'Photos', type: 'images' },
+    ],
+  },
+  event_hosts: {
+    table: 'event_hosts', title: 'Go together groups', singular: 'group', noAdd: true,
+    select: '*, event:events!event_hosts_event_id_fkey(title, starts_at), host:hosts!event_hosts_host_id_fkey(name)',
+    filter: (q) => q.eq('role', 'go_together'),
+    intro: 'Hosts taking travelers to events. Free groups go live straight away; paid groups wait here as pending until you approve the price (set status to active). Travelers book a place in the group on ZaNiheza; the event’s own ticket is separate.',
+    columns: [
+      { key: 'event', label: 'Event', render: (r) => r.event?.title || '' },
+      { key: 'when', label: 'When', render: (r) => when(r.event?.starts_at) },
+      { key: 'host', label: 'Host', render: (r) => r.host?.name || '' },
+      { key: 'price', label: 'Price per person', render: (r) => (Number(r.price) > 0 ? formatPrice(r.price, r.currency) : 'Free') },
+      { key: 'max_group', label: 'Group size' },
+      { key: 'status', label: 'Status' },
+    ],
+    fields: [
+      { key: 'status', label: 'Status', type: 'select', options: [['pending', 'pending (waiting for approval)'], ['active', 'active (live)'], ['cancelled', 'cancelled']], help: 'Cancelling a group cancels its unpaid places.' },
+      { key: 'price', label: 'Price per person (0 = free)', type: 'number', default: 0 },
+      { key: 'currency', label: 'Currency', type: 'select', options: CURRENCIES_RWF, default: 'RWF' },
+      { key: 'max_group', label: 'Group size', type: 'number', default: 6 },
+      { key: 'meeting_point', label: 'Meeting point' },
+      { key: 'meets_at', label: 'Meeting time', type: 'datetime' },
+      { key: 'note', label: 'What they’ll do', wide: true },
+    ],
+  },
+  partners: {
+    table: 'partners', title: 'Partners', singular: 'partner', orderBy: 'name', ascending: true,
+    intro: 'Businesses and organizations we work with. When an event is run by one of them, choose it from this list (Events > Who runs this event? > partner) instead of typing the name.',
+    columns: [
+      { key: 'name', label: 'Partner' },
+      { key: 'kind', label: 'Type' },
+      { key: 'is_active', label: 'Active', render: (r) => (r.is_active ? 'Yes' : 'No') },
+    ],
+    fields: [
+      { key: 'name', label: 'Name' },
+      { key: 'kind', label: 'Type', help: 'e.g. Hotel, Café, Tour operator, NGO' },
+      { key: 'website', label: 'Website' },
+      { key: 'logo_url', label: 'Logo', type: 'image' },
+      { key: 'is_active', label: 'Active', type: 'checkbox', default: true },
+      { key: 'notes', label: 'Notes (team only)', type: 'textarea', wide: true },
     ],
   },
   groups: {

@@ -56,13 +56,48 @@ function setMeta(html, attr, key, value) {
   return re.test(html) ? html.replace(re, tag) : html.replace('</head>', `    ${tag}\n  </head>`);
 }
 
+// Main pages get their own title and address too (search engines and link previews read the raw page)
+const PAGES = {
+  '/': ['ZaNiheza | Africa’s Friendliest Travel Community', null],
+  '/trips': ['Trips | ZaNiheza', 'Small-group Trips hosted by young locals in Rwanda: Kigali, Nyanza, Musanze and more.'],
+  '/hosts': ['Become a host | ZaNiheza', 'Show travelers the town you love. Earn on paid Trips, with your own page and reviews.'],
+  '/community': ['Community | ZaNiheza', 'Meet the travelers and young local hosts of ZaNiheza.'],
+  '/feed': ['Feed | ZaNiheza', 'What’s on: events, hikes, food and plans from hosts and travelers in Rwanda.'],
+  '/about': ['About us | ZaNiheza', 'An in-person social travel app where AI matches travelers with young local hosts and each other across Africa.'],
+  '/help': ['Help Center | ZaNiheza', 'Answers about joining, Trips, events, hosting, verification and payments.'],
+  '/contact': ['Contact us | ZaNiheza', 'Get in touch with the ZaNiheza team.'],
+};
+
+function setCanonical(html, href) {
+  const tag = `<link rel="canonical" href="${esc(href)}" />`;
+  return /<link\s+rel="canonical"[^>]*>/i.test(html) ? html.replace(/<link\s+rel="canonical"[^>]*>/i, tag) : html.replace('</head>', `    ${tag}\n  </head>`);
+}
+
+async function staticPage(response, path) {
+  const [title, description] = PAGES[path];
+  let html = await response.text();
+  html = html.replace(/<title>[^<]*<\/title>/i, `<title>${esc(title)}</title>`);
+  html = setCanonical(html, `${SITE}${path === '/' ? '/' : path}`);
+  html = setMeta(html, 'property', 'og:url', `${SITE}${path}`);
+  html = setMeta(html, 'property', 'og:title', title);
+  if (description) { html = setMeta(html, 'name', 'description', description); html = setMeta(html, 'property', 'og:description', description); }
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  return new Response(html, { status: response.status, headers });
+}
+
 export default async (request, context) => {
   const response = await context.next();
   try {
     const url = new URL(request.url);
+    if (!(response.headers.get('content-type') || '').includes('text/html')) return response;
+    // Only zaniheza.com pages (organizer.zaniheza.com has its own)
+    if (url.hostname.startsWith('organizer.')) return response;
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    if (PAGES[path]) return await staticPage(response, path);
     const [, section, rawSlug] = url.pathname.match(/^\/(hosts|events|trips|venues)\/([^/]+)\/?$/) || [];
     const lookup = LOOKUPS[section];
-    if (!lookup || !(response.headers.get('content-type') || '').includes('text/html')) return response;
+    if (!lookup) return response;
     const slug = encodeURIComponent(decodeURIComponent(rawSlug));
     const base = (Netlify.env.get('VITE_SUPABASE_URL') || '').trim().replace(/\/$/, '').replace(/\/rest\/v1$/, '');
     const key = (Netlify.env.get('VITE_SUPABASE_ANON_KEY') || '').trim();
@@ -79,6 +114,7 @@ export default async (request, context) => {
     const desc = cut(card.description, 200);
     let html = await response.text();
     html = html.replace(/<title>[^<]*<\/title>/i, `<title>${esc(card.title)}</title>`);
+    html = setCanonical(html, pageUrl);
     html = setMeta(html, 'name', 'description', desc);
     html = setMeta(html, 'property', 'og:type', card.type);
     html = setMeta(html, 'property', 'og:url', pageUrl);
@@ -99,4 +135,4 @@ export default async (request, context) => {
   }
 };
 
-export const config = { path: ['/hosts/*', '/events/*', '/trips/*', '/venues/*'] };
+export const config = { path: ['/', '/trips', '/hosts', '/community', '/feed', '/about', '/help', '/contact', '/hosts/*', '/events/*', '/trips/*', '/venues/*'] };

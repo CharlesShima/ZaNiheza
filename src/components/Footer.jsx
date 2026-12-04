@@ -18,6 +18,7 @@ export default function Footer() {
         </div>
         <nav aria-label="Footer" className="footer-slim__links">
           <Link to="/trips">Trips</Link>
+          <Link to="/events">What’s on</Link>
           <Link to="/hosts">Become a host</Link>
           <Link to="/community">Community</Link>
           <Link to="/about">About us</Link>

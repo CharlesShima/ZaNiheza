@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PhotoField from './PhotoField';
-import { createEvent } from '../lib/api';
+import { createEvent, offerGroup, searchEvents } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { TOWNS } from '../lib/content';
+import { formatDate, fromKigali } from '../lib/format';
+import { supabase } from '../lib/supabase';
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 export const inviteUrl = (e) => `${SITE}/events/${e.slug}${e.visibility === 'link' ? `?invite=${e.link_token}` : ''}`;
@@ -16,7 +18,12 @@ export function CopyLink({ url, label = 'Copy invite link' }) {
   return <button type="button" className="btn btn--outline btn--small" onClick={copy}>{done ? 'Link copied' : label}</button>;
 }
 
-const BLANK = { title: '', date: '', start: '', end: '', town: 'Kigali', place: '', capacity: '', paid: false, price: '', currency: 'USD', visibility: 'public', description: '', cover_image: '', share_to_feed: true };
+const BLANK = {
+  title: '', date: '', start: '', end: '', town: 'Kigali', place: '', capacity: '', paid: false, price: '', currency: 'USD', visibility: 'public',
+  description: '', cover_image: '', share_to_feed: true, runner_type: 'own', runner_name: '', partner_id: '', ticket_url: '', meet_point: '', meet_time: '',
+  group_paid: false, group_price: '', group_size: 6,
+};
+const SOCIAL = /(instagram\.com|instagr\.am|tiktok\.com|facebook\.com|fb\.me|x\.com|twitter\.com)\//i;
 
 // One event form for hosts and organizers. `poster` = { posted_by, host_id } or { posted_by, organizer_id }.
 // `verified` decides what we promise: link-only events from verified people go live at once.
@@ -31,22 +38,61 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
   const ev = (k) => (e) => set(k)(e.target.value);
   const link = v.visibility === 'link';
+  const venue = poster.posted_by === 'organizer';
+  const outside = v.runner_type === 'outside';
+  const [partners, setPartners] = useState([]);
+  // One event, one page: hosts first check whether it's already listed
+  const [checked, setChecked] = useState(venue);
+  const [find, setFind] = useState('');
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    if (checked || find.trim().length < 3) { setFound(null); return undefined; }
+    const t = setTimeout(() => searchEvents(find).then(setFound).catch(() => setFound([])), 300);
+    return () => clearTimeout(t);
+  }, [find, checked]);
+  useEffect(() => {
+    if (venue) return;
+    supabase.from('partners').select('id, name').eq('is_active', true).order('name').then(({ data }) => setPartners(data || []));
+  }, [venue]);
 
   async function submit(e) {
     e.preventDefault();
     if (!v.date || !v.start) { setMsg('Choose a date and start time.'); return; }
+    if (outside && !v.runner_name.trim()) { setMsg('Add who runs this event, e.g. City of Kigali.'); return; }
+    if (outside && poster.posted_by === 'host' && !v.meet_point.trim()) { setMsg('Add where your group meets.'); return; }
+    if (outside && v.group_paid && !(Number(v.group_price) > 0)) { setMsg('Add your price per person, or choose Free.'); return; }
+    if (v.runner_type === 'partner' && !v.partner_id) { setMsg('Choose the partner who runs this event.'); return; }
+    if (SOCIAL.test(v.description) || SOCIAL.test(v.ticket_url)) { setMsg('Please don’t link to social media posts. Credit the organizer in plain words (e.g. “Poster by @name”); the only link allowed is their own ticket page.'); return; }
+    if (busy) return;
     setBusy(true); setMsg('');
     try {
-      const starts = new Date(`${v.date}T${v.start}`);
-      const ends = v.end ? new Date(`${v.date}T${v.end}`) : null;
+      // Times are Kigali time, wherever the person typing is
+      const starts = new Date(fromKigali(`${v.date}T${v.start}`));
+      const ends = v.end ? new Date(fromKigali(`${v.date}T${v.end}`)) : null;
+      const meet = v.meet_time ? fromKigali(`${v.date}T${v.meet_time}`) : null;
       const row = await createEvent({
         ...poster, created_by: user.id, title: v.title.trim(), description: v.description.trim() || null,
         starts_at: starts.toISOString(), ends_at: ends && ends > starts ? ends.toISOString() : null,
-        town: v.town, place: v.place.trim() || null, capacity: v.capacity ? Math.min(maxCapacity, Math.max(1, Number(v.capacity))) : null,
-        price: v.paid ? Math.max(0, Number(v.price) || 0) : 0, currency: v.currency, visibility: v.visibility,
+        town: v.town, place: v.place.trim() || null,
+        // Someone else's public event: a headcount, never seats or payment
+        capacity: outside || !v.capacity ? null : Math.min(maxCapacity, Math.max(1, Number(v.capacity))),
+        price: !outside && v.paid ? Math.max(0, Number(v.price) || 0) : 0, currency: v.currency, visibility: v.visibility,
         cover_image: v.cover_image || null, share_to_feed: v.share_to_feed,
+        runner_type: venue ? 'own' : v.runner_type, runner_name: outside ? v.runner_name.trim() : null,
+        partner_id: v.runner_type === 'partner' ? v.partner_id : null,
+        ticket_url: outside && v.ticket_url.trim() ? v.ticket_url.trim() : null,
+        meet_point: v.meet_point.trim() || null, meet_at: meet,
       });
+      // A host sharing someone else's event leads a group to it (free, or paid for their time)
+      if (outside && poster.posted_by === 'host' && poster.host_id) {
+        await offerGroup({
+          event_id: row.id, host_id: poster.host_id, price: v.group_paid ? Math.max(0, Number(v.group_price) || 0) : 0, currency: v.currency,
+          max_group: Math.min(15, Math.max(1, Number(v.group_size) || 6)), meeting_point: v.meet_point.trim() || v.place.trim() || 'To be confirmed',
+          meets_at: meet, status: 'active',
+        }).catch(() => {});
+      }
       setMade(row); setV({ ...BLANK, currency: v.currency, town: v.town }); onCreated?.(row);
+      window.scrollTo(0, 0);
     } catch (err) { setMsg(`Not saved: ${err.message}`); }
     setBusy(false);
   }
@@ -71,19 +117,77 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
     );
   }
 
+  if (!checked) {
+    return (
+      <div className="card stack form">
+        <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Is it already on ZaNiheza?</h2>
+        <p className="muted" style={{ margin: 0 }}>Going to a concert, a market or CarFree Day? If it’s already listed, take travelers from its page instead of posting it again.</p>
+        <label className="sr-only" htmlFor="ev-find">Event name</label>
+        <input id="ev-find" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Type the event name, e.g. CarFree" autoFocus />
+        {found && (found.length ? (
+          <ul className="data-list">
+            {found.map((e) => (
+              <li key={e.id}>
+                <span><strong>{e.title}</strong><br /><span className="small">{formatDate(e.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })} · {e.place || e.town}</span></span>
+                <Link className="btn btn--amber btn--small" to={`/events/${e.slug}`}>Take travelers</Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="small muted" style={{ margin: 0 }}>Nothing with that name yet.</p>)}
+        <button type="button" className="btn btn--outline" style={{ justifySelf: 'start' }} onClick={() => setChecked(true)}>It’s not listed: create a new event</button>
+      </div>
+    );
+  }
+
   return (
     <form className="form card" onSubmit={submit}>
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Create an event</h2>
+      {!venue && (
+        <fieldset>
+          <legend>Who runs this event?</legend>
+          <div className="choice-row choice-row--3">
+            <label className={`choice${v.runner_type === 'own' ? ' is-on' : ''}`}><input type="radio" name="runner" checked={v.runner_type === 'own'} onChange={() => set('runner_type')('own')} /><b>I do</b><span>You (or ZaNiheza) run it.</span></label>
+            <label className={`choice${outside ? ' is-on' : ''}`}><input type="radio" name="runner" checked={outside} onChange={() => set('runner_type')('outside')} /><b>Someone else</b><span>e.g. the City of Kigali. Free to join; a headcount, not a booking.</span></label>
+            {partners.length > 0 && <label className={`choice${v.runner_type === 'partner' ? ' is-on' : ''}`}><input type="radio" name="runner" checked={v.runner_type === 'partner'} onChange={() => set('runner_type')('partner')} /><b>A ZaNiheza partner</b><span>Choose them from our partner list.</span></label>}
+          </div>
+          {outside && (
+            <div className="form-grid" style={{ marginTop: '.75rem' }}>
+              <label>Who runs it<input value={v.runner_name} onChange={ev('runner_name')} placeholder="e.g. City of Kigali" /></label>
+              <label>Their ticket page <span className="hint">(only if the event itself is paid)</span><input type="url" value={v.ticket_url} onChange={ev('ticket_url')} placeholder="https://" /></label>
+              {poster.posted_by === 'host' && (
+                <fieldset className="span-2">
+                  <legend>Your group</legend>
+                  <div className="choice-row">
+                    <label className={`choice${!v.group_paid ? ' is-on' : ''}`}><input type="radio" name="gpaid" checked={!v.group_paid} onChange={() => set('group_paid')(false)} /><b>Free</b><span>Come hang out with me.</span></label>
+                    <label className={`choice${v.group_paid ? ' is-on' : ''}`}><input type="radio" name="gpaid" checked={v.group_paid} onChange={() => set('group_paid')(true)} /><b>Paid for my time</b><span>I meet the group, show them around and get them home.</span></label>
+                  </div>
+                  <div className="form-grid" style={{ marginTop: '.6rem' }}>
+                    {v.group_paid && <label>Price per person<input type="number" min="1" value={v.group_price} onChange={ev('group_price')} /></label>}
+                    {v.group_paid && <label>Currency<select value={v.currency} onChange={ev('currency')}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>}
+                    <label>Group size <span className="hint">(max 15)</span><input type="number" min="1" max="15" value={v.group_size} onChange={ev('group_size')} /></label>
+                  </div>
+                </fieldset>
+              )}
+              <p className="note span-2" style={{ margin: 0 }}>ZaNiheza never sells someone else’s event. {poster.posted_by === 'host' ? 'Travelers book a place in your group on ZaNiheza (paid groups go live once we approve your price); the event’s own ticket, if any, stays with the organizer. Add your meeting point below.' : 'Hosts can offer to take travelers from the event page.'}</p>
+            </div>
+          )}
+          {v.runner_type === 'partner' && (
+            <label style={{ marginTop: '.75rem' }}>Partner<select value={v.partner_id} onChange={ev('partner_id')}><option value="">Choose a partner</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          )}
+        </fieldset>
+      )}
       <div className="form-grid">
         <label className="span-2">Event title<input required maxLength={120} value={v.title} onChange={ev('title')} placeholder="e.g. Kimironko coffee morning" /></label>
         <label>Date<input type="date" required value={v.date} onChange={ev('date')} min={new Date().toISOString().slice(0, 10)} /></label>
-        <label>Starts<input type="time" required value={v.start} onChange={ev('start')} /></label>
+        <label>Starts <span className="hint">(Kigali time)</span><input type="time" required value={v.start} onChange={ev('start')} /></label>
         <label>Ends <span className="hint">(optional)</span><input type="time" value={v.end} onChange={ev('end')} /></label>
-        <label>Max people <span className="hint">(optional)</span><input type="number" min="1" max={maxCapacity} value={v.capacity} onChange={ev('capacity')} /></label>
+        {!outside && <label>Max people <span className="hint">(optional)</span><input type="number" min="1" max={maxCapacity} value={v.capacity} onChange={ev('capacity')} /></label>}
         <label>Town<select value={v.town} onChange={ev('town')}>{TOWNS.map((t) => <option key={t}>{t}</option>)}</select></label>
-        <label>Place<input value={v.place} onChange={ev('place')} placeholder="Café, venue or meeting point" /></label>
+        <label>Where it happens<input value={v.place} onChange={ev('place')} placeholder="e.g. KCC – Kigali Heights" /></label>
+        <label>Meeting point <span className="hint">(where your group meets)</span><input value={v.meet_point} onChange={ev('meet_point')} placeholder="e.g. KCC main gate" /></label>
+        <label>Meeting time <span className="hint">(Kigali time)</span><input type="time" value={v.meet_time} onChange={ev('meet_time')} /></label>
       </div>
-      <fieldset>
+      {!outside && <fieldset>
         <legend>Free or paid?</legend>
         <div className="choice-row">
           <label className={`choice${!v.paid ? ' is-on' : ''}`}><input type="radio" name="paid" checked={!v.paid} onChange={() => set('paid')(false)} /><b>Free</b><span>Travelers tap “I’m in”.</span></label>
@@ -95,7 +199,7 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
             <label>Currency<select value={v.currency} onChange={ev('currency')}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
           </div>
         )}
-      </fieldset>
+      </fieldset>}
       <fieldset>
         <legend>Who can see it?</legend>
         <div className="choice-row">
@@ -103,7 +207,7 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
           <label className={`choice${link ? ' is-on' : ''}`}><input type="radio" name="vis" checked={link} onChange={() => set('visibility')('link')} /><b>Only people with the link</b><span>Hidden from the Feed and search. {verified ? 'Your invite link works straight away.' : 'Your link works once you’re verified.'}</span></label>
         </div>
       </fieldset>
-      <label>About it<textarea value={v.description} onChange={ev('description')} placeholder="What you’ll do, and who it’s for" /></label>
+      <label>About it<textarea value={v.description} onChange={ev('description')} placeholder={outside ? 'What it is, and credit in plain words, e.g. “Organized by the City of Kigali. Poster by @gen_zcomedy_show.” No links to social posts.' : 'What you’ll do, and who it’s for'} /></label>
       <PhotoField label="Photo (optional)" value={v.cover_image} onChange={set('cover_image')} userId={user.id} round={false} />
       {!link && <label className="check"><input type="checkbox" checked={v.share_to_feed} onChange={(e) => set('share_to_feed')(e.target.checked)} /> Share to the Feed once it’s live</label>}
       {msg && <p className="form-error" role="alert">{msg}</p>}

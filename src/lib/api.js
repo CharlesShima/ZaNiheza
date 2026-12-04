@@ -25,7 +25,7 @@ export function getReviews({ hostId, limit, withPhotos } = {}) {
 }
 
 // ---------- Events and the Feed ----------
-const EVENT_FIELDS = '*, host:hosts!events_host_id_fkey(id, slug, name, photo_url, town, user_id), organizer:organizers!events_organizer_id_fkey(id, slug, name, logo_url, town)';
+const EVENT_FIELDS = '*, host:hosts!events_host_id_fkey(id, slug, name, photo_url, town, user_id), organizer:organizers!events_organizer_id_fkey(id, slug, name, logo_url, town), partner:partners!events_partner_id_fkey(id, name, logo_url, website)';
 export function getEvents({ limit } = {}) {
   if (!isConfigured) return Promise.resolve([]);
   let q = supabase.from('events').select(EVENT_FIELDS).eq('status', 'approved').eq('visibility', 'public')
@@ -41,6 +41,7 @@ export async function getEventByInvite(slug, token) {
   if (!e) return null;
   if (e.host_id) e.host = await run(supabase.from('hosts').select('id, slug, name, photo_url, town, user_id').eq('id', e.host_id).maybeSingle()).catch(() => null);
   if (e.organizer_id) e.organizer = await run(supabase.from('organizers').select('id, slug, name, logo_url, town').eq('id', e.organizer_id).maybeSingle()).catch(() => null);
+  if (e.partner_id) e.partner = await run(supabase.from('partners').select('id, name, logo_url, website').eq('id', e.partner_id).maybeSingle()).catch(() => null);
   return e;
 }
 export const getMyEventBooking = (eventId, userId) =>
@@ -77,8 +78,9 @@ export async function createPost(userId, values) {
   if (error) throw error;
 }
 export async function deletePost(id) {
-  const { error } = await supabase.from('posts').delete().eq('id', id);
+  const { data, error } = await supabase.from('posts').delete().eq('id', id).select('id');
   if (error) throw error;
+  if (!data?.length) throw new Error('You can’t delete this post (only its author or an admin can).');
 }
 
 // Groups (Hikes, Posh, Food...): anyone can join; hosts and staff tag posts with them
@@ -207,8 +209,9 @@ export async function createEvent(values) {
   return data;
 }
 export async function cancelEvent(id) {
-  const { error } = await supabase.from('events').update({ status: 'cancelled' }).eq('id', id);
+  const { data, error } = await supabase.from('events').update({ status: 'cancelled' }).eq('id', id).select('id');
   if (error) throw error;
+  if (!data?.length) throw new Error('You can’t cancel this event.');
 }
 
 // ---------- Organizers (venues, cafés, hotels, groups) ----------
@@ -228,3 +231,57 @@ export const getOrganizerEvents = (orgId, { publicOnly = false } = {}) => {
   return run(q);
 };
 export const getOrganizerBookings = () => run(supabase.from('organizer_bookings').select('*').order('starts_at', { ascending: true }));
+
+// ---------- Go together: a host leads a small group to an event ----------
+const GROUP_FIELDS = 'id, event_id, host_id, price, currency, max_group, meeting_point, meets_at, note, status, host:hosts!event_hosts_host_id_fkey(id, slug, name, photo_url, town)';
+// Active groups for these events, each with places taken: { [eventId]: [group, ...] }
+export async function getGoGroups(eventIds) {
+  if (!isConfigured || !eventIds?.length) return {};
+  const groups = await run(supabase.from('event_hosts').select(GROUP_FIELDS).eq('role', 'go_together').eq('status', 'active').in('event_id', eventIds).order('price')).catch(() => []);
+  if (!groups.length) return {};
+  const counts = await run(supabase.from('event_group_counts').select('*').in('event_host_id', groups.map((g) => g.id))).catch(() => []);
+  const taken = Object.fromEntries(counts.map((c) => [c.event_host_id, c.taken]));
+  const out = {};
+  groups.forEach((g) => { (out[g.event_id] ||= []).push({ ...g, taken: taken[g.id] || 0 }); });
+  return out;
+}
+export const getMyOffer = (eventId, hostId) =>
+  run(supabase.from('event_hosts').select(GROUP_FIELDS).eq('event_id', eventId).eq('host_id', hostId).maybeSingle());
+export const getMyHostGroups = (hostId) =>
+  run(supabase.from('event_hosts').select(`${GROUP_FIELDS}, event:events!event_hosts_event_id_fkey(id, slug, title, starts_at, status)`).eq('host_id', hostId).eq('role', 'go_together').order('created_at', { ascending: false }));
+export async function offerGroup(row) {
+  const { data, error } = await supabase.from('event_hosts').upsert({ ...row, role: 'go_together' }, { onConflict: 'event_id,host_id' }).select('id, status').single();
+  if (error) throw error;
+  return data;
+}
+export async function stopGroup(id) {
+  const { data, error } = await supabase.from('event_hosts').update({ status: 'cancelled' }).eq('id', id).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('You can’t change this group.');
+}
+export async function joinGroup(groupId, people = 1) {
+  const { data, error } = await supabase.rpc('join_group', { p_group: groupId, p_people: people });
+  if (error) throw error;
+  return data;
+}
+export const getMyGroupBookings = (eventId, userId) =>
+  run(supabase.from('bookings').select('id, status, seats, event_host_id').eq('event_id', eventId).eq('user_id', userId).eq('kind', 'go_together').in('status', ['going', 'requested', 'confirmed', 'paid']));
+// "I'd like company": people who'd join a group if a host led one
+export async function getInterest(eventId, userId) {
+  const [count, mine] = await Promise.all([
+    run(supabase.from('event_interest_counts').select('people').eq('event_id', eventId).maybeSingle()).catch(() => null),
+    userId ? run(supabase.from('event_interest').select('event_id').eq('event_id', eventId).eq('user_id', userId).maybeSingle()).catch(() => null) : null,
+  ]);
+  return { people: count?.people || 0, mine: !!mine };
+}
+export async function setInterest(eventId, userId, on) {
+  const q = on
+    ? supabase.from('event_interest').insert({ event_id: eventId, user_id: userId })
+    : supabase.from('event_interest').delete().eq('event_id', eventId).eq('user_id', userId);
+  const { error } = await q;
+  if (error && !/duplicate/.test(error.message)) throw error;
+}
+// Upcoming public events someone could join, for "Is it already on ZaNiheza?"
+export const searchEvents = (text) =>
+  run(supabase.from('events').select('id, slug, title, starts_at, town, place, runner_type, runner_name, posted_by').eq('status', 'approved').eq('visibility', 'public')
+    .gte('starts_at', new Date().toISOString()).ilike('title', `%${text.replace(/[%_,()]/g, ' ').trim()}%`).order('starts_at').limit(6));
