@@ -4,6 +4,8 @@ import { useAuth } from '../lib/auth';
 import { cancelMyBooking, getMyEventBooking, joinEvent } from '../lib/api';
 import { dayNum, formatDate, formatPrice, formatTime, initials } from '../lib/format';
 import { IconCalendar, IconPin } from './Icons';
+import EventActions from './EventActions';
+import { track, useSeen } from '../lib/track';
 
 export const isFree = (e) => !e?.price || Number(e.price) <= 0;
 export const eventHref = (e, token) => `/events/${e.slug}${token ? `?invite=${token}` : ''}`;
@@ -60,18 +62,21 @@ export function EventByline({ event, small = false }) {
   );
 }
 
-export function EventCard({ event, token, groups = [] }) {
+export function EventCard({ event, token, groups = [], reactions, source }) {
   const free = isFree(event);
-  const left = event.capacity && eventType(event) !== 'outside' ? Math.max(0, event.capacity - (event.going_count || 0)) : null;
+  const outside = eventType(event) === 'outside';
+  const left = event.capacity && !outside ? Math.max(0, event.capacity - (event.going_count || 0)) : null;
+  const seen = useSeen('event', event.id, source);
   return (
-    <article className="ev-card">
+    <article className="ev-card" ref={seen}>
       <Link to={eventHref(event, token)} className="ev-card__img" aria-hidden="true" tabIndex={-1}>
         {event.cover_image ? <img src={event.cover_image} alt="" loading="lazy" /> : <span className="ev-card__date"><b>{dayNum(event.starts_at)}</b>{formatDate(event.starts_at, { month: 'short' })}</span>}
       </Link>
       <div className="ev-card__body">
-        <span className="ev-card__kicker">{event.is_featured && <span className="ev-feat">Featured</span>}{event.posted_by === 'organizer' ? 'Venue event' : 'Event'} · {free ? (event.ticket_url ? 'Tickets from organizer' : 'Free') : formatPrice(event.price, event.currency)}</span>
+        <span className="ev-card__kicker">{event.is_featured && <span className="ev-feat">Featured</span>}{outside ? 'Shared event' : event.posted_by === 'organizer' ? 'Venue event' : 'Event'} · {free ? (event.ticket_url ? 'Tickets from organizer' : 'Free entry') : formatPrice(event.price, event.currency)}</span>
         <h3><Link to={eventHref(event, token)}>{event.title}</Link></h3>
         <p className="ev-card__meta"><IconCalendar />{eventWhen(event)}{event.place || event.town ? <> · <IconPin />{event.place || event.town}</> : null}</p>
+        {outside && <p className="ev-card__via small">By {runnerName(event)}{event.ticket_url ? <> · <a href={event.ticket_url} target="_blank" rel="noreferrer" onClick={() => track('ticket_click', 'event', event.id)}>tickets</a></> : null}</p>}
         {groups.length > 0 && (
           <p className="ev-card__groups">
             {groups.slice(0, 2).map((g) => <span key={g.id}>Go with <b>{g.host?.name?.split(' ')[0] || 'a host'}</b> · {Number(g.price) > 0 ? formatPrice(g.price, g.currency) : 'Free'}</span>)}
@@ -80,9 +85,10 @@ export function EventCard({ event, token, groups = [] }) {
         )}
         <div className="ev-card__foot">
           <EventByline event={event} small />
-          {eventType(event) !== 'outside' && <span className="small">{event.going_count || 0} going{left !== null ? ` · ${left} left` : ''}</span>}
+          {!outside && <span className="small">{event.going_count || 0} going{left !== null ? ` · ${left} left` : ''}</span>}
         </div>
-        <Link className="btn btn--amber btn--small" to={eventHref(event, token)}>See event</Link>
+        {(!reactions || !outside) && <Link className="btn btn--amber btn--small" to={eventHref(event, token)}>{event.status === 'cancelled' ? 'Cancelled' : 'See event'}</Link>}
+        {reactions && <EventActions event={event} reactions={reactions} outside={outside} groups={groups.length} compact />}
       </div>
     </article>
   );
@@ -97,7 +103,7 @@ const STATUS_TEXT = {
 };
 
 // "I'm in" for free events; "Request to book" for paid ones (payments are arranged by the team for now)
-export function EventJoin({ event, token }) {
+export function EventJoin({ event, token, means, onChange }) {
   const { user } = useAuth();
   const { pathname, search } = useLocation();
   const [mine, setMine] = useState(null);
@@ -119,21 +125,31 @@ export function EventJoin({ event, token }) {
     try {
       await joinEvent(event.id, people, token || null);
       setMine(await getMyEventBooking(event.id, user.id));
+      onChange?.();
     } catch (e) { setError(e.message || 'Please try again.'); }
     setBusy(false);
   }
   async function cancel() {
     setBusy(true); setError('');
-    try { await cancelMyBooking(mine.id); setMine(null); } catch (e) { setError(e.message || 'Please try again.'); }
+    try { await cancelMyBooking(mine.id); setMine(null); onChange?.(); } catch (e) { setError(e.message || 'Please try again.'); }
     setBusy(false);
   }
 
   if (event.status === 'cancelled') return <p className="note">This event was cancelled.</p>;
   if (started) return <button className="btn btn--navy btn--block" disabled>This event has started</button>;
+  if (user && (event.created_by === user.id || (event.host?.user_id && event.host.user_id === user.id))) {
+    return (
+      <div className="stack" style={{ gap: '.6rem' }}>
+        <p className="note" style={{ margin: 0 }}>This is your own event, so you can’t join it.</p>
+        <Link className="btn btn--outline btn--block" to={event.posted_by === 'organizer' ? '/organizers/dashboard' : '/host?tab=events'}>See who’s coming</Link>
+      </div>
+    );
+  }
   if (mine) {
     return (
       <div className="stack" style={{ gap: '.6rem' }}>
         <p className="ev-done" role="status">{(mine.status === 'going' && eventType(event) === 'outside' ? STATUS_TEXT.going_outside : STATUS_TEXT[mine.status]) || mine.status}</p>
+        {means && <p className="small muted" style={{ margin: 0 }}>{means}</p>}
         {mine.status !== 'paid' && <button type="button" className="btn btn--outline btn--block" onClick={cancel} disabled={busy}>{free ? 'I can’t make it' : 'Cancel my request'}</button>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>

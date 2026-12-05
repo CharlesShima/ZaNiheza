@@ -10,6 +10,7 @@ import { matchTrip } from '../lib/match';
 import { hostName, priceText, seatsLeft, tripDateRange } from '../lib/format';
 import { THEMES } from '../lib/content';
 import NotFound from './NotFound';
+import { useView } from '../lib/track';
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 
@@ -38,6 +39,7 @@ export default function TripDetail() {
     if (trip && params.get('book')) document.getElementById('book')?.scrollIntoView();
   }, [trip, params]);
 
+  useView('trip', trip && ['approved', 'completed'].includes(trip.status) ? trip.id : null);
   if (loading) return <div className="container section"><Loading /></div>;
   if (error) return <div className="container section"><ErrorNote error={error} /></div>;
   if (!trip) return <NotFound />;

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { notePage } from './lib/track';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import BottomNav from './components/BottomNav';
@@ -40,6 +41,7 @@ const AdminApp = lazy(() => import('./admin/AdminApp'));
 
 function PublicLayout() {
   const { pathname, hash } = useLocation();
+  useEffect(() => { notePage(pathname); }, [pathname]);
   useEffect(() => {
     if (hash) {
       const el = document.getElementById(hash.slice(1));

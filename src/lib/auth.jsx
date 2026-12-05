@@ -18,15 +18,27 @@ export function AuthProvider({ children }) {
 
   const uid = session?.user?.id || null;
   const refresh = useCallback(async () => {
-    if (!uid) { setProfile(null); setHost(null); setLoadedFor(null); return; }
-    const [{ data: p }, { data: h }] = await Promise.all([
+    if (!uid) { setProfile(null); setHost(null); setLoadedFor(null); try { sessionStorage.removeItem('zn_me'); } catch { /* private mode */ } return; }
+    const [{ data: p, error: pe }, { data: h, error: he }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
       supabase.from('hosts').select('*').eq('user_id', uid).maybeSingle(),
     ]);
     setProfile(p); setHost(h); setLoadedFor(uid);
+    // Only keep a complete, error-free answer for the next page
+    try { if (p && !pe && !he) sessionStorage.setItem('zn_me', JSON.stringify({ uid, p, h })); else sessionStorage.removeItem('zn_me'); } catch { /* private mode */ }
   }, [uid]);
 
-  useEffect(() => { if (ready) refresh(); }, [ready, refresh]);
+  // Dashboards open straight away with the profile from this browser tab, then refresh it quietly
+  useEffect(() => {
+    if (!ready) return;
+    if (uid && loadedFor !== uid) {
+      try {
+        const c = JSON.parse(sessionStorage.getItem('zn_me') || 'null');
+        if (c?.uid === uid) { setProfile(c.p); setHost(c.h); setLoadedFor(uid); }
+      } catch { /* nothing saved */ }
+    }
+    refresh();
+  }, [ready, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Still loading until we know who is signed in AND their profile has arrived, so pages
   // never briefly treat a host as "not a host" (which used to bounce /host to onboarding)
@@ -36,7 +48,7 @@ export function AuthProvider({ children }) {
     session, user: session?.user || null, profile, host, loading, role, refresh,
     isStaff: role === 'advisor' || role === 'admin',
     isAdmin: role === 'admin',
-    signOut: () => supabase.auth.signOut(),
+    signOut: () => { try { sessionStorage.removeItem('zn_me'); } catch { /* private mode */ } return supabase.auth.signOut(); },
     signInWithGoogle: (next = '/me') =>
       supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}${next}` } }),
     signInWithEmail: (email, next = '/me') =>

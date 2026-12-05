@@ -8,7 +8,8 @@ import { useAuth } from '../../lib/auth';
 import { useAsync } from '../../lib/useAsync';
 import AuthPanel from '../../components/AuthPanel';
 import { orgPath } from '../../lib/organizerSite';
-import { cancelEvent, getMyOrganizer, getOrganizerBookings, getOrganizerEvents, saveOrganizer } from '../../lib/api';
+import { cancelEvent, deleteMyEvent, getMyOrganizer, getOrganizerAnalytics, getOrganizerBookings, getOrganizerEvents, removeJoiner, saveOrganizer } from '../../lib/api';
+import OrgStats from '../../components/OrgStats';
 import { formatDate, formatPrice, formatTime, initials } from '../../lib/format';
 import { ORG_TYPES } from './OrgJoin';
 
@@ -43,6 +44,8 @@ export default function OrgDashboard() {
   const org = useAsync(() => (user ? getMyOrganizer(user.id).catch(() => null) : Promise.resolve(null)), [user?.id]);
   const events = useAsync(() => (org.data ? getOrganizerEvents(org.data.id) : Promise.resolve([])), [org.data?.id, tick]);
   const guests = useAsync(() => (org.data ? getOrganizerBookings().catch(() => []) : Promise.resolve([])), [org.data?.id, tick]);
+  const quick = useAsync(() => (org.data ? getOrganizerAnalytics(30).catch(() => null) : Promise.resolve(null)), [org.data?.id]);
+  const [err, setErr] = useState('');
 
   if (loading || org.loading) return <div className="container section"><Loading /></div>;
   if (!user) {
@@ -69,8 +72,16 @@ export default function OrgDashboard() {
     await cancelEvent(id);
     setTick((t) => t + 1);
   }
+  async function remove(id) {
+    setErr('');
+    try { await deleteMyEvent(id); setTick((t) => t + 1); } catch (x) { setErr(x.message); }
+  }
+  async function removeGuest(id) {
+    setErr('');
+    try { await removeJoiner(id); setTick((t) => t + 1); } catch (x) { setErr(x.message); }
+  }
 
-  const menu = [['create', '+ Create event'], ['overview', 'Overview'], ['events', 'Events'], ['guests', 'Tickets and guests'], ['page', 'Venue page']];
+  const menu = [['create', '+ Create event'], ['overview', 'Overview'], ['events', 'Events'], ['guests', 'Tickets and guests'], ['analytics', 'Analytics'], ['page', 'Venue page']];
   return (
     <>
       <Seo title="Organizer dashboard" noindex />
@@ -100,6 +111,8 @@ export default function OrgDashboard() {
                 <div className="stat-card"><b>{upcoming.length}</b><span>upcoming events</span></div>
                 <div className="stat-card"><b>{sold}</b><span>paid places</span></div>
                 <div className="stat-card"><b>{going}</b><span>“I’m in” for free events</span></div>
+                <button type="button" className="stat-card stat-card--link" onClick={() => go('analytics')}><b>{quick.data ? Number(quick.data.views) || 0 : '…'}</b><span>event page views, last 30 days</span></button>
+                <button type="button" className="stat-card stat-card--link" onClick={() => go('analytics')}><b>{quick.data ? Number(quick.data.saves) || 0 : '…'}</b><span>saved to My List</span></button>
               </div>
               <div className="dash-grid">
                 <section className="card stack">
@@ -126,35 +139,43 @@ export default function OrgDashboard() {
             <div className="stack">
               <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Events</h2>
               {!list.length ? <div className="empty"><strong>No events yet</strong><button type="button" className="btn btn--amber btn--small" onClick={() => go('create')}>Create your first event</button></div> : (
-                <ul className="data-list">
+                <ul className="data-list data-list--thumbs">
                   {list.map((e) => (
                     <li key={e.id}>
-                      <span><strong>{e.status === 'approved' ? <Link to={`/events/${e.slug}${e.visibility === 'link' ? `?invite=${e.link_token}` : ''}`}>{e.title}</Link> : e.title}</strong><br />
+                      <span className="row-thumb">{e.cover_image ? <img src={e.cover_image} alt="" loading="lazy" /> : <span aria-hidden="true">{(e.title || '?')[0]}</span>}</span>
+                      <span><strong><Link to={`/events/${e.slug}${e.visibility === 'link' ? `?invite=${e.link_token}` : ''}`}>{e.title}</Link></strong><br />
                         <span className="small">{formatDate(e.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTime(e.starts_at)} · {Number(e.price) > 0 ? formatPrice(e.price, e.currency) : 'Free'} · {e.visibility === 'link' ? 'Link only' : 'Public'} · {e.going_count} going</span></span>
                       <span className="row-actions">
                         <span className={`status-pill ${e.status === 'approved' ? 'status-pill--live' : ''}`}>{STATUS[e.status] || e.status}</span>
                         {e.status === 'approved' && <CopyLink url={inviteUrl(e)} label={e.visibility === 'link' ? 'Copy invite' : 'Copy link'} />}
-                        {e.status !== 'cancelled' && new Date(e.starts_at) > new Date() && <ConfirmButton question="Cancel this event? Its link stops working." yes="Cancel event" no="Keep it" onConfirm={() => cancel(e.id)}>Cancel</ConfirmButton>}
+                        {e.status !== 'cancelled' && e.status === 'approved' && new Date(e.starts_at) > new Date() && <ConfirmButton question="Cancel this event? Everyone who joined sees it’s cancelled." yes="Cancel event" no="Keep it" onConfirm={() => cancel(e.id)}>Cancel</ConfirmButton>}
+                        {['cancelled', 'draft', 'pending', 'rejected'].includes(e.status) && <ConfirmButton question="Delete this event? It disappears from your list for good." yes="Delete" no="Keep it" onConfirm={() => remove(e.id)}>Delete</ConfirmButton>}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
+              {err && <p className="form-error" role="alert">{err}</p>}
             </div>
           )}
+          {tab === 'analytics' && <OrgStats />}
           {tab === 'guests' && (
             <div className="stack">
               <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Tickets and guests</h2>
-              {!(guests.data || []).length ? <div className="empty"><strong>No guests yet</strong>When travelers join or request a place, their first names appear here.</div> : (
+              {!(guests.data || []).length ? <div className="empty"><strong>No guests yet</strong>When travelers join or request a place, their names appear here.</div> : (
                 <ul className="data-list">
                   {guests.data.map((g) => (
                     <li key={g.id}>
-                      <span><strong>{g.first_name || 'Traveler'}</strong>, {g.seats} {g.seats > 1 ? 'people' : 'person'}<br /><span className="small">{g.title}, {formatDate(g.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
-                      <span className={`status-pill ${g.status === 'paid' || g.status === 'going' ? 'status-pill--live' : ''}`}>{{ requested: 'Requested', confirmed: 'Confirmed', going: 'Going', paid: 'Paid', refunded: 'Refunded' }[g.status] || g.status}</span>
+                      <span><strong>{g.full_name || g.first_name || 'Traveler'}</strong>, {g.seats} {g.seats > 1 ? 'people' : 'person'}<br /><span className="small">{g.title}, {formatDate(g.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
+                      <span className="row-actions">
+                        <span className={`status-pill ${g.status === 'paid' || g.status === 'going' ? 'status-pill--live' : ''}`}>{{ requested: 'Requested', confirmed: 'Confirmed', going: 'Going', paid: 'Paid', refunded: 'Refunded' }[g.status] || g.status}</span>
+                        {['going', 'requested', 'confirmed'].includes(g.status) && new Date(g.starts_at) > new Date() && <ConfirmButton question={`Remove ${(g.full_name || g.first_name || 'this guest').split(' ')[0]} from the list?`} yes="Remove" no="Keep" onConfirm={() => removeGuest(g.id)}>Remove</ConfirmButton>}
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
+              {err && <p className="form-error" role="alert">{err}</p>}
               <p className="small muted" style={{ margin: 0 }}>Paid requests are confirmed by ZaNiheza, who collects payment and pays you out after the event.</p>
             </div>
           )}

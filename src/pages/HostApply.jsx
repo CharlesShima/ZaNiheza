@@ -9,7 +9,8 @@ import DashLayout from '../components/DashLayout';
 import { IconCalendar, IconHome, IconPin, IconStar, IconTicket, IconUser, IconUsers } from '../components/Icons';
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
-import { cancelEvent, getAllHostBookings, getHostEvents, getHostRates, getMyHostGroups, getReviews, saveHostRates, stopGroup } from '../lib/api';
+import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
+import HostStats from '../components/HostStats';
 import { HostRule, HostSteps } from '../components/Sections';
 import { useAuth } from '../lib/auth';
 import { setMode } from '../lib/mode';
@@ -19,7 +20,7 @@ import { useAsync } from '../lib/useAsync';
 import { DIFFICULTY, HOST_FORMATS, ID_TYPES, INTERESTS, LANGUAGES, SAFETY_PLEDGE, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
 import { PROVINCES, findDistrict, hostPlace, isLaunchDistrict } from '../lib/rwanda';
 import { VIBES } from '../lib/categories';
-import { slugify, formatDate, formatPrice, formatTime } from '../lib/format';
+import { slugify, formatDate, formatPrice, formatTime, fromKigali } from '../lib/format';
 
 export function HostProfileForm({ compactIntro = false }) {
   const { user, profile, host, refresh } = useAuth();
@@ -116,7 +117,7 @@ export function HostProfileForm({ compactIntro = false }) {
   );
 }
 
-const BLANK_TRIP = { title: '', theme: 'kigali-yacu', format: '', town: '', starts_at: '', ends_at: '', duration_text: '', meeting_point: '', capacity: 12, includes: '', difficulty: 'Easy', price_suggestion: '', cover_image: '', summary: '', interests: [], languages: ['English'] };
+const BLANK_TRIP = { title: '', theme: 'kigali-yacu', format: '', town: '', starts_at: '', ends_at: '', duration_text: '', meeting_point: '', capacity: '', includes: '', difficulty: 'Easy', price_suggestion: '', cover_image: '', summary: '', interests: [], languages: ['English'] };
 
 export function AddTrip({ onAdded }) {
   const { user, host } = useAuth();
@@ -128,11 +129,18 @@ export function AddTrip({ onAdded }) {
 
   async function submit(e) {
     e.preventDefault();
+    const starts = v.starts_at ? new Date(fromKigali(v.starts_at)) : null;
+    const ends = v.ends_at ? new Date(fromKigali(v.ends_at)) : null;
+    if (!starts || Number.isNaN(starts.getTime())) { setMsg('Choose when the Trip starts.'); return; }
+    if (starts < new Date()) { setMsg('The start is in the past. Check the date.'); return; }
+    if (ends && ends <= starts) { setMsg('The end must be after the start. Check the date and the AM/PM.'); return; }
+    const cap = Number(v.capacity);
+    if (!(cap >= 1 && cap <= 15)) { setMsg('Capacity: how many travelers can come, from 1 to 15.'); return; }
     setBusy(true); setMsg('');
     const { error } = await supabase.from('trips').insert({
       title: v.title, slug: `${slugify(v.title)}-${Math.random().toString(36).slice(2, 6)}`, theme: v.theme, format: v.format, town: v.town,
-      starts_at: v.starts_at ? new Date(v.starts_at).toISOString() : null, ends_at: v.ends_at ? new Date(v.ends_at).toISOString() : null,
-      duration_text: v.duration_text, meeting_point: v.meeting_point, capacity: Math.min(15, Math.max(1, Number(v.capacity) || 15)),
+      starts_at: starts.toISOString(), ends_at: ends ? ends.toISOString() : null,
+      duration_text: v.duration_text, meeting_point: v.meeting_point, capacity: cap,
       includes: v.includes.split('\n').map((s) => s.trim()).filter(Boolean), difficulty: v.difficulty,
       price_suggestion: v.price_suggestion === '' ? null : Number(v.price_suggestion), cover_image: v.cover_image || null,
       summary: v.summary, interests: v.interests, languages: v.languages,
@@ -154,10 +162,10 @@ export function AddTrip({ onAdded }) {
         <label>Theme<select value={v.theme} onChange={ev('theme')}>{Object.entries(THEMES).filter(([k]) => k !== 'umwimerere').map(([k, t]) => <option key={k} value={k}>{t.name}</option>)}</select></label>
         <label>Town<select required value={v.town} onChange={ev('town')}><option value="">Choose</option>{TOWNS.map((t) => <option key={t}>{t}</option>)}</select></label>
         <label>Meeting point<input value={v.meeting_point} onChange={ev('meeting_point')} /></label>
-        <label>Starts<input type="datetime-local" required value={v.starts_at} onChange={ev('starts_at')} /></label>
-        <label>Ends<input type="datetime-local" value={v.ends_at} onChange={ev('ends_at')} /></label>
+        <label>Starts <span className="hint">(Kigali time)</span><input type="datetime-local" required value={v.starts_at} onChange={ev('starts_at')} /></label>
+        <label>Ends <span className="hint">(Kigali time)</span><input type="datetime-local" value={v.ends_at} min={v.starts_at || undefined} onChange={ev('ends_at')} /></label>
         <label>Duration<input value={v.duration_text} onChange={ev('duration_text')} placeholder="e.g. 4 hours" /></label>
-        <label>Capacity (max 15)<input type="number" min="1" max="15" value={v.capacity} onChange={ev('capacity')} /></label>
+        <label>Capacity <span className="hint">(1 to 15 travelers)</span><input type="number" min="1" max="15" required value={v.capacity} onChange={ev('capacity')} placeholder="e.g. 8" /></label>
         <label>Difficulty<select value={v.difficulty} onChange={ev('difficulty')}>{DIFFICULTY.map((d) => <option key={d}>{d}</option>)}</select></label>
         <label>Price suggestion per person (USD)<input type="number" min="0" value={v.price_suggestion} onChange={ev('price_suggestion')} /><span className="hint">ZaNiheza sets the final price.</span></label>
         <label className="span-2">Short description<textarea value={v.summary} onChange={ev('summary')} /></label>
@@ -172,24 +180,48 @@ export function AddTrip({ onAdded }) {
   );
 }
 
-export function MyTrips({ tick }) {
+export function MyTrips({ tick, onCreate, compact = false }) {
   const { user } = useAuth();
-  const { data } = useAsync(() => supabase.from('trips').select('id, slug, title, status, starts_at, price, currency, seats_booked, capacity, host_payout').eq('submitted_by', user.id).order('created_at', { ascending: false }).then((r) => r.data || []), [tick]);
-  if (!data?.length) return null;
-  const label = { pending: 'Pending review — ZaNiheza will approve it before it goes live.', approved: 'Live', paused: 'Paused', completed: 'Completed', rejected: 'Not approved', draft: 'Draft' };
+  const [t2, setT2] = useState(0);
+  const [err, setErr] = useState('');
+  const { data, loading } = useAsync(() => supabase.from('trips').select('id, slug, title, status, starts_at, price, currency, seats_booked, capacity, host_payout, cover_image').eq('submitted_by', user.id).order('created_at', { ascending: false }).then((r) => r.data || []), [tick, t2]);
+  if (loading && !data) return compact ? null : <Loading />;
+  const label = { pending: 'Pending review', approved: 'Live', paused: 'Paused', completed: 'Completed', rejected: 'Not approved', draft: 'Draft' };
+  async function remove(id) {
+    setErr('');
+    try { await deleteMyTrip(id); setT2((x) => x + 1); } catch (x) { setErr(x.message); }
+  }
+  if (!data?.length) {
+    if (compact) return null;
+    return (
+      <div className="empty">
+        <strong>You have no Trips yet</strong>Create your first Trip: a walk, a market morning, a hike in your town.
+        {onCreate && <button type="button" className="btn btn--amber btn--small" onClick={onCreate}>Create your first Trip</button>}
+      </div>
+    );
+  }
   return (
-    <div className="card">
-      <h2 style={{ fontSize: '1.4rem' }}>My Trips</h2>
-      <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+    <div className="card stack">
+      <h2 style={{ fontSize: '1.4rem', margin: 0 }}>My Trips</h2>
+      <ul className="data-list data-list--thumbs">
         {data.map((t) => (
           <li key={t.id}>
-            <strong>{t.status === 'approved' ? <Link to={`/trips/${t.slug}`}>{t.title}</Link> : t.title}</strong>
-            <span className="small"> {formatDate(t.starts_at)}</span><br />
-            <span className={`status-pill ${t.status === 'approved' ? 'status-pill--live' : ''}`}>{label[t.status]}</span>
-            {t.status === 'approved' && <span className="small"> {t.seats_booked} / {t.capacity} booked{t.host_payout === 'paid' ? ', paid out' : t.host_payout === 'due' ? ', payout due' : ''}</span>}
+            <span className="row-thumb">{t.cover_image ? <img src={t.cover_image} alt="" loading="lazy" /> : <span aria-hidden="true">{(t.title || '?')[0]}</span>}</span>
+            <span>
+              <strong>{t.title}</strong><br />
+              <span className="small">{formatDate(t.starts_at)}{t.status === 'approved' ? ` · ${t.seats_booked} / ${t.capacity} booked${t.host_payout === 'paid' ? ', paid out' : t.host_payout === 'due' ? ', payout due' : ''}` : ''}</span>
+            </span>
+            <span className="row-actions">
+              <span className={`status-pill ${t.status === 'approved' ? 'status-pill--live' : ''}`}>{label[t.status] || t.status}</span>
+              <Link className="btn btn--outline btn--small" to={`/trips/${t.slug}`}>{t.status === 'approved' || t.status === 'completed' ? 'View' : 'Preview'}</Link>
+              {['pending', 'draft', 'rejected'].includes(t.status) && <ConfirmButton question="Delete this Trip? It can’t be undone." yes="Delete" no="Keep it" onConfirm={() => remove(t.id)}>Delete</ConfirmButton>}
+            </span>
           </li>
         ))}
       </ul>
+      {err && <p className="form-error" role="alert">{err}</p>}
+      {data.some((t) => t.status === 'pending') && <p className="small muted" style={{ margin: 0 }}>Pending Trips go live once ZaNiheza approves them and sets the price.</p>}
+      {onCreate && <button type="button" className="btn btn--amber btn--small" style={{ justifySelf: 'start' }} onClick={onCreate}>+ Add a Trip</button>}
     </div>
   );
 }
@@ -247,9 +279,13 @@ function HostOverview({ go }) {
   const { host } = useAuth();
   const trips = useAsync(() => supabase.from('trips').select('id, title, slug, status, starts_at, seats_booked, capacity, price, currency, host_payout').eq('host_id', host.id).order('starts_at').then((r) => r.data || []), [host.id]);
   const reviews = useAsync(() => getReviews({ hostId: host.id }), [host.id]);
+  const events = useAsync(() => getHostEvents(host.id).catch(() => []), [host.id]);
+  const booked = useAsync(() => getAllHostBookings().catch(() => []), [host.id]);
   const list = trips.data || [];
   const upcoming = list.filter((t) => t.status === 'approved' && t.starts_at && new Date(t.starts_at) > new Date());
-  const seats = upcoming.reduce((n, t) => n + t.seats_booked, 0);
+  const upcomingEvents = (events.data || []).filter((e) => e.status === 'approved' && new Date(e.starts_at) > new Date());
+  // Everyone booked for something still to come: Trips, events, groups you lead and Book-me time
+  const seats = (booked.data || []).filter((b) => ['going', 'requested', 'confirmed', 'paid'].includes(b.status) && new Date(b.happens_at) > new Date()).reduce((n, b) => n + b.seats, 0);
   const revs = reviews.data || [];
   const avg = revs.length ? (revs.reduce((n, r) => n + r.rating, 0) / revs.length).toFixed(1) : null;
   const due = list.filter((t) => t.host_payout === 'due').length;
@@ -257,8 +293,8 @@ function HostOverview({ go }) {
     <div className="stack" style={{ gap: '1.5rem' }}>
       {host.status === 'waitlist' || host.status === 'paused' || host.status === 'rejected' ? <StatusNote /> : <VerificationBanner host={host} onOpen={() => go('verification')} />}
       <div className="stat-cards">
-        <div className="stat-card"><b>{upcoming.length}</b><span>upcoming Trips</span></div>
-        <div className="stat-card"><b>{seats}</b><span>seats booked</span></div>
+        <div className="stat-card"><b>{upcoming.length + upcomingEvents.length}</b><span>upcoming Trips and events</span></div>
+        <div className="stat-card"><b>{seats}</b><span>people booked</span></div>
         <div className="stat-card"><b>{avg || 'New'}</b><span>{revs.length ? `average from ${revs.length} review${revs.length > 1 ? 's' : ''}` : 'no reviews yet'}</span></div>
         <div className="stat-card"><b>{due}</b><span>payouts due</span></div>
       </div>
@@ -453,20 +489,50 @@ function CreateHub({ go }) {
   );
 }
 
+// Who's coming: full names (never phone or email), with Remove until they've paid
+function Joiners({ list, title, onChanged }) {
+  const [err, setErr] = useState('');
+  const n = list.reduce((x, b) => x + b.seats, 0);
+  async function remove(id) {
+    setErr('');
+    try { await removeJoiner(id); onChanged(); } catch (x) { setErr(x.message); }
+  }
+  return (
+    <details className="joiners">
+      <summary>{title} ({n})</summary>
+      <ul>
+        {list.map((b) => (
+          <li key={b.id}>
+            <span>{b.full_name || b.first_name || 'Traveler'}{b.seats > 1 ? ` + ${b.seats - 1}` : ''} <span className="muted">· {{ going: 'going', requested: 'requested', confirmed: 'confirmed', paid: 'paid' }[b.status] || b.status}</span></span>
+            {b.status !== 'paid' && <ConfirmButton question={`Remove ${(b.full_name || b.first_name || 'this person').split(' ')[0]}? They’ll see their place was cancelled.`} yes="Remove" no="Keep" onConfirm={() => remove(b.id)}>Remove</ConfirmButton>}
+          </li>
+        ))}
+      </ul>
+      {err && <p className="form-error" role="alert">{err}</p>}
+      <p className="small muted" style={{ margin: 0 }}>Messages inside ZaNiheza are coming next. Phone numbers stay private.</p>
+    </details>
+  );
+}
+
 function HostEvents({ tick, go }) {
   const { host } = useAuth();
   const [t2, setT2] = useState(0);
+  const [delErr, setDelErr] = useState('');
   const { data, loading } = useAsync(() => getHostEvents(host.id), [host.id, tick, t2]);
-  // Who said "I'm in" to each event: first names and how many people (never emails)
+  // Who said "I'm in" to each event: full names and how many people (never phone or email)
   const joiners = useAsync(() => getAllHostBookings().catch(() => []), [host.id, tick, t2]);
   const groups = useAsync(() => getMyHostGroups(host.id).catch(() => []), [host.id, tick, t2]);
   const byEvent = {};
   (joiners.data || []).filter((b) => b.kind === 'event' && b.event_id).forEach((b) => { (byEvent[b.event_id] ||= []).push(b); });
-  if (loading) return <Loading />;
+  if (loading && !data) return <Loading />;
   const label = { approved: 'Live', pending: 'Waiting for review', draft: 'Draft', cancelled: 'Cancelled', rejected: 'Not approved' };
   async function cancel(id) {
     await cancelEvent(id);
     setT2((x) => x + 1);
+  }
+  async function remove(id) {
+    setDelErr('');
+    try { await deleteMyEvent(id); setT2((x) => x + 1); } catch (x) { setDelErr(x.message); }
   }
   return (
     <div className="stack">
@@ -475,46 +541,40 @@ function HostEvents({ tick, go }) {
         <button type="button" className="btn btn--amber btn--small" onClick={() => go('create-event')}>+ Create an event</button>
       </div>
       {!data?.length ? <div className="empty"><strong>No events yet</strong>Create a coffee morning, a hike or a night out. Free or paid, public or link-only.</div> : (
-        <ul className="data-list">
+        <ul className="data-list data-list--thumbs">
           {data.map((e) => (
             <li key={e.id}>
+              <span className="row-thumb">{e.cover_image ? <img src={e.cover_image} alt="" loading="lazy" /> : <span aria-hidden="true">{(e.title || '?')[0]}</span>}</span>
               <span>
-                <strong>{e.status === 'approved' ? <Link to={`/events/${e.slug}${e.visibility === 'link' ? `?invite=${e.link_token}` : ''}`}>{e.title}</Link> : e.title}</strong><br />
+                <strong>{e.title}</strong><br />
                 <span className="small">{formatDate(e.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTime(e.starts_at)} · {Number(e.price) > 0 ? formatPrice(e.price, e.currency) : 'Free'} · {e.visibility === 'link' ? 'Link only' : 'Public'} · {e.going_count} going</span>
-                {byEvent[e.id]?.length > 0 && (
-                  <details className="joiners">
-                    <summary>Who’s in ({byEvent[e.id].reduce((n, b) => n + b.seats, 0)})</summary>
-                    <ul>{byEvent[e.id].map((b) => <li key={b.id}>{b.first_name || 'Traveler'}{b.seats > 1 ? ` + ${b.seats - 1}` : ''} <span className="muted">· {{ going: 'going', requested: 'requested', confirmed: 'confirmed', paid: 'paid' }[b.status] || b.status}</span></li>)}</ul>
-                  </details>
-                )}
+                {byEvent[e.id]?.length > 0 && <Joiners list={byEvent[e.id]} title="Who’s in" onChanged={() => setT2((x) => x + 1)} />}
               </span>
               <span className="row-actions">
                 <span className={`status-pill ${e.status === 'approved' ? 'status-pill--live' : ''}`}>{label[e.status] || e.status}</span>
+                <Link className="btn btn--outline btn--small" to={`/events/${e.slug}${e.visibility === 'link' ? `?invite=${e.link_token}` : ''}`}>{e.status === 'approved' ? 'View' : 'Preview'}</Link>
                 {e.status === 'approved' && <CopyLink url={inviteUrl(e)} label={e.visibility === 'link' ? 'Copy invite' : 'Copy link'} />}
-                {(e.status === 'approved' || e.status === 'pending' || e.status === 'draft') && new Date(e.starts_at) > new Date() && <ConfirmButton question="Cancel this event? Its link stops working." yes="Cancel event" no="Keep it" onConfirm={() => cancel(e.id)}>Cancel</ConfirmButton>}
+                {e.status === 'approved' && new Date(e.starts_at) > new Date() && <ConfirmButton question="Cancel this event? Everyone who joined sees it’s cancelled." yes="Cancel event" no="Keep it" onConfirm={() => cancel(e.id)}>Cancel</ConfirmButton>}
+                {['cancelled', 'draft', 'pending', 'rejected'].includes(e.status) && <ConfirmButton question="Delete this event? It disappears from your list for good." yes="Delete" no="Keep it" onConfirm={() => remove(e.id)}>Delete</ConfirmButton>}
               </span>
             </li>
           ))}
         </ul>
       )}
+      {delErr && <p className="form-error" role="alert">{delErr}</p>}
       {(groups.data || []).length > 0 && (
         <section className="stack" style={{ marginTop: '1rem' }}>
           <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Groups you’re leading</h2>
           <ul className="data-list">
             {groups.data.map((g) => {
-              const who = (joiners.data || []).filter((b) => b.kind === 'go_together' && b.event_id === g.event_id);
+              const who = (joiners.data || []).filter((b) => b.kind === 'go_together' && (b.event_host_id ? b.event_host_id === g.id : b.event_id === g.event_id));
               const past = g.event?.starts_at && new Date(g.event.starts_at) < new Date();
               return (
                 <li key={g.id}>
                   <span>
                     <strong>{g.event ? <Link to={`/events/${g.event.slug}`}>{g.event.title}</Link> : 'Event'}</strong><br />
                     <span className="small">{g.event ? `${formatDate(g.event.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, ${formatTime(g.event.starts_at)} · ` : ''}{Number(g.price) > 0 ? `${formatPrice(g.price, g.currency)} per person` : 'Free'} · {who.reduce((n, b) => n + b.seats, 0)} of {g.max_group} places · meet at {g.meeting_point}</span>
-                    {who.length > 0 && (
-                      <details className="joiners">
-                        <summary>Who’s coming ({who.reduce((n, b) => n + b.seats, 0)})</summary>
-                        <ul>{who.map((b) => <li key={b.id}>{b.first_name || 'Traveler'}{b.seats > 1 ? ` + ${b.seats - 1}` : ''} <span className="muted">· {{ going: 'going', requested: 'requested', confirmed: 'confirmed', paid: 'paid' }[b.status] || b.status}</span></li>)}</ul>
-                      </details>
-                    )}
+                    {who.length > 0 && <Joiners list={who} title="Who’s coming" onChanged={() => setT2((x) => x + 1)} />}
                   </span>
                   <span className="row-actions">
                     <span className={`status-pill ${g.status === 'active' ? 'status-pill--live' : ''}`}>{{ active: 'Live', pending: 'Waiting for price approval', cancelled: 'Stopped' }[g.status] || g.status}</span>
@@ -588,12 +648,12 @@ function HostBookings() {
   if (error) return <p className="note">Bookings will show here once the update is installed. ({error.message})</p>;
   if (!data?.length) return <div className="empty"><strong>No bookings yet</strong>When travelers book your Trips, events or time, you’ll see their first names here.</div>;
   const st = { requested: 'Requested', confirmed: 'Confirmed', going: 'Going', paid: 'Paid', refunded: 'Refunded' };
-  const kind = { trip: 'Trip', event: 'Event', host_time: 'Book me' };
+  const kind = { trip: 'Trip', event: 'Event', host_time: 'Book me', go_together: 'Your group' };
   return (
     <ul className="data-list">
       {data.map((b) => (
         <li key={b.id}>
-          <span><strong>{b.first_name || 'Traveler'}</strong>, {b.seats} {b.seats > 1 ? 'people' : 'person'}<br /><span className="small">{kind[b.kind]}: {b.title}{b.hours ? ` (${b.hours} h)` : ''}, {formatDate(b.happens_at, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
+          <span><strong>{b.full_name || b.first_name || 'Traveler'}</strong>, {b.seats} {b.seats > 1 ? 'people' : 'person'}<br /><span className="small">{kind[b.kind]}: {b.title}{b.hours ? ` (${b.hours} h)` : ''}, {formatDate(b.happens_at, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
           <span className={`status-pill ${b.status === 'paid' || b.status === 'going' ? 'status-pill--live' : ''}`}>{st[b.status] || b.status}</span>
         </li>
       ))}
@@ -663,6 +723,7 @@ export default function HostApply() {
     { key: 'events', label: 'Events', icon: <IconCalendar /> },
     { key: 'rates', label: 'Book-me rates', icon: <IconTicket /> },
     { key: 'bookings', label: 'Bookings', icon: <IconUsers /> },
+    { key: 'stats', label: 'Stats', icon: <IconStar /> },
     { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
     { key: 'verification', label: 'Verification', icon: <IconStar /> },
     { key: 'profile', label: 'Host profile', icon: <IconUser /> },
@@ -672,12 +733,13 @@ export default function HostApply() {
     { key: 'trips', label: 'My Trips', icon: <IconPin /> },
     { key: 'events', label: 'Events', icon: <IconCalendar /> },
     { key: 'rates', label: 'Book-me rates', icon: <IconTicket /> },
+    { key: 'stats', label: 'Stats', icon: <IconStar /> },
     { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
     { key: 'verification', label: 'Verification', icon: <IconStar /> },
     { key: 'profile', label: 'Host profile', icon: <IconUser /> },
     host.slug && host.status === 'approved' && { key: 'page', label: 'See my public page', icon: <IconUser />, to: `/hosts/${host.slug}` },
   ].filter(Boolean);
-  const fromMenu = ['trips', 'events', 'rates', 'reviews', 'verification', 'profile'];
+  const fromMenu = ['trips', 'events', 'rates', 'stats', 'reviews', 'verification', 'profile'];
   const backTo = (k) => (fromMenu.includes(k) ? 'menu' : ['create-trip', 'create-event'].includes(k) ? 'create' : null);
   const sel = ['create-trip', 'create-event'].includes(tab) ? 'create' : tab;
   return (
@@ -693,7 +755,7 @@ export default function HostApply() {
             <div className="stack">
               {host.status === 'approved' ? <AddTrip onAdded={() => setTick((t) => t + 1)} /> : <div className="note"><strong>Trips open once you’re verified.</strong> Meanwhile you can save event drafts and set your Book-me rates.</div>}
             </div>
-            <aside><MyTrips tick={tick} /></aside>
+            <aside><MyTrips tick={tick} compact /></aside>
           </div>
         )}
         {tab === 'create-event' && (
@@ -703,14 +765,14 @@ export default function HostApply() {
         )}
         {tab === 'trips' && (
           <div className="stack" style={{ maxWidth: 820 }}>
-            <MyTrips tick={tick} />
-            {host.status === 'approved' && <button type="button" className="btn btn--amber" style={{ justifySelf: 'start' }} onClick={() => go('create-trip')}>+ Add a Trip</button>}
+            <MyTrips tick={tick} onCreate={host.status === 'approved' ? () => go('create-trip') : null} />
           </div>
         )}
         {tab === 'events' && <HostEvents tick={tick} go={go} />}
         {tab === 'rates' && <RatesForm />}
         {tab === 'verification' && <Verification go={go} />}
         {tab === 'bookings' && <HostBookings />}
+        {tab === 'stats' && <HostStats />}
         {tab === 'reviews' && <HostReviews />}
         {tab === 'profile' && (
           <div style={{ maxWidth: 820 }} className="stack">

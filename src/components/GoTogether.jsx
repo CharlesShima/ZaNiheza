@@ -78,7 +78,8 @@ export default function GoTogether({ event, outside }) {
   const [err, setErr] = useState('');
   const [tick, setTick] = useState(0);
   const started = event.starts_at && new Date(event.starts_at) < new Date();
-  const verifiedHost = host?.status === 'approved';
+  // Hosts lead groups to other people's events, not their own
+  const verifiedHost = host?.status === 'approved' && event.host_id !== host.id;
 
   useEffect(() => {
     getGoGroups([event.id]).then((m) => setGroups(m[event.id] || [])).catch(() => setGroups([]));
@@ -103,7 +104,7 @@ export default function GoTogether({ event, outside }) {
   const others = groups.filter((g) => !offer || g.id !== offer.id);
   const joinHref = `/join?next=${encodeURIComponent(pathname + search)}`;
   return (
-    <section className="gt" aria-labelledby="gt-title">
+    <section className="gt" id="go-together" aria-labelledby="gt-title">
       <h2 id="gt-title" className="gt__title">Go together</h2>
       <p className="small muted" style={{ margin: 0 }}>{outside ? 'Go with a verified ZaNiheza host and their small group.' : 'Prefer company? Join a verified host’s small group.'} Your place in the group is booked on ZaNiheza; the event’s own ticket is separate.</p>
 
@@ -146,7 +147,7 @@ export default function GoTogether({ event, outside }) {
       {!others.length && !offer && !started && (
         <div className="gt-empty">
           <p style={{ margin: 0 }}><b>No host is leading a group yet.</b>{interest.people ? ` ${interest.people} ${interest.people === 1 ? 'person would' : 'people would'} like company.` : ''}</p>
-          {user && !verifiedHost && <button type="button" className={interest.mine ? 'btn btn--outline btn--small' : 'btn btn--amber btn--small'} onClick={toggleInterest}>{interest.mine ? 'You’d like company ✓' : 'I’d like company'}</button>}
+          {user && !verifiedHost && <button type="button" className={interest.mine ? 'btn btn--outline btn--small' : 'btn btn--amber btn--small'} onClick={toggleInterest}>{interest.mine ? 'Hosts know you’d like company ✓' : 'Let hosts know I’d like company'}</button>}
           {!user && <Link className="btn btn--outline btn--small" to={joinHref}>Join free to ask for company</Link>}
         </div>
       )}

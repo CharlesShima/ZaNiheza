@@ -58,6 +58,8 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
   async function submit(e) {
     e.preventDefault();
     if (!v.date || !v.start) { setMsg('Choose a date and start time.'); return; }
+    if (new Date(fromKigali(`${v.date}T${v.start}`)) < new Date()) { setMsg('The start is in the past. Check the date and the AM/PM.'); return; }
+    if (v.end && v.end <= v.start && !(v.end < '06:00' && v.start >= '17:00')) { setMsg('The end time must be after the start time. Check the AM/PM.'); return; }
     if (outside && !v.runner_name.trim()) { setMsg('Add who runs this event, e.g. City of Kigali.'); return; }
     if (outside && poster.posted_by === 'host' && !v.meet_point.trim()) { setMsg('Add where your group meets.'); return; }
     if (outside && v.group_paid && !(Number(v.group_price) > 0)) { setMsg('Add your price per person, or choose Free.'); return; }
@@ -68,7 +70,9 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
     try {
       // Times are Kigali time, wherever the person typing is
       const starts = new Date(fromKigali(`${v.date}T${v.start}`));
-      const ends = v.end ? new Date(fromKigali(`${v.date}T${v.end}`)) : null;
+      let ends = v.end ? new Date(fromKigali(`${v.date}T${v.end}`)) : null;
+      // A night out that ends after midnight (e.g. 22:00 to 02:00) ends the next day
+      if (ends && ends <= starts && v.end < '06:00' && v.start >= '17:00') ends = new Date(ends.getTime() + 864e5);
       const meet = v.meet_time ? fromKigali(`${v.date}T${v.meet_time}`) : null;
       const row = await createEvent({
         ...poster, created_by: user.id, title: v.title.trim(), description: v.description.trim() || null,

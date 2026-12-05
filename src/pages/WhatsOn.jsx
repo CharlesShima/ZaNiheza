@@ -5,6 +5,7 @@ import { Loading } from '../components/Common';
 import { EventCard, isFree } from '../components/Events';
 import { useAsync } from '../lib/useAsync';
 import { getEvents, getGoGroups } from '../lib/api';
+import { useReactions } from '../components/EventActions';
 import { TOWNS } from '../lib/content';
 
 const FILTERS = [['all', 'All'], ['week', 'This week'], ['free', 'Free'], ['paid', 'Paid'], ['groups', 'With a host']];
@@ -32,7 +33,8 @@ export default function WhatsOn() {
   });
   const featured = list.filter((e) => e.is_featured);
   const rest = list.filter((e) => !e.is_featured);
-  const card = (e) => <EventCard key={e.id} event={e} groups={data.data.groups[e.id]} />;
+  const reactions = useReactions((data.data?.events || []).map((e) => e.id));
+  const card = (e) => <EventCard key={e.id} event={e} groups={data.data.groups[e.id]} reactions={reactions} source="events" />;
 
   return (
     <>

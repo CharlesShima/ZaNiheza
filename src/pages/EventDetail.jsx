@@ -3,18 +3,21 @@ import Seo from '../components/Seo';
 import { Loading } from '../components/Common';
 import { EventByline, EventJoin, eventType, eventWhen, isFree, posterName, runnerName } from '../components/Events';
 import GoTogether from '../components/GoTogether';
+import EventActions, { useReactions } from '../components/EventActions';
+import { useState } from 'react';
+import { track, useView } from '../lib/track';
 import { IconCalendar, IconPin, IconUsers } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
-import { getEvent, getEventByInvite } from '../lib/api';
+import { getEvent, getEventByInvite, getEventGoing } from '../lib/api';
 import { formatDate, formatPrice, formatTime } from '../lib/format';
 
-// What tapping "I'm in" means, in plain words, for each kind of event
+// Shown once someone has joined: who sees their name
 const MEANS = {
-  ours: 'You’re booked with us. The host sees your first name so they can welcome you at the meeting point.',
-  partner: 'You’re booked with us. The team sees your first name so they can welcome you at the meeting point.',
-  outside: 'ZaNiheza doesn’t run or sell this event. Go on your own, or join a host’s group below.',
-  venue: 'You’re asking the venue for a place. Your request goes to them; if they sell tickets, use their link below.',
+  ours: 'The host sees your name so they can welcome you at the meeting point.',
+  partner: 'The team sees your name so they can welcome you at the meeting point.',
+  venue: 'Your name is on the venue’s guest list.',
 };
+const OUTSIDE = 'ZaNiheza doesn’t run or sell this event. Go on your own, or with a host’s group below.';
 
 export default function EventDetail() {
   const { slug } = useParams();
@@ -27,9 +30,12 @@ export default function EventDetail() {
     }
     return getEvent(slug);
   }, [slug, token]);
+  const [going, setGoing] = useState(null);
+  useView('event', ev.data?.status === 'approved' ? ev.data.id : null);
+  const reactions = useReactions(ev.data?.status === 'approved' ? [ev.data.id] : []);
 
   if (ev.loading) return <Loading />;
-  const e = ev.data;
+  const e = ev.data ? { ...ev.data, ...(going || {}) } : null;
   if (!e) {
     return (
       <section className="section container">
@@ -42,10 +48,13 @@ export default function EventDetail() {
   }
   const linkOnly = e.visibility === 'link';
   const type = eventType(e);
-  const draft = e.status !== 'approved';
+  const draft = e.status === 'draft' || e.status === 'pending';
+  const cancelled = e.status === 'cancelled';
+  const live = e.status === 'approved';
+  const refreshGoing = () => getEventGoing(e.id).then((g) => g && setGoing(g)).catch(() => {});
   return (
     <>
-      <Seo title={e.title} description={e.description?.slice(0, 155) || `${e.title}: ${eventWhen(e)}`} noindex={linkOnly || draft} />
+      <Seo title={e.title} description={e.description?.slice(0, 155) || `${e.title}: ${eventWhen(e)}`} noindex={linkOnly || !live} />
       <section className="ev-hero">
         <div className="container ev-hero__inner">
           {e.cover_image && <img className="ev-hero__img" src={e.cover_image} alt="" />}
@@ -60,7 +69,10 @@ export default function EventDetail() {
       <div className="container ev-layout">
         <main className="stack">
           {draft && <p className="note">Only you and the ZaNiheza team can see this event until it is approved.</p>}
+          {cancelled && <p className="note"><b>This event was cancelled.</b> It no longer appears in the Feed.</p>}
+          {e.status === 'rejected' && <p className="note">This event wasn’t approved, so only you and the ZaNiheza team can see it.</p>}
           <EventByline event={e} />
+          {live && <EventActions event={e} reactions={reactions} outside={type === 'outside'} />}
           {(e.meet_point || e.meet_at) && (
             <div className="ev-meet">
               <b>Meeting point</b>
@@ -81,19 +93,18 @@ export default function EventDetail() {
           {type === 'outside' ? (
             <>
               <h2 className="h3" style={{ margin: 0 }}>The event</h2>
-              <p className="small" style={{ margin: 0 }}>{MEANS.outside}</p>
+              <p className="small" style={{ margin: 0 }}>{OUTSIDE}</p>
               {e.ticket_url
-                ? <a className="btn btn--outline btn--block" href={e.ticket_url} target="_blank" rel="noreferrer">Event ticket from {runnerName(e)} (separate)</a>
+                ? <a className="btn btn--outline btn--block" href={e.ticket_url} target="_blank" rel="noreferrer" onClick={() => track('ticket_click', 'event', e.id)}>Event ticket from {runnerName(e)} (separate)</a>
                 : <p className="ev-done" style={{ margin: 0 }}>Free, open to everyone</p>}
             </>
           ) : (
             <>
               <h2 className="h3" style={{ margin: 0 }}>{isFree(e) ? 'Join this event' : 'Book your place'}</h2>
-              <p className="small" style={{ margin: 0 }}>{MEANS[type]}</p>
-              {draft ? <p className="small muted">Booking opens when the event is live.</p> : <EventJoin event={e} token={token} />}
+              {draft ? <p className="small muted">Booking opens when the event is live.</p> : <EventJoin event={e} token={token} means={MEANS[type]} onChange={refreshGoing} />}
             </>
           )}
-          {!draft && e.status !== 'cancelled' && <GoTogether event={e} outside={type === 'outside'} />}
+          {live && <GoTogether event={e} outside={type === 'outside'} />}
         </aside>
       </div>
     </>

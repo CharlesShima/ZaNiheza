@@ -63,6 +63,8 @@
 
 .img-input { display: grid; gap: .5rem; }
 .img-input img, .img-input__empty { width: 100%; max-width: 320px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); background: var(--mist); }
+/* Show the whole photo or poster (a tall poster cropped to its middle looked like a solid block) */
+.img-input img { object-fit: contain; background: var(--sand, #FBF1E2); }
 .img-input__empty { display: grid; place-items: center; color: var(--muted); border: 2px dashed var(--line); }
 .img-input__actions { display: flex; gap: .4rem; }
 .thumbs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }

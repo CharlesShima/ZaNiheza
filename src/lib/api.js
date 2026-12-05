@@ -71,7 +71,10 @@ export async function getPosts(limit = 40, { tags, kind } = {}) {
   ]);
   const m = Object.fromEntries(members.map((x) => [x.id, x]));
   const h = Object.fromEntries(hosts.map((x) => [x.user_id, x]));
-  return posts.filter((p) => p.kind !== 'event_share' || p.event).map((p) => ({ ...p, member: m[p.author_id] || null, hostOf: h[p.author_id] || null }));
+  // A shared event leaves the Feed the day after it happens
+  const dayAgo = Date.now() - 86400000;
+  const live = (e) => e && e.status !== 'cancelled' && new Date(e.ends_at || e.starts_at).getTime() > dayAgo;
+  return posts.filter((p) => p.kind !== 'event_share' || live(p.event)).map((p) => ({ ...p, member: m[p.author_id] || null, hostOf: h[p.author_id] || null }));
 }
 export async function createPost(userId, values) {
   const { error } = await supabase.from('posts').insert({ author_id: userId, ...values });
@@ -285,3 +288,62 @@ export async function setInterest(eventId, userId, on) {
 export const searchEvents = (text) =>
   run(supabase.from('events').select('id, slug, title, starts_at, town, place, runner_type, runner_name, posted_by').eq('status', 'approved').eq('visibility', 'public')
     .gte('starts_at', new Date().toISOString()).ilike('title', `%${text.replace(/[%_,()]/g, ' ').trim()}%`).order('starts_at').limit(6));
+
+// ---------- Likes, My List and "I'm going" ----------
+// Counts for these events: { [eventId]: { likes, saves, going } }
+export async function getReactionCounts(eventIds) {
+  if (!isConfigured || !eventIds?.length) return {};
+  const rows = await run(supabase.from('event_reaction_counts').select('*').in('event_id', eventIds)).catch(() => []);
+  return Object.fromEntries(rows.map((r) => [r.event_id, { likes: Number(r.likes) || 0, saves: Number(r.saves) || 0, going: Number(r.going) || 0 }]));
+}
+// What I've tapped on these events: { [eventId]: Set('like', 'save', 'going') }
+export async function getMyReactions(eventIds, userId) {
+  if (!isConfigured || !userId || !eventIds?.length) return {};
+  const rows = await run(supabase.from('event_reactions').select('event_id, kind').eq('user_id', userId).in('event_id', eventIds)).catch(() => []);
+  const out = {};
+  rows.forEach((r) => { (out[r.event_id] ||= new Set()).add(r.kind); });
+  return out;
+}
+export async function setReaction(eventId, userId, kind, on) {
+  const q = on
+    ? supabase.from('event_reactions').insert({ event_id: eventId, user_id: userId, kind })
+    : supabase.from('event_reactions').delete().eq('event_id', eventId).eq('user_id', userId).eq('kind', kind);
+  const { error } = await q;
+  if (error && !/duplicate/.test(error.message)) throw error;
+}
+// My List: the events I saved, newest first (past ones too, marked on the page)
+export async function getMyList(userId) {
+  if (!isConfigured || !userId) return [];
+  const rows = await run(supabase.from('event_reactions').select(`created_at, event:events!event_reactions_event_id_fkey(${EVENT_FIELDS})`)
+    .eq('user_id', userId).eq('kind', 'save').order('created_at', { ascending: false })).catch(() => []);
+  return rows.map((r) => r.event).filter((e) => e && e.status !== 'rejected');
+}
+export async function getMyListCount(userId) {
+  if (!isConfigured || !userId) return 0;
+  const { count } = await supabase.from('event_reactions').select('event_id', { count: 'exact', head: true }).eq('user_id', userId).eq('kind', 'save');
+  return count || 0;
+}
+export const getEventGoing = (eventId) => run(supabase.from('events').select('going_count, capacity').eq('id', eventId).maybeSingle());
+
+// ---------- Host and organizer tools ----------
+export const removeJoiner = (bookingId) => run(supabase.rpc('remove_joiner', { p_booking: bookingId }));
+export const deleteMyEvent = (eventId) => run(supabase.rpc('delete_my_event', { p_event: eventId }));
+export const deleteMyTrip = (tripId) => run(supabase.rpc('delete_my_trip', { p_trip: tripId }));
+
+// ---------- Analytics ----------
+export const getOrganizerAnalytics = (days = 30, orgId = null) => run(supabase.rpc('organizer_analytics', { p_days: days, p_org: orgId }));
+export const getHostAnalytics = (days = 30, hostId = null) => run(supabase.rpc('host_analytics', { p_days: days, p_host: hostId }));
+export const getAdminAnalytics = (days = 30) => run(supabase.rpc('admin_analytics', { p_days: days }));
+// Events a host leads a group to (someone else's event), for their public page
+export async function getHostGroupEvents(hostId) {
+  if (!isConfigured) return [];
+  const rows = await run(supabase.from('event_hosts').select(`${GROUP_FIELDS}, event:events!event_hosts_event_id_fkey(${EVENT_FIELDS})`)
+    .eq('host_id', hostId).eq('role', 'go_together').eq('status', 'active')).catch(() => []);
+  const now = Date.now();
+  return rows.filter((g) => g.event && g.event.status === 'approved' && g.event.visibility === 'public' && new Date(g.event.starts_at).getTime() > now);
+}
+export async function getHostPastEventCount(hostId) {
+  if (!isConfigured) return 0;
+  const { count } = await supabase.from('events').select('id', { count: 'exact', head: true }).eq('host_id', hostId).eq('status', 'approved').lt('starts_at', new Date().toISOString());
+  return count || 0;
+}

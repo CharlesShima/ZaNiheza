@@ -13,6 +13,7 @@ import CrudManager from './CrudManager';
 import Settings from './Settings';
 import Team from './Team';
 import Account from './Account';
+import Analytics from './Analytics';
 import { CONFIGS } from './config';
 import './admin.css';
 
@@ -55,6 +56,7 @@ function Layout() {
         <div className="admin-brand"><Logo /></div>
         <nav aria-label="Admin">
           {link('/admin', 'Overview')}
+          {link('/admin/analytics', 'Analytics')}
           <span className="side-group">People</span>
           {link('/admin/travelers', 'Travelers')}
           {link('/admin/hosts', 'Hosts')}
@@ -74,9 +76,10 @@ function Layout() {
           {link('/admin/faqs', 'FAQ')}
           {link('/admin/groups', 'Feed groups')}
           {link('/admin/inquiries', 'Enquiries')}
-          <span className="side-group">Archive (not on the website)</span>
+          <span className="side-group">Trip Builder (inventory)</span>
           {link('/admin/packages', 'Packages')}
           {link('/admin/departures', 'Dates')}
+          {link('/admin/experiences', 'Experiences')}
           {link('/admin/hotels', 'Hotels')}
           {link('/admin/cars', 'Vehicles')}
           {link('/admin/attractions', 'Attractions')}
@@ -103,6 +106,7 @@ export default function AdminApp() {
         <Route path="inquiries" element={<Inquiries />} />
         <Route path="id-checks" element={<IdChecks />} />
         <Route path="travelers" element={<Travelers />} />
+        <Route path="analytics" element={<Analytics />} />
         {['trips', 'events', 'host_rates', 'posts', 'organizers', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
           <Route key={k} path={k} element={<CrudManager key={k} config={CONFIGS[k]} />} />
         ))}

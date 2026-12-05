@@ -9,7 +9,9 @@ import { EventCard } from '../components/Events';
 import { getFollowCounts, getMembers } from '../lib/api';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { useAsync } from '../lib/useAsync';
-import { getHost, getHostPublicEvents, getHostRates, getHostTrips, getReviews } from '../lib/api';
+import { getHost, getHostGroupEvents, getHostPastEventCount, getHostPublicEvents, getHostRates, getHostTrips, getReviews } from '../lib/api';
+import { useView } from '../lib/track';
+import { useReactions } from '../components/EventActions';
 import { initials } from '../lib/format';
 import { hostPlace } from '../lib/rwanda';
 import NotFound from './NotFound';
@@ -26,12 +28,18 @@ export default function HostProfile() {
   const trips = useAsync(() => (h ? getHostTrips(h.id) : Promise.resolve([])), [h?.id]);
   const reviews = useAsync(() => (h ? getReviews({ hostId: h.id }) : Promise.resolve([])), [h?.id]);
   const events = useAsync(() => (h ? getHostPublicEvents(h.id).catch(() => []) : Promise.resolve([])), [h?.id]);
+  const groupEvents = useAsync(() => (h ? getHostGroupEvents(h.id) : Promise.resolve([])), [h?.id]);
+  const pastEvents = useAsync(() => (h ? getHostPastEventCount(h.id).catch(() => 0) : Promise.resolve(0)), [h?.id]);
+  const [allEvents, setAllEvents] = useState(false);
   const rates = useAsync(() => (h ? getHostRates(h.id).catch(() => null) : Promise.resolve(null)), [h?.id]);
   const [shared, setShared] = useState('');
   const [delta, setDelta] = useState(0);
   const counts = useAsync(() => (h?.user_id ? getFollowCounts(h.user_id).catch(() => null) : Promise.resolve(null)), [h?.user_id]);
   const self = useAsync(() => (h?.user_id ? getMembers().then((ms) => ms.find((x) => x.id === h.user_id) || null).catch(() => null) : Promise.resolve(null)), [h?.user_id]);
 
+  useView('host', h?.status === 'approved' ? h.id : null);
+  const evIds = [...(events.data || []).map((e) => e.id), ...(groupEvents.data || []).map((g) => g.event.id)];
+  const reactions = useReactions(evIds);
   if (host.loading) return <div className="container section"><Loading /></div>;
   if (!h || h.status !== 'approved') return <NotFound />;
   // Old links used the host's id: send them to the named address
@@ -46,7 +54,13 @@ export default function HostProfile() {
   const url = `${SITE}/hosts/${h.slug || h.id}`;
   const r = rates.data;
   const liveRates = r && r.status === 'approved' && r.active && (r.hourly != null || r.half_day != null || r.full_day != null) ? r : null;
-  const evs = events.data || [];
+  // Their own events and the ones they lead a group to, soonest first, one card each
+  const own = (events.data || []).map((e) => ({ event: { ...e, host: h }, groups: [] }));
+  const led = (groupEvents.data || []).filter((g) => !own.some((o) => o.event.id === g.event.id)).map((g) => ({ event: g.event, groups: [{ ...g, host: h, taken: 0 }] }));
+  const evs = [...own, ...led].sort((a, b) => new Date(a.event.starts_at) - new Date(b.event.starts_at));
+  const shownEvs = allEvents ? evs : evs.slice(0, 3);
+  const evHosted = pastEvents.data || 0;
+  const hostedLine = [hosted ? `${hosted} Trip${hosted > 1 ? 's' : ''}` : null, evHosted ? `${evHosted} Event${evHosted > 1 ? 's' : ''}` : null].filter(Boolean).join(' and ');
 
   async function share() {
     try {
@@ -70,7 +84,8 @@ export default function HostProfile() {
             <div className="chips">
               {hosted === 0 || !list.length
                 ? <span className="status-pill">New host</span>
-                : <span className="status-pill status-pill--live"><Stars value={avg} /> {avg.toFixed(1)} from {list.length} review{list.length > 1 ? 's' : ''}, {hosted} Trip{hosted > 1 ? 's' : ''} hosted</span>}
+                : <span className="status-pill status-pill--live"><Stars value={avg} /> {avg.toFixed(1)} from {list.length} review{list.length > 1 ? 's' : ''}{hostedLine ? `, ${hostedLine} hosted` : ''}</span>}
+              {(hosted === 0 || !list.length) && hostedLine && <span className="status-pill">{hostedLine} hosted</span>}
               <span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>
             </div>
           </div>
@@ -93,14 +108,18 @@ export default function HostProfile() {
             {h.formats?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>Hosts</h2><div className="chips">{h.formats.map((f) => <span key={f} className="chip">{f}</span>)}</div></div>)}
             {h.three_places?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>My town in 3 places</h2><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></div>)}
             <div id="trips" style={{ scrollMarginTop: 90 }}>
-              <h2 style={{ fontSize: '1.5rem' }}>Upcoming Trips and events</h2>
-              {upcoming.length || evs.length ? (
-                <div className="stack">
-                  {upcoming.length > 0 && <div className="grid-auto">{upcoming.map((t) => <TripCard key={t.id} trip={{ ...t, host: h }} />)}</div>}
-                  {evs.map((e) => <EventCard key={e.id} event={{ ...e, host: h }} />)}
-                </div>
-              ) : <div className="empty">{first}’s Trips and events appear here once ZaNiheza approves them.</div>}
+              <h2 style={{ fontSize: '1.5rem' }}>Upcoming Trips</h2>
+              {upcoming.length
+                ? <div className="grid-auto">{upcoming.map((t) => <TripCard key={t.id} trip={{ ...t, host: h }} />)}</div>
+                : <div className="empty">{first}’s Trips appear here once ZaNiheza approves them.</div>}
             </div>
+            {evs.length > 0 && (
+              <div id="events" style={{ scrollMarginTop: 90 }}>
+                <h2 style={{ fontSize: '1.5rem' }}>Upcoming Events</h2>
+                <div className="stack">{shownEvs.map(({ event, groups }) => <EventCard key={event.id} event={event} groups={groups} reactions={reactions} source="host_page" />)}</div>
+                {evs.length > 3 && !allEvents && <button type="button" className="btn btn--text" onClick={() => setAllEvents(true)}>See all {evs.length} events</button>}
+              </div>
+            )}
             <div>
               <h2 style={{ fontSize: '1.5rem' }}>Reviews</h2>
               {list.length ? <div className="stack">{list.map((r) => <ReviewCard key={r.id} review={r} />)}</div>

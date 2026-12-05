@@ -6,6 +6,7 @@ import { EventCard } from '../components/Events';
 import { useAsync } from '../lib/useAsync';
 import { getOrganizer, getOrganizerEvents } from '../lib/api';
 import { initials } from '../lib/format';
+import { useView } from '../lib/track';
 import { ORG_TYPES } from './organizers/OrgJoin';
 import NotFound from './NotFound';
 
@@ -15,6 +16,7 @@ export default function VenuePage() {
   const org = useAsync(() => getOrganizer(slug), [slug]);
   const o = org.data;
   const events = useAsync(() => (o ? getOrganizerEvents(o.id, { publicOnly: true }).catch(() => []) : Promise.resolve([])), [o?.id]);
+  useView('organizer', o?.status === 'approved' ? o.id : null);
   if (org.loading) return <div className="container section"><Loading /></div>;
   if (!o || o.status !== 'approved') return <NotFound />;
   const type = ORG_TYPES.find(([k]) => k === o.type)?.[1];
@@ -38,7 +40,7 @@ export default function VenuePage() {
             <PhotoGallery photos={o.gallery || []} featured={o.cover_url} name={o.name} />
             <div>
               <h2 style={{ fontSize: '1.5rem' }}>Upcoming events</h2>
-              {(events.data || []).length ? <div className="stack">{events.data.map((e) => <EventCard key={e.id} event={{ ...e, organizer: o }} />)}</div>
+              {(events.data || []).length ? <div className="stack">{events.data.map((e) => <EventCard key={e.id} event={{ ...e, organizer: o }} source="venue_page" />)}</div>
                 : <div className="empty">New events from {o.name} appear here.</div>}
             </div>
           </div>

@@ -6,7 +6,8 @@ import { Loading } from '../components/Common';
 import { EventCard, eventHref } from '../components/Events';
 import { IconPin } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
-import { createPost, deletePost, getEvents, getGroups, getMyGroups, getPosts, joinGroups, leaveGroup } from '../lib/api';
+import { createPost, deletePost, getEvents, getGoGroups, getGroups, getMyGroups, getMyList, getPosts, joinGroups, leaveGroup } from '../lib/api';
+import { useReactions } from '../components/EventActions';
 import { useAuth } from '../lib/auth';
 import { uploadImage } from '../lib/supabase';
 import { TOWNS } from '../lib/content';
@@ -152,7 +153,7 @@ function Author({ post }) {
   );
 }
 
-function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted }) {
+function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted, reactions, goGroups }) {
   async function remove() {
     await deletePost(post.id);
     onDeleted();
@@ -177,7 +178,7 @@ function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted }) {
           {photos.map((url) => <img key={url} src={url} alt="" loading="lazy" />)}
         </div>
       )}
-      {post.kind === 'event_share' && post.event && <EventCard event={post.event} />}
+      {post.kind === 'event_share' && post.event && <EventCard event={post.event} reactions={reactions} groups={goGroups?.[post.event.id] || []} source="feed" />}
       {post.kind === 'trip_share' && post.trip && <Link className="chip" to={`/trips/${post.trip.slug}`}>Trip: {post.trip.title}</Link>}
       {(post.tags || []).length > 0 && (
         <div className="feed-tags">{post.tags.map((t) => <button key={t} type="button" onClick={() => onTag(t)}>#{groupName(t)}</button>)}</div>
@@ -198,7 +199,12 @@ export default function Feed() {
   const mine = useAsync(() => getMyGroups(user?.id), [user?.id, mineTick]);
   const myGroups = mine.data || [];
   const opts = filter === 'events' ? { kind: 'event_share' } : filter === 'mine' ? { tags: myGroups.length ? myGroups : ['-'] } : filter !== 'all' ? { tags: [filter] } : {};
-  const posts = useAsync(() => getPosts(60, opts), [tick, filter, myGroups.join()]);
+  const myList = filter === 'mylist';
+  const posts = useAsync(() => (myList ? Promise.resolve([]) : getPosts(60, opts)), [tick, filter, myGroups.join()]);
+  const saved = useAsync(() => (myList && user ? getMyList(user.id) : Promise.resolve([])), [filter, user?.id]);
+  const eventIds = [...(posts.data || []).map((p) => p.event?.id), ...(saved.data || []).map((e) => e.id)].filter(Boolean);
+  const reactions = useReactions(eventIds);
+  const goGroups = useAsync(() => getGoGroups(eventIds).catch(() => ({})), [eventIds.join()]);
   const events = useAsync(() => getEvents({ limit: 5 }), []);
   const refresh = () => setTick((t) => t + 1);
   const list = groups.data || [];
@@ -219,7 +225,7 @@ export default function Feed() {
     setComposing(true);
   }
 
-  const chips = [['all', 'For you'], ...(myGroups.length ? [['mine', 'My groups']] : []), ['events', 'Events'], ...list.map((g) => [g.slug, g.name])];
+  const chips = [['all', 'For you'], ...(user ? [['mylist', 'My List']] : []), ...(myGroups.length ? [['mine', 'My groups']] : []), ['events', 'Events'], ...list.map((g) => [g.slug, g.name])];
 
   return (
     <>
@@ -229,7 +235,7 @@ export default function Feed() {
         <div className="feed-chips" role="group" aria-label="Show">
           <div className="container feed-chips__row">
             {chips.map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={filter === k} className={filter === k ? 'is-on' : ''} onClick={() => show(k)}>{k === 'all' || k === 'mine' || k === 'events' ? label : `#${label}`}</button>
+              <button key={k} type="button" aria-pressed={filter === k} className={filter === k ? 'is-on' : ''} onClick={() => show(k)}>{['all', 'mine', 'events', 'mylist'].includes(k) ? label : `#${label}`}</button>
             ))}
           </div>
         </div>
@@ -241,10 +247,13 @@ export default function Feed() {
                 <button type="button" className={joined ? 'btn btn--outline btn--small' : 'btn btn--amber btn--small'} aria-pressed={joined} onClick={toggleJoin}>{joined ? 'Joined' : 'Join'}</button>
               </div>
             )}
-            {posts.loading ? <Loading /> : (posts.data || []).length
-              ? (user ? posts.data : posts.data.slice(0, PREVIEW)).map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} />)
+            {myList ? (saved.loading ? <Loading /> : (saved.data || []).length ? (saved.data || []).map((e) => {
+              const past = new Date(e.ends_at || e.starts_at).getTime() < Date.now() - 86400000;
+              return <div key={e.id} className={past || e.status === 'cancelled' ? 'feed-saved is-past' : 'feed-saved'}>{(past || e.status === 'cancelled') && <span className="feed-saved__tag">{e.status === 'cancelled' ? 'Cancelled' : 'Past'}</span>}<EventCard event={e} reactions={reactions} groups={goGroups.data?.[e.id] || []} source="my_list" /></div>;
+            }) : <div className="empty"><strong>Your list is empty</strong>Tap My List on any event to keep it here. Only you can see your list.</div>) : posts.loading ? <Loading /> : (posts.data || []).length
+              ? (user ? posts.data : posts.data.slice(0, PREVIEW)).map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} />)
               : <div className="empty"><strong>{group ? `Nothing in #${group.name} yet` : 'Nothing here yet'}</strong></div>}
-            {!user && !posts.loading && (
+            {!user && !posts.loading && !myList && (
               <div className="feed-gate">
                 <strong>{(posts.data || []).length > PREVIEW ? 'There’s more on the Feed' : 'Join the conversation'}</strong>
                 <span>Join free to see every post, join groups and share your own plans.</span>
