@@ -7,17 +7,17 @@ import { Avatar } from './Common';
 // sharp photos scored 396-2801, slightly soft copies 62-114, clearly blurry copies 6-9.
 // So: decline only clearly blurry photos, and ask "are you sure?" for soft ones.
 const BLUR_DECLINE = 25;
-const BLUR_WARN = 90;
+export const BLUR_WARN = 90;
 // Brightness 0-255. A real night-event photo on the site measured 54, so only very dark photos are declined.
 const DARK_DECLINE = 25;
-const DARK_WARN = 45;
+export const DARK_WARN = 45;
 const MAX_ORIGINAL_MB = 15; // phone photos are often 3-8 MB; we shrink them before upload (always well under 5 MB)
 const KINDS = {
   person: { minW: 800, minH: 800, label: '800 × 800' },
   cover: { minW: 1000, minH: 500, label: '1000 × 500', soft: true }, // event and Trip photos: warn only
 };
 
-async function analyse(file) {
+export async function analyse(file) {
   const bitmap = await createImageBitmap(file);
   const { width, height } = bitmap;
   const s = Math.min(1, 512 / Math.max(width, height));

@@ -9,6 +9,7 @@ import DashLayout from '../components/DashLayout';
 import { IconCalendar, IconHome, IconPin, IconStar, IconTicket, IconUser, IconUsers } from '../components/Icons';
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
+import PhotosField from '../components/PhotosField';
 import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
 import HostStats from '../components/HostStats';
 import { HostRule, HostSteps } from '../components/Sections';
@@ -117,7 +118,7 @@ export function HostProfileForm({ compactIntro = false }) {
   );
 }
 
-const BLANK_TRIP = { title: '', theme: 'kigali-yacu', format: '', town: '', starts_at: '', ends_at: '', duration_text: '', meeting_point: '', capacity: '', includes: '', difficulty: 'Easy', price_suggestion: '', cover_image: '', summary: '', interests: [], languages: ['English'] };
+const BLANK_TRIP = { title: '', theme: 'kigali-yacu', format: '', town: '', starts_at: '', ends_at: '', duration_text: '', meeting_point: '', capacity: '', includes: '', difficulty: 'Easy', price_suggestion: '', photos: [], summary: '', interests: [], languages: ['English'], stops: '', not_included: '', walking_km: '', step_free: '', kids_ok: '', min_age: '', booking_cutoff_hours: '2' };
 
 export function AddTrip({ onAdded }) {
   const { user, host } = useAuth();
@@ -136,13 +137,21 @@ export function AddTrip({ onAdded }) {
     if (ends && ends <= starts) { setMsg('The end must be after the start. Check the date and the AM/PM.'); return; }
     const cap = Number(v.capacity);
     if (!(cap >= 1 && cap <= 15)) { setMsg('Capacity: how many travelers can come, from 1 to 15.'); return; }
+    if (!v.photos.length) { setMsg('Add at least 1 photo.'); return; }
+    const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+    if (lines(v.stops).length > 5) { setMsg('Stops: up to 5 places, one per line.'); return; }
+    if (v.kids_ok === 'yes' && v.min_age === '') { setMsg('Kids are welcome: add the minimum age (0 if any age).'); return; }
     setBusy(true); setMsg('');
     const { error } = await supabase.from('trips').insert({
       title: v.title, slug: `${slugify(v.title)}-${Math.random().toString(36).slice(2, 6)}`, theme: v.theme, format: v.format, town: v.town,
       starts_at: starts.toISOString(), ends_at: ends ? ends.toISOString() : null,
       duration_text: v.duration_text, meeting_point: v.meeting_point, capacity: cap,
       includes: v.includes.split('\n').map((s) => s.trim()).filter(Boolean), difficulty: v.difficulty,
-      price_suggestion: v.price_suggestion === '' ? null : Number(v.price_suggestion), cover_image: v.cover_image || null,
+      price_suggestion: v.price_suggestion === '' ? null : Number(v.price_suggestion), cover_image: v.photos[0], gallery: v.photos.slice(1),
+      stops: lines(v.stops), not_included: lines(v.not_included),
+      walking_km: v.walking_km === '' ? null : Number(v.walking_km), step_free: v.step_free === '' ? null : v.step_free === 'yes',
+      kids_ok: v.kids_ok === '' ? null : v.kids_ok === 'yes', min_age: v.kids_ok === 'yes' && v.min_age !== '' ? Number(v.min_age) : null,
+      booking_cutoff_hours: Number(v.booking_cutoff_hours) || 0,
       summary: v.summary, interests: v.interests, languages: v.languages,
       host_id: host.id, host_label: host.name, submitted_by: user.id, status: 'pending', price: null,
     });
@@ -169,11 +178,18 @@ export function AddTrip({ onAdded }) {
         <label>Difficulty<select value={v.difficulty} onChange={ev('difficulty')}>{DIFFICULTY.map((d) => <option key={d}>{d}</option>)}</select></label>
         <label>Price suggestion per person (USD)<input type="number" min="0" value={v.price_suggestion} onChange={ev('price_suggestion')} /><span className="hint">ZaNiheza sets the final price.</span></label>
         <label className="span-2">Short description<textarea value={v.summary} onChange={ev('summary')} /></label>
+        <label className="span-2">Stops, in order <span className="hint">(the places you’ll visit, one per line, up to 5)</span><textarea rows={4} value={v.stops} onChange={ev('stops')} placeholder={'Kimironko market\nQuestion Coffee\nNyamirambo women’s centre'} /></label>
         <label className="span-2">What’s included <span className="hint">(one per line)</span><textarea value={v.includes} onChange={ev('includes')} /></label>
+        <label className="span-2">Not included, and what to bring <span className="hint">(one per line)</span><textarea value={v.not_included} onChange={ev('not_included')} placeholder={'Lunch (about RWF 5,000)\nWalking shoes\nRain jacket'} /></label>
+        <label>Walking distance <span className="hint">(km, about)</span><input type="number" min="0" max="100" step="0.5" value={v.walking_km} onChange={ev('walking_km')} placeholder="e.g. 3" /></label>
+        <label>Step-free? <span className="hint">(no stairs or steep hills)</span><select value={v.step_free} onChange={ev('step_free')}><option value="">Choose</option><option value="yes">Yes, step-free</option><option value="no">No: stairs or hills</option></select></label>
+        <label>Kids welcome?<select value={v.kids_ok} onChange={ev('kids_ok')}><option value="">Choose</option><option value="yes">Yes</option><option value="no">No, adults only</option></select></label>
+        {v.kids_ok === 'yes' && <label>Minimum age<input type="number" min="0" max="21" value={v.min_age} onChange={ev('min_age')} placeholder="e.g. 8" /></label>}
+        <label>Booking closes<select value={v.booking_cutoff_hours} onChange={ev('booking_cutoff_hours')}>{[['1', '1 hour before'], ['2', '2 hours before'], ['6', '6 hours before'], ['12', '12 hours before'], ['24', '1 day before'], ['48', '2 days before']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       </div>
       <Pick legend="Good for people who love" options={INTERESTS} value={v.interests} onChange={set('interests')} />
       <Pick legend="Hosted in" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
-      <PhotoField label="Photo (a real photo of the place or activity)" value={v.cover_image} onChange={set('cover_image')} userId={user.id} round={false} />
+      <PhotosField value={v.photos} onChange={set('photos')} userId={user.id} />
       {msg && <p className={msg.startsWith('Sent') ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
       <button className="btn btn--amber" disabled={busy}>{busy ? 'Sending…' : 'Send for review'}</button>
     </form>
@@ -737,6 +753,8 @@ export default function HostApply() {
     { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
     { key: 'verification', label: 'Verification', icon: <IconStar /> },
     { key: 'profile', label: 'Host profile', icon: <IconUser /> },
+    { key: 'notifications', label: 'Notifications', icon: <IconStar />, to: '/notifications' },
+    { key: 'followers', label: 'Followers', icon: <IconUsers />, to: '/me?tab=followers' },
     host.slug && host.status === 'approved' && { key: 'page', label: 'See my public page', icon: <IconUser />, to: `/hosts/${host.slug}` },
   ].filter(Boolean);
   const fromMenu = ['trips', 'events', 'rates', 'stats', 'reviews', 'verification', 'profile'];

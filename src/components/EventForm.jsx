@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import PhotoField from './PhotoField';
+import PhotosField from './PhotosField';
 import { createEvent, offerGroup, searchEvents } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { TOWNS } from '../lib/content';
@@ -20,7 +20,7 @@ export function CopyLink({ url, label = 'Copy invite link' }) {
 
 const BLANK = {
   title: '', date: '', start: '', end: '', town: 'Kigali', place: '', capacity: '', paid: false, price: '', currency: 'USD', visibility: 'public',
-  description: '', cover_image: '', share_to_feed: true, runner_type: 'own', runner_name: '', partner_id: '', ticket_url: '', meet_point: '', meet_time: '',
+  description: '', photos: [], share_to_feed: true, runner_type: 'own', runner_name: '', partner_id: '', ticket_url: '', meet_point: '', meet_time: '',
   group_paid: false, group_price: '', group_size: 6,
 };
 const SOCIAL = /(instagram\.com|instagr\.am|tiktok\.com|facebook\.com|fb\.me|x\.com|twitter\.com)\//i;
@@ -58,6 +58,7 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
   async function submit(e) {
     e.preventDefault();
     if (!v.date || !v.start) { setMsg('Choose a date and start time.'); return; }
+    if (!v.photos.length) { setMsg('Add at least 1 photo or the event poster.'); return; }
     if (new Date(fromKigali(`${v.date}T${v.start}`)) < new Date()) { setMsg('The start is in the past. Check the date and the AM/PM.'); return; }
     if (v.end && v.end <= v.start && !(v.end < '06:00' && v.start >= '17:00')) { setMsg('The end time must be after the start time. Check the AM/PM.'); return; }
     if (outside && !v.runner_name.trim()) { setMsg('Add who runs this event, e.g. City of Kigali.'); return; }
@@ -81,7 +82,7 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
         // Someone else's public event: a headcount, never seats or payment
         capacity: outside || !v.capacity ? null : Math.min(maxCapacity, Math.max(1, Number(v.capacity))),
         price: !outside && v.paid ? Math.max(0, Number(v.price) || 0) : 0, currency: v.currency, visibility: v.visibility,
-        cover_image: v.cover_image || null, share_to_feed: v.share_to_feed,
+        cover_image: v.photos[0], gallery: v.photos.slice(1), share_to_feed: v.share_to_feed,
         runner_type: venue ? 'own' : v.runner_type, runner_name: outside ? v.runner_name.trim() : null,
         partner_id: v.runner_type === 'partner' ? v.partner_id : null,
         ticket_url: outside && v.ticket_url.trim() ? v.ticket_url.trim() : null,
@@ -212,7 +213,7 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
         </div>
       </fieldset>
       <label>About it<textarea value={v.description} onChange={ev('description')} placeholder={outside ? 'What it is, and credit in plain words, e.g. “Organized by the City of Kigali. Poster by @gen_zcomedy_show.” No links to social posts.' : 'What you’ll do, and who it’s for'} /></label>
-      <PhotoField label="Photo (optional)" value={v.cover_image} onChange={set('cover_image')} userId={user.id} round={false} />
+      <PhotosField value={v.photos} onChange={set('photos')} userId={user.id} label="Photos or poster" />
       {!link && <label className="check"><input type="checkbox" checked={v.share_to_feed} onChange={(e) => set('share_to_feed')(e.target.checked)} /> Share to the Feed once it’s live</label>}
       {msg && <p className="form-error" role="alert">{msg}</p>}
       <button className="btn btn--amber" disabled={busy}>{busy ? 'Saving…' : link && verified ? 'Create and get my link' : verified ? 'Send for review' : 'Save draft'}</button>

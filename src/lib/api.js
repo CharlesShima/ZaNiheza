@@ -347,3 +347,34 @@ export async function getHostPastEventCount(hostId) {
   const { count } = await supabase.from('events').select('id', { count: 'exact', head: true }).eq('host_id', hostId).eq('status', 'approved').lt('starts_at', new Date().toISOString());
   return count || 0;
 }
+
+// ---------- Notifications ----------
+export const getNotifications = (limit = 50) =>
+  run(supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(limit));
+export async function getUnreadCount(userId) {
+  if (!isConfigured || !userId) return 0;
+  const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('read_at', null);
+  return count || 0;
+}
+export const markNotificationsRead = () => run(supabase.rpc('mark_notifications_read'));
+
+// ---------- Followers: who follows this person (public profiles only, newest first) ----------
+export async function getFollowers(userId) {
+  if (!isConfigured || !userId) return { people: [], hidden: 0 };
+  const rows = await run(supabase.from('follows').select('follower_id, created_at').eq('followee_id', userId).order('created_at', { ascending: false }));
+  if (!rows.length) return { people: [], hidden: 0 };
+  const ids = rows.map((r) => r.follower_id);
+  const [members, hosts] = await Promise.all([
+    run(supabase.from('public_members').select('id, slug, first_name, avatar_url, home_city, country').in('id', ids)).catch(() => []),
+    run(supabase.from('hosts').select('user_id, slug, name, photo_url, town').eq('status', 'approved').in('user_id', ids)).catch(() => []),
+  ]);
+  const m = Object.fromEntries(members.map((x) => [x.id, x]));
+  const h = Object.fromEntries(hosts.map((x) => [x.user_id, x]));
+  const people = rows.map((r) => {
+    const host = h[r.follower_id]; const mem = m[r.follower_id];
+    if (host) return { id: r.follower_id, name: host.name, photo: host.photo_url, place: host.town, href: `/hosts/${host.slug}`, host: true };
+    if (mem) return { id: r.follower_id, name: mem.first_name, photo: mem.avatar_url, place: [mem.home_city, mem.country].filter(Boolean).join(', '), href: mem.slug ? `/travelers/${mem.slug}` : null };
+    return null;
+  }).filter(Boolean);
+  return { people, hidden: rows.length - people.length };
+}

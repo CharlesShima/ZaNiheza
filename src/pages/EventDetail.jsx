@@ -81,6 +81,7 @@ export default function EventDetail() {
             </div>
           )}
           {e.description && <p className="lead" style={{ whiteSpace: 'pre-line' }}>{e.description}</p>}
+          {e.gallery?.length > 0 && <div className="gallery ev-gallery">{e.gallery.map((g) => <img key={g} src={g} alt={e.title} loading="lazy" />)}</div>}
           {type !== 'outside' && <p className="small muted"><IconUsers /> {e.going_count || 0} going{e.capacity ? ` · ${Math.max(0, e.capacity - (e.going_count || 0))} places left` : ''}</p>}
           {type === 'outside' && (
             <div className="ev-outside">

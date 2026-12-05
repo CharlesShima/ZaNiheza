@@ -5,6 +5,25 @@ import Social from './Social';
 import { useAuth } from '../lib/auth';
 import { useMode } from '../lib/mode';
 import OrgLink from './OrgLink';
+import { getUnreadCount } from '../lib/api';
+
+// The bell: how many notifications are unread, checked on every page change
+function NotificationBell({ userId }) {
+  const { pathname } = useLocation();
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const load = () => getUnreadCount(userId).then(setN).catch(() => {});
+    load();
+    window.addEventListener('zn-notifications', load);
+    return () => window.removeEventListener('zn-notifications', load);
+  }, [userId, pathname]);
+  return (
+    <Link to="/notifications" className="bell" aria-label={n ? `Notifications, ${n} new` : 'Notifications'}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
+      {n > 0 && <span className="bell__n">{n > 9 ? '9+' : n}</span>}
+    </Link>
+  );
+}
 
 const MenuIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
 const CloseIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
@@ -37,6 +56,7 @@ export default function Header() {
             ? <NavLink to={dashTo} className={`nav-join${inDash ? ' active' : ''}`}>Dashboard</NavLink>
             : <NavLink to="/join" className="nav-login nav-signin">Join free</NavLink>}
           {isStaff && <NavLink to="/admin" className="nav-admin">Admin</NavLink>}
+          {user && <NotificationBell userId={user.id} />}
           <button type="button" className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(true)}><MenuIcon /></button>
         </nav>
       </div>

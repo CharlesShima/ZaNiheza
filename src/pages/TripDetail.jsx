@@ -84,13 +84,28 @@ export default function TripDetail() {
                 <div className="fact"><span>Length</span><strong>{trip.duration_text || 'To be confirmed'}</strong></div>
                 <div className="fact"><span>Group size</span><strong>Max {trip.capacity}</strong></div>
                 <div className="fact"><span>Difficulty</span><strong>{trip.difficulty || 'Easy'}</strong></div>
+                {trip.walking_km != null && <div className="fact"><span>Walking</span><strong>About {Number(trip.walking_km)} km</strong></div>}
+                {trip.step_free != null && <div className="fact"><span>Access</span><strong>{trip.step_free ? 'Step-free' : 'Stairs or hills'}</strong></div>}
+                {trip.kids_ok != null && <div className="fact"><span>Kids</span><strong>{trip.kids_ok ? (trip.min_age ? `Welcome from age ${trip.min_age}` : 'Welcome, any age') : 'Adults only'}</strong></div>}
               </div>
               <div className="prose">
                 {String(trip.description || '').split(/\n\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
+                {trip.stops?.length > 0 && (
+                  <>
+                    <h2>Where you’ll go</h2>
+                    <ol className="trip-stops">{trip.stops.map((st) => <li key={st}>{st}</li>)}</ol>
+                  </>
+                )}
                 {trip.includes?.length > 0 && (
                   <>
                     <h2>What’s included</h2>
                     <ul className="trip-list">{trip.includes.map((i) => <li key={i}>{i}</li>)}</ul>
+                  </>
+                )}
+                {trip.not_included?.length > 0 && (
+                  <>
+                    <h2>Not included, and what to bring</h2>
+                    <ul className="trip-list trip-list--no">{trip.not_included.map((i) => <li key={i}>{i}</li>)}</ul>
                   </>
                 )}
                 <h2>Your host</h2>

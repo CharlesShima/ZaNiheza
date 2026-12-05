@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import Seo from '../components/Seo';
+import { FollowersCount } from '../components/Followers';
 import PhotoGallery from '../components/PhotoGallery';
 import { Loading, ReviewCard } from '../components/Common';
 import FollowButton from '../components/FollowButton';
@@ -44,7 +45,7 @@ export default function TravelerProfile() {
               {from && <>From <strong>{from}</strong>. </>}{dates && <>In Rwanda <strong>{dates}</strong></>}
             </p>
             <div className="counts">
-              <span><b>{Number(c.followers) + delta}</b> followers</span>
+              <FollowersCount userId={m.id} count={Number(c.followers) + delta} />
               <span><b>{c.following}</b> following</span>
             </div>
           </div>

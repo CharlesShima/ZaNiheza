@@ -16,6 +16,7 @@ import SignIn from './pages/SignIn';
 import Me from './pages/Me';
 import HostApply from './pages/HostApply';
 import Feed from './pages/Feed';
+import Notifications from './pages/Notifications';
 import EventDetail from './pages/EventDetail';
 import VenuePage from './pages/VenuePage';
 import OrgLanding from './pages/organizers/OrgLanding';
@@ -99,6 +100,7 @@ export default function App() {
         <Route path="host" element={<HostApply />} />
         <Route path="host/:slug" element={<HostRedirect />} />
         <Route path="feed" element={<Feed />} />
+        <Route path="notifications" element={<Notifications />} />
         <Route path="events" element={<WhatsOn />} />
         <Route path="events/:slug" element={<EventDetail />} />
         <Route path="venues/:slug" element={<VenuePage />} />

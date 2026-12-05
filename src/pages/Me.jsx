@@ -4,6 +4,7 @@ import Seo from '../components/Seo';
 import PhotoField from '../components/PhotoField';
 import GalleryField from '../components/GalleryField';
 import DashLayout from '../components/DashLayout';
+import { FollowersList } from '../components/Followers';
 import Onboarding from './Onboarding';
 import { IconHome, IconSparkle, IconTicket, IconUser } from '../components/Icons';
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
@@ -314,12 +315,16 @@ export default function Me() {
     { key: 'overview', label: 'Overview', icon: <IconHome /> },
     { key: 'matches', label: 'Matched for you', icon: <IconSparkle /> },
     { key: 'bookings', label: 'My bookings', icon: <IconTicket /> },
+    { key: 'followers', label: 'Followers', icon: <IconUser /> },
     { key: 'profile', label: 'My profile', icon: <IconUser /> },
   ];
   // Phones: the Me screen is the hub (like Airbnb's Profile), listing the other screens
   const menuItems = [
     { key: 'matches', label: 'Matched for you', icon: <IconSparkle /> },
     { key: 'bookings', label: 'My bookings', icon: <IconTicket /> },
+    { key: 'mylist', label: 'My List', icon: <IconTicket />, to: '/feed?g=mylist' },
+    { key: 'notifications', label: 'Notifications', icon: <IconSparkle />, to: '/notifications' },
+    { key: 'followers', label: 'Followers', icon: <IconUser /> },
     { key: 'profile', label: 'Edit my profile', icon: <IconUser /> },
     profile?.slug && { key: 'public', label: 'See my public profile', icon: <IconUser />, to: `/travelers/${profile.slug}` },
     !host && { key: 'host', label: 'Become a host in Rwanda', icon: <IconHome />, to: '/host' },
@@ -339,6 +344,12 @@ export default function Me() {
             : <div className="empty"><strong>No matches yet</strong>Add towns, interests or your dates in Rwanda to your profile, or <Link to="/trips">browse all Trips</Link>.</div>
         )}
         {current === 'bookings' && <Bookings />}
+        {current === 'followers' && (
+          <div className="stack" style={{ maxWidth: 640 }}>
+            <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Followers</h2>
+            <FollowersList userId={user.id} empty="No followers yet. Share your profile, and new followers show up here and in your notifications." />
+          </div>
+        )}
         {current === 'profile' && (
           <div style={{ maxWidth: 820 }} className="stack">
             <ProfileForm onSaved={() => { go('overview'); runAi(); }} />

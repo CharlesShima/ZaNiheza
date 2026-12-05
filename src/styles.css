@@ -1316,3 +1316,33 @@ a.stack-card--0 { cursor: pointer; }
 .an-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .an-list li { display: grid; gap: .1rem; font-size: .93rem; }
 .an-list li span { color: var(--muted); font-size: .85rem; }
+
+/* ===== Phase 2: photos, Trip details, followers, notifications ===== */
+.photos-field { border: 0; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.photos-field legend { font-weight: 700; margin-bottom: .4rem; }
+.trip-stops { counter-reset: stop; list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.trip-stops li { counter-increment: stop; display: flex; align-items: center; gap: .7rem; }
+.trip-stops li::before { content: counter(stop); flex: 0 0 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: #fff; font: 800 .9rem var(--font-display); }
+.trip-list--no li::marker { color: var(--muted); }
+.ev-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .6rem; }
+.ev-gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-sm); }
+.followers-count { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
+.followers-count:disabled { cursor: default; text-decoration: none; }
+.followers { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.followers a, .followers__row { display: flex; align-items: center; gap: .75rem; padding: .55rem .6rem; border-radius: var(--radius-sm); text-decoration: none; color: var(--ink); }
+.followers a:hover { background: var(--sand); }
+.followers img, .followers__blank { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: 0 0 44px; }
+.followers__blank { display: grid; place-items: center; background: var(--navy-soft); color: var(--navy); font-weight: 800; }
+.followers b { margin-right: .35rem; }
+.followers .small { display: block; }
+.bell { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--navy); }
+.bell:hover { background: var(--sand); }
+.bell__n { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--amber); color: var(--navy-deep); font: 800 .7rem/18px var(--font-body); text-align: center; }
+.notes-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.notes-list a, .notes-list__row { display: flex; gap: .8rem; align-items: flex-start; padding: .8rem 1rem; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); text-decoration: none; color: var(--ink); }
+.notes-list li.is-new a, .notes-list li.is-new .notes-list__row { border-left: 4px solid var(--amber); background: var(--amber-soft); }
+.notes-list__icon { font-size: 1.2rem; line-height: 1.4; }
+.notes-list__title { display: block; font-weight: 600; }
+/* The bell stays visible on phones (other header links move to the bottom menu) */
+.nav a.bell { display: inline-grid; place-items: center; padding: 0; width: 44px; min-height: 44px; }
+.nav a.bell.active, .nav a.bell:hover { background: var(--sand); color: var(--navy); }

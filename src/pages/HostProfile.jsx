@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Loading, ReviewCard, Stars, TripCard } from '../components/Common';
 import FollowButton from '../components/FollowButton';
+import { FollowersCount } from '../components/Followers';
 import PhotoGallery from '../components/PhotoGallery';
 import BookMeCard from '../components/BookMeCard';
 import { EventCard } from '../components/Events';
@@ -92,7 +93,7 @@ export default function HostProfile() {
           <div className="stack" style={{ gap: '.5rem', justifyItems: 'center' }}>
             {liveRates ? <a href="#book" className="btn btn--amber">Book now</a> : <a href="#trips" className="btn btn--amber">See {first}’s Trips</a>}
             <FollowButton userId={h.user_id} onChange={(d) => setDelta((x) => x + d)} />
-            {counts.data && <span className="small"><b>{Number(counts.data.followers) + delta}</b> followers</span>}
+            {counts.data && <FollowersCount userId={h.user_id} count={Number(counts.data.followers) + delta} />}
           </div>
         </div>
       </section>
