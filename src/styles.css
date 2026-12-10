@@ -484,7 +484,7 @@ legend { font-weight: 600; margin-bottom: .45rem; padding: 0; }
 .counts { display: flex; gap: 1.25rem; flex-wrap: wrap; }
 .counts b { font: 800 1.3rem var(--font-display); color: var(--navy); }
 
-/* ===== Community: story bubbles + swipe cards ===== */
+/* ===== Community: story bubbles ===== */
 .community-stage { background: var(--navy-deep); color: #d9e2ef; padding: 2rem 0 2.5rem; }
 .community-stage h1 { color: #fff; font-size: clamp(2rem, 5vw, 2.6rem); margin: 0; }
 .community-sub { color: #c3cfe0; margin: .3rem 0 1.2rem; }
@@ -498,30 +498,6 @@ legend { font-weight: 600; margin-bottom: .45rem; padding: 0; }
 .bubble.is-on .bubble-label { color: #fff; font-weight: 700; }
 .bubble-town { font: 800 .9rem var(--font-display); }
 .bubble-you { position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--green); border: 2px solid var(--navy-deep); }
-.swipe-stage { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.2rem; touch-action: pan-y; }
-.swipe-arrow { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 0; background: #fff; color: var(--navy); font-size: 1.8rem; line-height: 1; cursor: pointer; }
-.swipe-side { flex: 0 1 220px; border: 0; padding: 0; background: transparent; cursor: pointer; opacity: .5; }
-.swipe-card { position: relative; overflow: hidden; border-radius: 28px; background: #0c2a52; display: flex; flex-direction: column; justify-content: flex-end; }
-.swipe-card--main { flex: 0 1 420px; width: 100%; height: min(600px, 68vh); box-shadow: 0 20px 60px rgba(0, 0, 0, .45); }
-.swipe-card--side { height: 460px; border-radius: 24px; }
-.swipe-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.swipe-photo--empty { display: grid; place-items: center; color: rgba(255, 255, 255, .25); font: 800 6rem var(--font-display); }
-.swipe-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2, 20, 42, .35) 0%, rgba(2, 20, 42, 0) 25%, rgba(2, 20, 42, 0) 40%, rgba(2, 20, 42, .94) 80%); }
-.swipe-top { position: absolute; top: 1rem; left: 1rem; right: 1rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; z-index: 2; }
-.swipe-body { position: relative; z-index: 2; padding: 1.4rem; display: grid; gap: .55rem; color: #d9e2ef; text-align: left; }
-.swipe-body h2 { color: #fff; margin: 0; font-size: 2rem; }
-.swipe-card--side .swipe-body h2 { font-size: 1.2rem; }
-.swipe-body p { margin: 0; }
-.swipe-extra { color: var(--amber); font-weight: 700; }
-.swipe-count { text-align: center; color: #9fb0c8; margin: 1rem 0 0; }
-@media (max-width: 900px) { .swipe-side { display: none; } }
-@media (max-width: 760px) {
-  .swipe-stage { flex-wrap: wrap; gap: .75rem; }
-  .swipe-card--main { order: 1; flex-basis: 100%; height: 62vh; min-height: 420px; }
-  .swipe-arrow { order: 2; }
-  .swipe-stage .swipe-arrow:last-child { margin-left: auto; }
-}
-
 /* ===== Hosts page ===== */
 .hosts-hero { position: relative; min-height: min(78vh, 680px); display: flex; align-items: flex-end; overflow: hidden; background: var(--navy-deep); color: #fff; }
 .hosts-hero picture, .hosts-hero picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
@@ -622,7 +598,6 @@ legend { font-weight: 600; margin-bottom: .45rem; padding: 0; }
 }
 
 .follow-btn { white-space: nowrap; }
-@media (max-width: 760px) { .swipe-top .role-pill { font-size: .75rem; padding: .35rem .7rem; } }
 
 /* ===== Hosts page intro: text left, animated photo cards right ===== */
 .hosts-intro { background: var(--sand); overflow: hidden; }
@@ -1545,7 +1520,6 @@ a.stack-card--0 { cursor: pointer; }
 .vibe-card__icon--in-photo { position: absolute; top: 10px; left: 10px; z-index: 2; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(3, 47, 96, .35); }
 
 /* §11 Illustrated avatars: a person doing an activity, in the People view. */
-.swipe-photo--illustration { object-fit: contain; background: var(--sand); padding: 10%; }
 .avatar-fallback { margin-top: .25rem; border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: .8rem 1rem; }
 .avatar-fallback summary { cursor: pointer; font-weight: 700; color: var(--navy); }
 .avatar-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .6rem; margin-top: .75rem; }
@@ -1581,12 +1555,195 @@ a.stack-card--0 { cursor: pointer; }
 .comm-about h2 { font-size: 1.15rem; margin: 0 0 .3rem; }
 .comm-about p { margin: 0; }
 .comm-trips { display: grid; gap: 1rem; }
-.people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .9rem; }
-.person-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 1rem .75rem; text-decoration: none; color: inherit; }
-.person-card:hover { border-color: var(--amber); }
-.person-card .avatar { width: 72px; height: 72px; }
-.person-card b { color: var(--navy); }
 @media (max-width: 600px) {
   .comm-cover { height: 210px; }
   .comm-head__actions { margin-left: 0; }
 }
+
+/* ===== People, redesigned (communities-v2) ===== */
+/* Featured member first, then large photo cards. Everyone on one page —
+   no swiping one person at a time, no pagination hiding people. The order
+   comes from orderPeople (real photo, then illustrated avatar, then
+   initials, daily rotation of who leads); this CSS never reorders. */
+.people { display: grid; gap: 1.25rem; }
+.people-hero { display: grid; grid-template-columns: minmax(0, 300px) 1fr; border-radius: var(--radius); overflow: hidden; background: var(--white); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.people-hero__photo { position: relative; min-height: 300px; background: var(--navy); }
+.people-hero__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.people-hero__img--illustration { object-fit: contain; padding: 1rem; background: var(--sand); }
+.people-hero__img--empty { display: grid; place-items: center; font: 800 4rem var(--font-display); color: #fff; }
+.people-hero__shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(2, 28, 58, .35)); pointer-events: none; }
+.people-hero__body { padding: 1.5rem; display: grid; gap: .6rem; align-content: start; }
+.people-hero__flag { font: 700 .78rem var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--amber-ink); }
+.people-hero__body h2 { margin: 0; font-size: clamp(1.6rem, 4vw, 2rem); }
+.people-hero__row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.people-hero__place { color: var(--muted); font-weight: 600; }
+.people-chips { display: flex; gap: .4rem; flex-wrap: wrap; }
+.people-hero__extra { margin: 0; color: var(--muted); }
+.people-hero__actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .4rem; }
+.people-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (min-width: 900px) { .people-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .people-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.person-photo-card { display: flex; flex-direction: column; border-radius: var(--radius); overflow: hidden; background: var(--white); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.person-photo-card__media { position: relative; display: block; aspect-ratio: 4 / 5; background: var(--navy); text-decoration: none; }
+.person-photo-card__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.person-photo-card__img--illustration { object-fit: contain; padding: .75rem; background: var(--sand); }
+.person-photo-card__img--empty { display: grid; place-items: center; font: 800 3rem var(--font-display); color: #fff; }
+.person-photo-card__shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(2, 28, 58, .72)); }
+.person-photo-card__over { position: absolute; left: .9rem; right: .9rem; bottom: .8rem; display: grid; gap: .35rem; justify-items: start; color: #fff; }
+.person-photo-card__over b { font: 700 1.15rem/1.15 var(--font-display); }
+.person-photo-card__body { padding: .8rem .9rem .9rem; display: grid; gap: .45rem; }
+.person-photo-card__place { color: var(--muted); font-weight: 600; font-size: .92rem; }
+.person-photo-card__extra { font-size: .9rem; color: var(--muted); }
+.person-photo-card__actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .2rem; }
+@media (max-width: 760px) {
+  .people-hero { grid-template-columns: 1fr; }
+  .people-hero__photo { min-height: 260px; }
+}
+.people-count { text-align: center; color: #c3cfe0; font-size: .9rem; margin: 1.25rem 0 0; }
+
+/* ===== Community page: moderator line + post button (communities-v2) ===== */
+.comm-mod { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .25rem 0 .75rem; color: var(--muted); font-size: .95rem; }
+.comm-mod__label { font-weight: 700; color: var(--ink); }
+.comm-mod__who { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; color: var(--ink); font-weight: 700; }
+.comm-mod__who:hover { text-decoration: underline; }
+.avatar--sm { width: 32px; height: 32px; font-size: .8rem; }
+.comm-post { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+
+/* ===== Dark-mode toggle (communities-v2) ===== */
+.theme-btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.theme-btn:hover { background: var(--sand); }
+.theme-btn svg { width: 20px; height: 20px; }
+.theme-btn--nav { width: 40px; height: 40px; }
+.menu-sheet__theme { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 48px; padding: .5rem .25rem; border: 0; border-bottom: 1px solid var(--line); background: none; font: 600 1rem var(--font-body); color: var(--ink); cursor: pointer; text-align: left; }
+.menu-sheet__theme svg { width: 20px; height: 20px; }
+
+/* ===== Dark mode (communities-v2) ===== */
+/* Light stays the default. The header toggle sets data-theme="dark" on
+   <html> and saves the choice in localStorage (src/lib/theme.js). The
+   palette flips through variables; the rules below cover the surfaces
+   that use a literal white background, and the navy text that would go
+   unreadable on a dark page. Small white pills (date chips, role pills,
+   badge pills) stay white on purpose — they read as light controls. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --cream: #0a1729;
+  --sand: #12263f;
+  --white: #132842;
+  --ink: #eef1f6;
+  --muted: #a7b3c4;
+  --line: #24394f;
+  --amber-soft: #33270e;
+  --amber-ink: #f5c86e;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+}
+/* Large surfaces that use a literal #fff background in light mode. */
+[data-theme="dark"] .feed-list .feed-post,
+[data-theme="dark"] .trip-card,
+[data-theme="dark"] .story-card,
+[data-theme="dark"] .member,
+[data-theme="dark"] .idea-points li,
+[data-theme="dark"] .fact,
+[data-theme="dark"] .review,
+[data-theme="dark"] .faq details,
+[data-theme="dark"] .inline-panel,
+[data-theme="dark"] .stat-card,
+[data-theme="dark"] .choose-card,
+[data-theme="dark"] .data-list li,
+[data-theme="dark"] .role-card,
+[data-theme="dark"] .places li,
+[data-theme="dark"] .role-big button,
+[data-theme="dark"] .vibe-tiles button,
+[data-theme="dark"] .ev-card,
+[data-theme="dark"] .feed-compose,
+[data-theme="dark"] .vibe-card,
+[data-theme="dark"] .choice,
+[data-theme="dark"] .ol-place,
+[data-theme="dark"] .ol-feat__card,
+[data-theme="dark"] .org-types button,
+[data-theme="dark"] .op-plan,
+[data-theme="dark"] .join-pop__cards > button,
+[data-theme="dark"] .join-pop__cards > a,
+[data-theme="dark"] .dash-menu,
+[data-theme="dark"] .share-preview,
+[data-theme="dark"] .feed-chips__row button,
+[data-theme="dark"] .feed-compose__tabs button,
+[data-theme="dark"] .feed-compose__tags button,
+[data-theme="dark"] .feed-filters button,
+[data-theme="dark"] .help-search,
+[data-theme="dark"] .help-links,
+[data-theme="dark"] .ev-outside,
+[data-theme="dark"] .gt-group,
+[data-theme="dark"] .wo-strip__list a,
+[data-theme="dark"] .notes-list a,
+[data-theme="dark"] .notes-list__row,
+[data-theme="dark"] .msg-thread,
+[data-theme="dark"] .phero__card,
+[data-theme="dark"] .prow,
+[data-theme="dark"] .album__photo,
+[data-theme="dark"] .avatar-opt,
+[data-theme="dark"] .an-tile,
+[data-theme="dark"] .id-pick,
+[data-theme="dark"] .bookme__units button,
+[data-theme="dark"] .role-pop__cards button,
+[data-theme="dark"] .ol-hero__card,
+[data-theme="dark"] .dash-back,
+[data-theme="dark"] .wo-town,
+[data-theme="dark"] .confirm-inline__no,
+[data-theme="dark"] .gallery-edit__add,
+[data-theme="dark"] .menu-btn,
+[data-theme="dark"] .input-icon,
+[data-theme="dark"] .seat-picker button,
+[data-theme="dark"] .pick label,
+[data-theme="dark"] .tabs a,
+[data-theme="dark"] .tabs button,
+[data-theme="dark"] .dash-switch,
+[data-theme="dark"] .how-steps li,
+[data-theme="dark"] .onboard-back,
+[data-theme="dark"] .video-card--embed,
+[data-theme="dark"] .stack-card,
+[data-theme="dark"] .bottom-nav { background: var(--white); }
+/* Navy text that would go unreadable on the dark page. */
+[data-theme="dark"] h1,
+[data-theme="dark"] h2,
+[data-theme="dark"] h3,
+[data-theme="dark"] h4,
+[data-theme="dark"] a,
+[data-theme="dark"] .brand-word,
+[data-theme="dark"] .link-arrow,
+[data-theme="dark"] .btn--text,
+[data-theme="dark"] .btn--outline,
+[data-theme="dark"] .empty strong,
+[data-theme="dark"] .subhead,
+[data-theme="dark"] .member strong,
+[data-theme="dark"] .steps strong,
+[data-theme="dark"] .story-card__body strong,
+[data-theme="dark"] .trip-price div,
+[data-theme="dark"] .menu-sheet__head strong,
+[data-theme="dark"] .menu-sheet__social a,
+[data-theme="dark"] .sheet__head strong,
+[data-theme="dark"] .sheet__x,
+[data-theme="dark"] .avatar-fallback summary,
+[data-theme="dark"] .avatar-opt span,
+[data-theme="dark"] .avatar-opt em,
+[data-theme="dark"] .nav a.nav-login,
+[data-theme="dark"] .nav a.bell.active,
+[data-theme="dark"] .nav a.bell:hover { color: #dbe6f5; }
+[data-theme="dark"] .btn--outline,
+[data-theme="dark"] .nav a.nav-login,
+[data-theme="dark"] .follow-btn { border-color: #dbe6f5; }
+/* Form fields. */
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea,
+[data-theme="dark"] .feed-compose select,
+[data-theme="dark"] .feed-compose input,
+[data-theme="dark"] .feed-compose textarea,
+[data-theme="dark"] .bookme input,
+[data-theme="dark"] .bookme textarea,
+[data-theme="dark"] .comment-form input { background: var(--white); color: var(--ink); border-color: var(--line); }
+/* Warm highlight surfaces (amber-soft turns dark) with dark text. */
+[data-theme="dark"] .demo-bar { color: var(--ink); border-bottom-color: var(--line); }
+[data-theme="dark"] .bottom-nav a.is-on,
+[data-theme="dark"] .dash-tabbar button.is-on,
+[data-theme="dark"] .role-pop__tag--earn { color: var(--amber-ink); }
+[data-theme="dark"] .bottom-nav { border-top-color: var(--line); box-shadow: 0 -6px 20px rgba(0, 0, 0, .35); }

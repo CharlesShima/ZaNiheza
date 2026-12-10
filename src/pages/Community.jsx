@@ -1,17 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Loading } from '../components/Common';
-import FollowButton from '../components/FollowButton';
+import PeopleGrid from '../components/PeopleGrid';
 import { IconCamera, IconCup, IconFork, IconGem, IconHome, IconLandmark, IconMountain, IconPin, IconPlane, IconUsers } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
 import { getHosts, getMembers, getTrips } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
-import { avatarSrc } from '../lib/avatars';
 import { orderPeople } from '../lib/people';
 import { hostPlace } from '../lib/rwanda';
-import { formatDate, initials } from '../lib/format';
+import { formatDate } from '../lib/format';
 
 const CAT_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -63,42 +62,12 @@ export function buildPeople(hosts, members, trips) {
   return out;
 }
 
-function Card({ p, size = 'main' }) {
-  const catLabels = p.cats.map((c) => CATEGORIES.find((x) => x.key === c)?.tag).filter(Boolean);
-  return (
-    <article className={`swipe-card swipe-card--${size}`}>
-      {p.photo ? <img className="swipe-photo" src={p.photo} alt="" /> : p.illustration ? <img className="swipe-photo swipe-photo--illustration" src={avatarSrc(p.illustration)} alt="Illustrated avatar — not a photo" /> : <span className="swipe-photo swipe-photo--empty" aria-hidden="true">{initials(p.name)}</span>}
-      <div className="swipe-shade" />
-      {size === 'main' && (
-        <div className="swipe-top">
-          <span className={`role-pill role-pill--${p.role}`}>{p.role === 'host' ? (p.alsoTravels ? 'Host & Traveler · Trips to book' : 'Host · Trips to book') : 'Traveler'}</span>
-          <FollowButton userId={p.userId} className="follow-btn--light" />
-        </div>
-      )}
-      <div className="swipe-body">
-        {size !== 'main' && <span className="small" style={{ color: '#d9e2ef', fontWeight: 700 }}>{p.role === 'host' ? 'Host' : 'Traveler'}</span>}
-        <h2>{p.name}</h2>
-        {size === 'main' && (
-          <>
-            <p>{p.place}</p>
-            {catLabels.length > 0 && <div className="chips">{catLabels.slice(0, 3).map((t) => <span key={t} className="chip chip--glass">{t}</span>)}</div>}
-            {p.extra && <p className="swipe-extra">{p.extra}</p>}
-            <Link to={p.href} className="btn btn--amber btn--block">{p.cta}</Link>
-          </>
-        )}
-      </div>
-    </article>
-  );
-}
-
 export default function Community() {
   const { profile } = useAuth();
   const hosts = useAsync(() => getHosts().catch(() => []), []);
   const members = useAsync(() => getMembers().catch(() => []), []);
   const trips = useAsync(() => getTrips().catch(() => []), []);
   const [filter, setFilter] = useState('all');
-  const [index, setIndex] = useState(0);
-  const touch = useRef(null);
 
   const people = useMemo(() => buildPeople(hosts.data || [], members.data || [], trips.data || []), [hosts.data, members.data, trips.data]);
   const myCats = useMemo(() => categoriesOf(profile), [profile]);
@@ -121,19 +90,6 @@ export default function Community() {
 
   const active = bubbles.find((b) => b.key === filter) || bubbles[0];
   const shown = people.filter(active.test);
-  const n = shown.length;
-  const i = n ? ((index % n) + n) % n : 0;
-  const move = (d) => setIndex((x) => x + d);
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-      if (e.key === 'ArrowRight') move(1);
-      if (e.key === 'ArrowLeft') move(-1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('keydown', onKey); };
-  }, []);
 
   const loading = hosts.loading || members.loading;
   return (
@@ -145,30 +101,24 @@ export default function Community() {
           <p className="community-sub">Travelers and hosts. Follow the people you’d love to meet.</p>
           <div className="bubbles" role="group" aria-label="Show people">
             {bubbles.map((b) => (
-              <button key={b.key} type="button" className={`bubble ${active.key === b.key ? 'is-on' : ''} ${b.key === 'travelers' ? 'bubble--white' : ''}`} aria-pressed={active.key === b.key} onClick={() => { setFilter(b.key); setIndex(0); }}>
+              <button key={b.key} type="button" className={`bubble ${active.key === b.key ? 'is-on' : ''} ${b.key === 'travelers' ? 'bubble--white' : ''}`} aria-pressed={active.key === b.key} onClick={() => setFilter(b.key)}>
                 <span className="bubble-ring">{b.icon}{b.mine && <i className="bubble-you" title="You" aria-label="includes you" />}</span>
                 <span className="bubble-label">{b.label}</span>
               </button>
             ))}
           </div>
 
-          {loading ? <Loading /> : n === 0 ? (
+          {loading ? <Loading /> : shown.length === 0 ? (
             <div className="empty" style={{ background: 'rgba(255,255,255,.06)', color: '#d9e2ef', marginTop: '1.5rem' }}>
               <strong style={{ color: '#fff' }}>Our first members are joining now</strong>
               <Link to="/join" style={{ color: '#feac2c' }}>Join free</Link> and your card appears here.
             </div>
           ) : (
-            <div className="swipe-stage"
-              onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
-              onTouchEnd={(e) => { if (touch.current == null) return; const dx = e.changedTouches[0].clientX - touch.current; if (Math.abs(dx) > 50) move(dx < 0 ? 1 : -1); touch.current = null; }}>
-              <button type="button" className="swipe-arrow" aria-label="Previous person" onClick={() => move(-1)}>‹</button>
-              {n > 2 && <button type="button" className="swipe-side" onClick={() => move(-1)} aria-label={`Previous: ${shown[(i - 1 + n) % n].name}`}><Card p={shown[(i - 1 + n) % n]} size="side" /></button>}
-              <Card key={shown[i].key} p={shown[i]} />
-              {n > 1 && <button type="button" className="swipe-side" onClick={() => move(1)} aria-label={`Next: ${shown[(i + 1) % n].name}`}><Card p={shown[(i + 1) % n]} size="side" /></button>}
-              <button type="button" className="swipe-arrow" aria-label="Next person" onClick={() => move(1)}>›</button>
-            </div>
+            <>
+              <PeopleGrid people={shown} />
+              <p className="people-count">{shown.length} {shown.length === 1 ? 'person' : 'people'} · Members with a real photo show first. The featured member changes daily.</p>
+            </>
           )}
-          {n > 0 && <p className="swipe-count">{i + 1} of {n}</p>}
         </div>
       </section>
     </>
