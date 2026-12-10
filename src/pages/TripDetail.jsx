@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import BookControls from '../components/BookControls';
 import Seo from '../components/Seo';
@@ -11,6 +11,7 @@ import { hostName, priceText, seatsLeft, tripDateRange } from '../lib/format';
 import { THEMES } from '../lib/content';
 import NotFound from './NotFound';
 import { useView } from '../lib/track';
+import { Lightbox } from '../components/PhotoGallery';
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 
@@ -39,6 +40,7 @@ export default function TripDetail() {
     if (trip && params.get('book')) document.getElementById('book')?.scrollIntoView();
   }, [trip, params]);
 
+  const [viewing, setViewing] = useState(null);
   useView('trip', trip && ['approved', 'completed'].includes(trip.status) ? trip.id : null);
   if (loading) return <div className="container section"><Loading /></div>;
   if (error) return <div className="container section"><ErrorNote error={error} /></div>;
@@ -67,7 +69,10 @@ export default function TripDetail() {
           {params.get('booking') === 'cancelled' && <p className="note" role="status">Checkout cancelled. No payment was taken.</p>}
           <div className="detail" style={{ marginTop: '1rem' }}>
             <div>
-              <div className="cover"><Photo src={trip.cover_image} alt={trip.title} /></div>
+              {trip.cover_image
+                ? <button type="button" className="cover cover--btn" aria-label="Open photos" onClick={() => setViewing(0)}><Photo src={trip.cover_image} alt={trip.title} />{trip.gallery?.length > 0 && <span className="cover__count">1 / {trip.gallery.length + 1}</span>}</button>
+                : <div className="cover"><Photo src={trip.cover_image} alt={trip.title} /></div>}
+              {viewing !== null && <Lightbox photos={[trip.cover_image, ...(trip.gallery || [])].filter(Boolean)} start={viewing} onClose={() => setViewing(null)} label={trip.title} />}
               {theme && <span className="status-pill status-pill--navy">{theme.name}</span>}
               {trip.is_pilot && <span className="status-pill" style={{ marginLeft: '.4rem' }}>Pilot Trip</span>}
               <h1 style={{ fontSize: 'clamp(2rem, 5vw, 3.2rem)', marginTop: '.6rem' }}>{trip.title}</h1>
@@ -117,7 +122,7 @@ export default function TripDetail() {
                 ) : (
                   <p className="note">{hostName(trip)}. Our first Trips are co-hosted by ZaNiheza with vetted local youth.</p>
                 )}
-                {trip.gallery?.length > 0 && <div className="gallery" style={{ marginTop: '1.5rem' }}>{trip.gallery.map((g) => <img key={g} src={g} alt={trip.title} loading="lazy" />)}</div>}
+                {trip.gallery?.length > 0 && <div className="gallery" style={{ marginTop: '1.5rem' }}>{trip.gallery.map((g, i) => <button key={g} type="button" className="gallery__btn" aria-label={`Open photo ${i + 2}`} onClick={() => setViewing(i + 1)}><img src={g} alt={trip.title} loading="lazy" /></button>)}</div>}
               </div>
             </div>
             <BookBox trip={trip} />

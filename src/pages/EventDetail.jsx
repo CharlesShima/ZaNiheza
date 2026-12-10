@@ -5,10 +5,11 @@ import { EventByline, EventJoin, eventType, eventWhen, isFree, posterName, runne
 import GoTogether from '../components/GoTogether';
 import EventActions, { useReactions } from '../components/EventActions';
 import { useState } from 'react';
+import { Lightbox } from '../components/PhotoGallery';
 import { track, useView } from '../lib/track';
 import { IconCalendar, IconPin, IconUsers } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
-import { getEvent, getEventByInvite, getEventGoing } from '../lib/api';
+import { getEvent, getEventByInvite, getEventGoing, getGoGroups } from '../lib/api';
 import { formatDate, formatPrice, formatTime } from '../lib/format';
 
 // Shown once someone has joined: who sees their name
@@ -31,8 +32,10 @@ export default function EventDetail() {
     return getEvent(slug);
   }, [slug, token]);
   const [going, setGoing] = useState(null);
+  const [viewing, setViewing] = useState(null);
   useView('event', ev.data?.status === 'approved' ? ev.data.id : null);
   const reactions = useReactions(ev.data?.status === 'approved' ? [ev.data.id] : []);
+  const groups = useAsync(() => (ev.data?.status === 'approved' ? getGoGroups([ev.data.id]).then((m) => m[ev.data.id] || []).catch(() => []) : Promise.resolve([])), [ev.data?.id]);
 
   if (ev.loading) return <Loading />;
   const e = ev.data ? { ...ev.data, ...(going || {}) } : null;
@@ -57,7 +60,7 @@ export default function EventDetail() {
       <Seo title={e.title} description={e.description?.slice(0, 155) || `${e.title}: ${eventWhen(e)}`} noindex={linkOnly || !live} />
       <section className="ev-hero">
         <div className="container ev-hero__inner">
-          {e.cover_image && <img className="ev-hero__img" src={e.cover_image} alt="" />}
+          {e.cover_image && <button type="button" className="ev-hero__imgbtn" aria-label="Open photos" onClick={() => setViewing(0)}><img className="ev-hero__img" src={e.cover_image} alt="" /></button>}
           <div className="stack" style={{ gap: '.7rem' }}>
             <span className="ev-hero__tag">{e.posted_by === 'organizer' ? 'Venue event' : 'Event'} · {isFree(e) ? 'Free' : formatPrice(e.price, e.currency)}{linkOnly ? ' · Invite only' : ''}</span>
             <h1>{e.title}</h1>
@@ -72,7 +75,7 @@ export default function EventDetail() {
           {cancelled && <p className="note"><b>This event was cancelled.</b> It no longer appears in the Feed.</p>}
           {e.status === 'rejected' && <p className="note">This event wasn’t approved, so only you and the ZaNiheza team can see it.</p>}
           <EventByline event={e} />
-          {live && <EventActions event={e} reactions={reactions} outside={type === 'outside'} />}
+          {live && <EventActions event={e} reactions={reactions} outside={type === 'outside'} groups={groups.data || []} />}
           {(e.meet_point || e.meet_at) && (
             <div className="ev-meet">
               <b>Meeting point</b>
@@ -81,7 +84,8 @@ export default function EventDetail() {
             </div>
           )}
           {e.description && <p className="lead" style={{ whiteSpace: 'pre-line' }}>{e.description}</p>}
-          {e.gallery?.length > 0 && <div className="gallery ev-gallery">{e.gallery.map((g) => <img key={g} src={g} alt={e.title} loading="lazy" />)}</div>}
+          {e.gallery?.length > 0 && <div className="gallery ev-gallery">{e.gallery.map((g, i) => <button key={g} type="button" className="gallery__btn" aria-label={`Open photo ${i + 2}`} onClick={() => setViewing(i + 1)}><img src={g} alt={e.title} loading="lazy" /></button>)}</div>}
+          {viewing !== null && <Lightbox photos={[e.cover_image, ...(e.gallery || [])].filter(Boolean)} start={viewing} onClose={() => setViewing(null)} label={e.title} />}
           {type !== 'outside' && <p className="small muted"><IconUsers /> {e.going_count || 0} going{e.capacity ? ` · ${Math.max(0, e.capacity - (e.going_count || 0))} places left` : ''}</p>}
           {type === 'outside' && (
             <div className="ev-outside">

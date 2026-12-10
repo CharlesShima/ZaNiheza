@@ -53,28 +53,45 @@ export const requestTrip = (tripId, seats, note = null) =>
   run(supabase.rpc('request_trip', { p_trip: tripId, p_seats: seats, p_note: note }));
 export const cancelMyBooking = (bookingId) => run(supabase.rpc('cancel_my_booking', { p_booking: bookingId }));
 
-// Feed posts, with each author's public card (first name, photo) and whether they host
-// `tags`: only posts in these groups. `kind`: only events or plans.
-export async function getPosts(limit = 40, { tags, kind } = {}) {
+// Feed items, newest first. Reposts and repeat shares of the same post or event collapse into one card
+// that says who shared it ("Charles and 2 others"). Each item: { ...post, member, hostOf, sharers: [{name, href}] }
+const POST_SELECT = `*, event:events!posts_event_id_fkey(${EVENT_FIELDS}), trip:trips!posts_trip_id_fkey(slug, title, town, starts_at)`;
+export async function getPosts(limit = 40, { tags, kind, id } = {}) {
   if (!isConfigured) return [];
-  let q = supabase.from('posts')
-    .select(`*, event:events!posts_event_id_fkey(${EVENT_FIELDS}), trip:trips!posts_trip_id_fkey(slug, title, town, starts_at)`)
-    .eq('status', 'published').order('created_at', { ascending: false }).limit(limit);
+  let q = supabase.from('posts').select(POST_SELECT).eq('status', 'published').order('created_at', { ascending: false }).limit(limit);
   if (tags?.length) q = q.overlaps('tags', tags);
-  if (kind) q = q.eq('kind', kind);
+  if (kind === 'event_share') q = q.not('event_id', 'is', null);
+  else if (kind) q = q.eq('kind', kind);
+  if (id) q = q.eq('id', id);
   const posts = await run(q);
-  const ids = [...new Set(posts.map((p) => p.author_id))];
-  if (!ids.length) return posts;
+  // the originals behind reposts
+  const missing = [...new Set(posts.filter((p) => p.repost_of).map((p) => p.repost_of))].filter((x) => !posts.some((p) => p.id === x));
+  const originals = missing.length ? await run(supabase.from('posts').select(POST_SELECT).eq('status', 'published').in('id', missing)).catch(() => []) : [];
+  const byId = Object.fromEntries([...posts, ...originals].map((p) => [p.id, p]));
+  const ids = [...new Set([...posts, ...originals].map((p) => p.author_id))];
+  if (!ids.length) return [];
   const [members, hosts] = await Promise.all([
     run(supabase.from('public_members').select('id, first_name, avatar_url, slug, home_city, country').in('id', ids)).catch(() => []),
     run(supabase.from('hosts').select('user_id, name, slug, photo_url, town').eq('status', 'approved').in('user_id', ids)).catch(() => []),
   ]);
   const m = Object.fromEntries(members.map((x) => [x.id, x]));
   const h = Object.fromEntries(hosts.map((x) => [x.user_id, x]));
+  const who = (uid, team) => (team ? { name: 'ZaNiheza', href: null } : h[uid] ? { name: h[uid].name, href: `/hosts/${h[uid].slug}` } : m[uid] ? { name: m[uid].first_name, href: m[uid].slug ? `/travelers/${m[uid].slug}` : null } : { name: 'A member', href: null });
   // A shared event leaves the Feed the day after it happens
   const dayAgo = Date.now() - 86400000;
   const live = (e) => e && e.status !== 'cancelled' && new Date(e.ends_at || e.starts_at).getTime() > dayAgo;
-  return posts.filter((p) => p.kind !== 'event_share' || live(p.event)).map((p) => ({ ...p, member: m[p.author_id] || null, hostOf: h[p.author_id] || null }));
+  const items = []; const seen = {};
+  posts.forEach((p) => {
+    const base = p.repost_of ? byId[p.repost_of] : p;
+    if (!base) return;
+    if (base.event_id && !live(base.event)) return;
+    const key = base.event_id ? `e:${base.event_id}` : `p:${base.id}`;
+    const sharer = p.repost_of || (seen[key] && p.id !== seen[key].id) ? who(p.author_id, p.as_team) : null;
+    if (seen[key]) { if (sharer && !seen[key].sharers.some((x) => x.name === sharer.name)) seen[key].sharers.push(sharer); return; }
+    const item = { ...base, member: m[base.author_id] || null, hostOf: h[base.author_id] || null, sharers: sharer ? [sharer] : [] };
+    seen[key] = item; items.push(item);
+  });
+  return items;
 }
 export async function createPost(userId, values) {
   const { error } = await supabase.from('posts').insert({ author_id: userId, ...values });
@@ -378,3 +395,80 @@ export async function getFollowers(userId) {
   }).filter(Boolean);
   return { people, hidden: rows.length - people.length };
 }
+
+// ---------- Posts: likes, comments, reposts ----------
+export async function getPostCounts(postIds) {
+  if (!isConfigured || !postIds?.length) return {};
+  const rows = await run(supabase.from('post_counts').select('*').in('post_id', postIds)).catch(() => []);
+  return Object.fromEntries(rows.map((r) => [r.post_id, { likes: Number(r.likes) || 0, comments: Number(r.comments) || 0, reposts: Number(r.reposts) || 0 }]));
+}
+export async function getMyPostState(postIds, userId) {
+  if (!isConfigured || !userId || !postIds?.length) return { liked: new Set(), reposted: new Set() };
+  const [likes, reposts] = await Promise.all([
+    run(supabase.from('post_likes').select('post_id').eq('user_id', userId).in('post_id', postIds)).catch(() => []),
+    run(supabase.from('posts').select('repost_of').eq('author_id', userId).in('repost_of', postIds)).catch(() => []),
+  ]);
+  return { liked: new Set(likes.map((r) => r.post_id)), reposted: new Set(reposts.map((r) => r.repost_of)) };
+}
+export async function setPostLike(postId, userId, on) {
+  const q = on ? supabase.from('post_likes').insert({ post_id: postId, user_id: userId }) : supabase.from('post_likes').delete().eq('post_id', postId).eq('user_id', userId);
+  const { error } = await q;
+  if (error && !/duplicate/.test(error.message)) throw error;
+}
+export async function setRepost(postId, userId, on) {
+  const q = on ? supabase.from('posts').insert({ author_id: userId, kind: 'repost', repost_of: postId }) : supabase.from('posts').delete().eq('author_id', userId).eq('repost_of', postId);
+  const { error } = await q;
+  if (error && !/duplicate|posts_one_repost_each/.test(error.message)) throw error;
+}
+export async function getComments(postId) {
+  const rows = await run(supabase.from('post_comments').select('id, post_id, author_id, body, created_at, status').eq('post_id', postId).order('created_at'));
+  const ids = [...new Set(rows.map((r) => r.author_id))];
+  if (!ids.length) return rows;
+  const [members, hosts] = await Promise.all([
+    run(supabase.from('public_members').select('id, first_name, avatar_url, slug').in('id', ids)).catch(() => []),
+    run(supabase.from('hosts').select('user_id, name, slug, photo_url').eq('status', 'approved').in('user_id', ids)).catch(() => []),
+  ]);
+  const m = Object.fromEntries(members.map((x) => [x.id, x]));
+  const h = Object.fromEntries(hosts.map((x) => [x.user_id, x]));
+  return rows.map((r) => {
+    const host = h[r.author_id]; const mem = m[r.author_id];
+    return { ...r, name: host?.name || mem?.first_name || 'Member', photo: host?.photo_url || mem?.avatar_url, href: host ? `/hosts/${host.slug}` : mem?.slug ? `/travelers/${mem.slug}` : null, host: !!host };
+  });
+}
+export async function addComment(postId, userId, body) {
+  const { error } = await supabase.from('post_comments').insert({ post_id: postId, author_id: userId, body });
+  if (error) throw error;
+}
+export async function deleteComment(id) {
+  const { error } = await supabase.from('post_comments').delete().eq('id', id);
+  if (error) throw error;
+}
+export const reportComment = (id) => run(supabase.rpc('report_comment', { p_comment: id }));
+export const getMyPostStats = (days = 30) => run(supabase.rpc('my_post_stats', { p_days: days }));
+
+// ---------- Saved signal and the "connect with others" pool ----------
+export async function getPoolCounts(eventIds) {
+  if (!isConfigured || !eventIds?.length) return {};
+  const rows = await run(supabase.from('event_pool_counts').select('*').in('event_id', eventIds)).catch(() => []);
+  return Object.fromEntries(rows.map((r) => [r.event_id, { saves: Number(r.saves) || 0, pool: Number(r.pool) || 0 }]));
+}
+export async function getMyPools(eventIds, userId) {
+  if (!isConfigured || !userId || !eventIds?.length) return new Set();
+  const rows = await run(supabase.from('event_interest').select('event_id').eq('user_id', userId).in('event_id', eventIds)).catch(() => []);
+  return new Set(rows.map((r) => r.event_id));
+}
+export const openPool = (eventId) => run(supabase.rpc('pool_conversation', { p_event: eventId }));
+
+// ---------- Messages ----------
+export const startDirect = (otherUserId) => run(supabase.rpc('start_direct', { p_other: otherUserId }));
+export const sendMessage = (convId, body) => run(supabase.rpc('send_message', { p_conv: convId, p_body: body }));
+export const getConversations = () => run(supabase.rpc('my_conversations'));
+export const getConversation = (convId) => run(supabase.rpc('conversation_view', { p_conv: convId }));
+export async function getUnreadMessages() {
+  if (!isConfigured) return 0;
+  return run(supabase.rpc('unread_messages')).catch(() => 0);
+}
+
+// ---------- What's new since your last visit ----------
+export const getWhatsNew = () => run(supabase.rpc('whats_new')).catch(() => null);
+export const markEventsSeen = () => run(supabase.rpc('mark_events_seen')).catch(() => {});

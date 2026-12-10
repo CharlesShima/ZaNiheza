@@ -247,12 +247,27 @@ export const CONFIGS = {
       { key: 'admin_notes', label: 'Verification notes (team only)', type: 'textarea', wide: true, help: 'Who you spoke to, registration checked, date.' },
     ],
   },
+  post_comments: {
+    table: 'post_comments', title: 'Comments', singular: 'comment', noAdd: true,
+    intro: 'Comments on Feed posts. A comment reported by 3 people is hidden until you look at it: set it back to published, or leave it hidden.',
+    columns: [
+      { key: 'created_at', label: 'Date', render: (r) => formatDate(r.created_at) },
+      { key: 'body', label: 'Comment', render: (r) => (r.body || '').slice(0, 90) },
+      { key: 'reports', label: 'Reports' },
+      { key: 'status', label: 'Status' },
+    ],
+    fields: [
+      { key: 'full', label: 'Comment', type: 'readonly', wide: true, render: (r) => r.body },
+      { key: 'reports', label: 'Times reported', type: 'readonly', render: (r) => String(r.reports || 0) },
+      { key: 'status', label: 'Status', type: 'select', options: ['published', 'hidden'] },
+    ],
+  },
   posts: {
     table: 'posts', title: 'Feed posts', singular: 'post', noAdd: true,
     intro: 'Everything posted to the Feed. Hide a post that breaks the community rules; the author can still see it.',
     columns: [
       { key: 'created_at', label: 'Date', render: (r) => formatDate(r.created_at) },
-      { key: 'kind', label: 'Type', render: (r) => ({ text: 'Post', plan: 'Plan', event_share: 'Event', trip_share: 'Trip' }[r.kind] || r.kind) },
+      { key: 'kind', label: 'Type', render: (r) => ({ text: 'Post', plan: 'Plan', event_share: 'Event', trip_share: 'Trip', repost: 'Repost' }[r.kind] || r.kind) },
       { key: 'body', label: 'Text', render: (r) => (r.body || (r.kind === 'plan' ? `Going to ${r.town}` : '')).slice(0, 80) },
       { key: 'town', label: 'Town' },
       { key: 'status', label: 'Status' },

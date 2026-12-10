@@ -4,6 +4,7 @@ import Seo from '../components/Seo';
 import { Loading, ReviewCard, Stars, TripCard } from '../components/Common';
 import FollowButton from '../components/FollowButton';
 import { FollowersCount } from '../components/Followers';
+import MessageButton from '../components/MessageButton';
 import PhotoGallery from '../components/PhotoGallery';
 import BookMeCard from '../components/BookMeCard';
 import { EventCard } from '../components/Events';
@@ -93,6 +94,7 @@ export default function HostProfile() {
           <div className="stack" style={{ gap: '.5rem', justifyItems: 'center' }}>
             {liveRates ? <a href="#book" className="btn btn--amber">Book now</a> : <a href="#trips" className="btn btn--amber">See {first}’s Trips</a>}
             <FollowButton userId={h.user_id} onChange={(d) => setDelta((x) => x + d)} />
+            <MessageButton userId={h.user_id} label={`Message ${first}`} />
             {counts.data && <FollowersCount userId={h.user_id} count={Number(counts.data.followers) + delta} />}
           </div>
         </div>

@@ -218,7 +218,7 @@ create or replace view host_bookings as
          split_part(coalesce(p.full_name, b.name, ''::text), ' '::text, 1) as first_name,
          b.event_id,
          coalesce(nullif(trim(p.full_name), ''), b.name) as full_name,
-         b.trip_id, b.event_host_id
+         b.trip_id, b.event_host_id, b.user_id
   from bookings b
   left join trips t on t.id = b.trip_id
   left join events e on e.id = b.event_id
@@ -231,7 +231,7 @@ grant select on host_bookings to authenticated;
 create or replace view organizer_bookings as
   select b.id, b.status, b.seats, b.created_at, e.id as event_id, e.title, e.starts_at,
          split_part(coalesce(p.full_name, b.name, ''::text), ' '::text, 1) as first_name,
-         coalesce(nullif(trim(p.full_name), ''), b.name) as full_name
+         coalesce(nullif(trim(p.full_name), ''), b.name) as full_name, b.user_id
   from bookings b
   join events e on e.id = b.event_id
   join organizers o on o.id = e.organizer_id

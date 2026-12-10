@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { getMyReactions, getReactionCounts, setReaction } from '../lib/api';
+import { getMyPools, getMyReactions, getPoolCounts, getReactionCounts, openPool, setInterest, setReaction } from '../lib/api';
+import { Comments, CommentIcon } from './PostActions';
 import { track } from '../lib/track';
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
@@ -13,12 +14,26 @@ export function useReactions(eventIds) {
   const key = (eventIds || []).filter(Boolean).sort().join(',');
   const [counts, setCounts] = useState({});
   const [mine, setMine] = useState({});
+  const [pools, setPools] = useState({});
+  const [myPools, setMyPools] = useState(new Set());
   useEffect(() => {
     const ids = key ? key.split(',') : [];
     if (!ids.length) return;
     getReactionCounts(ids).then(setCounts).catch(() => {});
-    if (user) getMyReactions(ids, user.id).then(setMine).catch(() => {}); else setMine({});
+    getPoolCounts(ids).then(setPools).catch(() => {});
+    if (user) { getMyReactions(ids, user.id).then(setMine).catch(() => {}); getMyPools(ids, user.id).then(setMyPools).catch(() => {}); } else setMine({});
   }, [key, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Connect with others who saved this": join the event's pool and open its group chat
+  const joinPool = useCallback(async (eventId) => {
+    if (!user) return null;
+    if (!myPools.has(eventId)) {
+      await setInterest(eventId, user.id, true);
+      setMyPools((s) => new Set(s).add(eventId));
+      setPools((p) => ({ ...p, [eventId]: { saves: 0, ...p[eventId], pool: (p[eventId]?.pool || 0) + 1 } }));
+    }
+    return openPool(eventId);
+  }, [user, myPools]);
 
   const toggle = useCallback(async (eventId, kind) => {
     if (!user) return false;
@@ -31,25 +46,38 @@ export function useReactions(eventIds) {
     return true;
   }, [user, mine]);
 
-  return { counts, mine, toggle, signedIn: !!user };
+  return { counts, mine, toggle, pools, myPools, joinPool, signedIn: !!user };
 }
 
 const Heart = ({ on }) => <svg width="20" height="20" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>;
 const Mark = ({ on }) => <svg width="20" height="20" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z" /></svg>;
 const Share = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>;
 
-// The row under an event: heart, My List, share. "I'm going" sits above it for events someone else runs.
-export default function EventActions({ event, reactions, outside, groups = 0, showGoing = true, compact = false }) {
+// The bottom of an event card or page: the saved signal, the main button, and the row of icons.
+// Three states: saved (anonymous count), connected (people who opted in chat as a group), hosted (a host's group replaces the pool).
+export default function EventActions({ event, reactions, outside, groups = [], showGoing = true, compact = false, post = null, postState = null }) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [shared, setShared] = useState('');
+  const [comments, setComments] = useState(false);
+  const [busy, setBusy] = useState(false);
   const c = reactions.counts[event.id] || { likes: 0, saves: 0, going: 0 };
   const m = reactions.mine[event.id] || new Set();
+  const pool = reactions.pools?.[event.id] || { saves: 0, pool: 0 };
+  const inPool = reactions.myPools?.has(event.id);
   const past = event.starts_at && new Date(event.ends_at || event.starts_at) < new Date(Date.now() - 3 * 3600000);
+  const host = groups.find((g) => g.host)?.host;
+  const signIn = () => navigate(`/join?next=${encodeURIComponent(pathname + search)}`);
   const tap = (kind) => async () => {
-    if (!reactions.signedIn) { navigate(`/join?next=${encodeURIComponent(pathname + search)}`); return; }
+    if (!reactions.signedIn) { signIn(); return; }
     await reactions.toggle(event.id, kind);
   };
+  async function connect() {
+    if (!reactions.signedIn) { signIn(); return; }
+    setBusy(true);
+    try { const cid = await reactions.joinPool(event.id); if (cid) navigate(`/messages/${cid}`); } catch { /* try again */ }
+    setBusy(false);
+  }
   async function share() {
     const url = `${SITE}/events/${event.slug}`;
     track('share', 'event', event.id);
@@ -59,11 +87,25 @@ export default function EventActions({ event, reactions, outside, groups = 0, sh
     } catch { /* cancelled */ }
   }
   const going = m.has('going');
+  const saves = Math.max(c.saves || 0, pool.saves || 0);
+  const pc = post && postState ? postState.counts[post.id] || { comments: 0 } : null;
   return (
     <div className={`ev-act${compact ? ' ev-act--compact' : ''}`}>
-      {outside && showGoing && !past && (
+      {(saves >= 2 || host) && (
+        <div className="ev-act__signal">
+          {saves >= 2 && <span>{saves} travellers saved this</span>}
+          {host && <Link className="ev-act__hosted" to={`/events/${event.slug}#go-together`}>Hosted by {host.name?.split(' ')[0]}</Link>}
+        </div>
+      )}
+      {!past && host && outside && <Link className="btn btn--amber btn--block ev-act__go" to={`/events/${event.slug}#go-together`}>Join {host.name?.split(' ')[0]}’s group</Link>}
+      {!past && !host && outside && showGoing && (
         <button type="button" className={going ? 'btn btn--outline btn--block ev-act__go is-on' : 'btn btn--amber btn--block ev-act__go'} aria-pressed={going} onClick={tap('going')}>
           {going ? 'You’re going ✓' : 'I’m going'}
+        </button>
+      )}
+      {!past && !host && outside && (m.has('save') || inPool || pool.pool > 0) && (
+        <button type="button" className="ev-act__pool" onClick={connect} disabled={busy}>
+          {inPool ? `Open the group chat${pool.pool > 1 ? ` (${pool.pool} people)` : ''}` : `Connect with others who saved this${pool.pool ? ` · ${pool.pool} in` : ''}`}
         </button>
       )}
       <div className="ev-act__row">
@@ -73,10 +115,12 @@ export default function EventActions({ event, reactions, outside, groups = 0, sh
         <button type="button" className={`ev-act__btn${m.has('save') ? ' is-saved' : ''}`} aria-pressed={m.has('save')} onClick={tap('save')}>
           <Mark on={m.has('save')} /><span>{m.has('save') ? 'In My List' : 'My List'}</span>
         </button>
+        {post && pc && <button type="button" className="ev-act__btn" aria-expanded={comments} aria-label="Comments" onClick={() => setComments((o) => !o)}><CommentIcon /><span>{pc.comments || ''}</span></button>}
         <button type="button" className="ev-act__btn" aria-label="Share" onClick={share}><Share /><span>{shared}</span></button>
         <span className="ev-act__count">{outside && c.going ? `${c.going} going` : ''}</span>
-        {outside && !past && <Link className="ev-act__gt" to={`/events/${event.slug}#go-together`}>{groups ? `Go together · ${groups}` : 'Go together'}</Link>}
+        {outside && !past && !host && <Link className="ev-act__gt" to={`/events/${event.slug}#go-together`}>Go together</Link>}
       </div>
+      {comments && post && <Comments postId={post.id} postAuthor={post.author_id} onCount={(d) => postState.bump(post.id, 'comments', d)} />}
     </div>
   );
 }

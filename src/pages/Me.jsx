@@ -323,6 +323,7 @@ export default function Me() {
     { key: 'matches', label: 'Matched for you', icon: <IconSparkle /> },
     { key: 'bookings', label: 'My bookings', icon: <IconTicket /> },
     { key: 'mylist', label: 'My List', icon: <IconTicket />, to: '/feed?g=mylist' },
+    { key: 'messages', label: 'Messages', icon: <IconSparkle />, to: '/messages' },
     { key: 'notifications', label: 'Notifications', icon: <IconSparkle />, to: '/notifications' },
     { key: 'followers', label: 'Followers', icon: <IconUser /> },
     { key: 'profile', label: 'Edit my profile', icon: <IconUser /> },

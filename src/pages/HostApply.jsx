@@ -12,6 +12,7 @@ import GalleryField from '../components/GalleryField';
 import PhotosField from '../components/PhotosField';
 import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
 import HostStats from '../components/HostStats';
+import MessageButton from '../components/MessageButton';
 import { HostRule, HostSteps } from '../components/Sections';
 import { useAuth } from '../lib/auth';
 import { setMode } from '../lib/mode';
@@ -520,12 +521,13 @@ function Joiners({ list, title, onChanged }) {
         {list.map((b) => (
           <li key={b.id}>
             <span>{b.full_name || b.first_name || 'Traveler'}{b.seats > 1 ? ` + ${b.seats - 1}` : ''} <span className="muted">· {{ going: 'going', requested: 'requested', confirmed: 'confirmed', paid: 'paid' }[b.status] || b.status}</span></span>
+            <MessageButton userId={b.user_id} className="link-btn small" />
             {b.status !== 'paid' && <ConfirmButton question={`Remove ${(b.full_name || b.first_name || 'this person').split(' ')[0]}? They’ll see their place was cancelled.`} yes="Remove" no="Keep" onConfirm={() => remove(b.id)}>Remove</ConfirmButton>}
           </li>
         ))}
       </ul>
       {err && <p className="form-error" role="alert">{err}</p>}
-      <p className="small muted" style={{ margin: 0 }}>Messages inside ZaNiheza are coming next. Phone numbers stay private.</p>
+      <p className="small muted" style={{ margin: 0 }}>Message people here on ZaNiheza. Phone numbers stay private.</p>
     </details>
   );
 }
@@ -670,7 +672,7 @@ function HostBookings() {
       {data.map((b) => (
         <li key={b.id}>
           <span><strong>{b.full_name || b.first_name || 'Traveler'}</strong>, {b.seats} {b.seats > 1 ? 'people' : 'person'}<br /><span className="small">{kind[b.kind]}: {b.title}{b.hours ? ` (${b.hours} h)` : ''}, {formatDate(b.happens_at, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
-          <span className={`status-pill ${b.status === 'paid' || b.status === 'going' ? 'status-pill--live' : ''}`}>{st[b.status] || b.status}</span>
+          <span className="row-actions"><MessageButton userId={b.user_id} /><span className={`status-pill ${b.status === 'paid' || b.status === 'going' ? 'status-pill--live' : ''}`}>{st[b.status] || b.status}</span></span>
         </li>
       ))}
     </ul>
@@ -753,6 +755,7 @@ export default function HostApply() {
     { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
     { key: 'verification', label: 'Verification', icon: <IconStar /> },
     { key: 'profile', label: 'Host profile', icon: <IconUser /> },
+    { key: 'messages', label: 'Messages', icon: <IconUsers />, to: '/messages' },
     { key: 'notifications', label: 'Notifications', icon: <IconStar />, to: '/notifications' },
     { key: 'followers', label: 'Followers', icon: <IconUsers />, to: '/me?tab=followers' },
     host.slug && host.status === 'approved' && { key: 'page', label: 'See my public page', icon: <IconUser />, to: `/hosts/${host.slug}` },

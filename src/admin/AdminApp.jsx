@@ -72,6 +72,7 @@ function Layout() {
           {link('/admin/bookings', 'Bookings')}
           {link('/admin/trip_private', 'Trip chat links')}
           {link('/admin/posts', 'Feed posts')}
+          {link('/admin/post_comments', 'Comments')}
           {link('/admin/reviews', 'Reviews')}
           {link('/admin/faqs', 'FAQ')}
           {link('/admin/groups', 'Feed groups')}
@@ -107,7 +108,7 @@ export default function AdminApp() {
         <Route path="id-checks" element={<IdChecks />} />
         <Route path="travelers" element={<Travelers />} />
         <Route path="analytics" element={<Analytics />} />
-        {['trips', 'events', 'host_rates', 'posts', 'organizers', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
+        {['trips', 'events', 'host_rates', 'posts', 'post_comments', 'organizers', 'bookings', 'hosts', 'travelers', 'trip_private', 'stories', 'reviews', 'faqs', 'packages', 'departures', 'experiences', 'hotels', 'cars', 'attractions'].map((k) => (
           <Route key={k} path={k} element={<CrudManager key={k} config={CONFIGS[k]} />} />
         ))}
         <Route path="settings" element={<RequireStaff adminOnly><Settings /></RequireStaff>} />

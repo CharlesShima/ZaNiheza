@@ -35,6 +35,8 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [made, setMade] = useState(null);
+  // The same event is already listed (same name, same day, same town): send them to it instead
+  const [dupe, setDupe] = useState(null);
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
   const ev = (k) => (e) => set(k)(e.target.value);
   const link = v.visibility === 'link';
@@ -98,8 +100,24 @@ export default function EventForm({ poster, verified, defaultTown, defaultCurren
       }
       setMade(row); setV({ ...BLANK, currency: v.currency, town: v.town }); onCreated?.(row);
       window.scrollTo(0, 0);
-    } catch (err) { setMsg(`Not saved: ${err.message}`); }
+    } catch (err) {
+      const twin = /already_listed:([\w-]+)/.exec(err.message || '');
+      if (twin) setDupe(twin[1]); else setMsg(`Not saved: ${err.message}`);
+    }
     setBusy(false);
+  }
+
+  if (dupe) {
+    return (
+      <div className="card stack">
+        <h2 className="h3" style={{ margin: 0 }}>This event is already on ZaNiheza</h2>
+        <p className="muted" style={{ margin: 0 }}>Someone listed it first, so there’s one page for everyone. {poster.posted_by === 'host' ? 'You can take travelers to it as a Go together group: your name, your meeting point, your price.' : 'If it’s yours, email muraho@zaniheza.com and we’ll move it to your account.'}</p>
+        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <Link className="btn btn--amber btn--small" to={`/events/${dupe}${poster.posted_by === 'host' ? '#go-together' : ''}`}>{poster.posted_by === 'host' ? 'Take travelers to it' : 'See the event'}</Link>
+          <button type="button" className="btn btn--text" onClick={() => setDupe(null)}>It’s a different event</button>
+        </div>
+      </div>
+    );
   }
 
   if (made) {

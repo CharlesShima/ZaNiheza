@@ -8,6 +8,8 @@ import { IconPin } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
 import { createPost, deletePost, getEvents, getGoGroups, getGroups, getMyGroups, getMyList, getPosts, joinGroups, leaveGroup } from '../lib/api';
 import { useReactions } from '../components/EventActions';
+import Carousel from '../components/Carousel';
+import PostActions, { usePostState } from '../components/PostActions';
 import { useAuth } from '../lib/auth';
 import { uploadImage } from '../lib/supabase';
 import { TOWNS } from '../lib/content';
@@ -126,7 +128,7 @@ function Composer({ groups, defaultTag, onPosted, onClose }) {
   );
 }
 
-function Author({ post }) {
+function Author({ post, shared = false }) {
   if (post.as_team) {
     return (
       <div className="feed-author">
@@ -146,23 +148,34 @@ function Author({ post }) {
     <div className="feed-author">
       {href ? <Link to={href} aria-hidden="true" tabIndex={-1}>{face}</Link> : face}
       <span>
-        <span className="feed-author__name"><b>{href ? <Link to={href}>{name}</Link> : name}</b>{h ? <span className="ev-badge ev-badge--host">Host</span> : <span className="ev-badge">Traveler</span>}</span>
+        <span className="feed-author__name"><b>{href ? <Link to={href}>{name}</Link> : name}</b>{shared ? <span className="feed-author__did">shared an event</span> : h ? <span className="ev-badge ev-badge--host">Host</span> : <span className="ev-badge">Traveler</span>}</span>
         <span className="small muted">{[where, ago(post.created_at)].filter(Boolean).join(' · ')}</span>
       </span>
     </div>
   );
 }
 
-function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted, reactions, goGroups }) {
+// "Reposted by Ana" / "Ana and 2 others shared this"
+function Sharers({ list }) {
+  if (!list?.length) return null;
+  const first = list[0];
+  const name = first.href ? <Link to={first.href}>{first.name}</Link> : first.name;
+  return <p className="feed-sharers"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></svg>{name}{list.length > 1 ? ` and ${list.length - 1} other${list.length > 2 ? 's' : ''}` : ''} shared this</p>;
+}
+
+function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted, reactions, goGroups, postState, highlight }) {
   async function remove() {
     await deletePost(post.id);
     onDeleted();
   }
   const photos = post.photos || [];
+  const ev = post.event_id ? post.event : null;
   return (
-    <article className="feed-post">
+    <article className={`feed-post${highlight ? ' is-highlight' : ''}`} id={`post-${post.id}`}>
+      <Sharers list={post.sharers} />
       <div className="feed-post__head">
-        <Author post={post} />
+        <Author post={post} shared={!!ev} />
+        {ev && ev.runner_type === 'outside' && <span className="ev-badge">Shared event</span>}
         {(mine || canRemove) && <ConfirmButton question="Delete this post?" yes="Delete" onConfirm={remove}>Delete</ConfirmButton>}
       </div>
       {post.kind === 'plan' && (
@@ -173,16 +186,13 @@ function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted, reaction
         </div>
       )}
       {post.body && <p className="feed-post__body">{post.body}</p>}
-      {photos.length > 0 && (
-        <div className={`feed-photos feed-photos--${Math.min(photos.length, 4)}`}>
-          {photos.map((url) => <img key={url} src={url} alt="" loading="lazy" />)}
-        </div>
-      )}
-      {post.kind === 'event_share' && post.event && <EventCard event={post.event} reactions={reactions} groups={goGroups?.[post.event.id] || []} source="feed" />}
+      {photos.length > 0 && <Carousel photos={photos} label="Post photos" />}
+      {ev && <EventCard event={ev} reactions={reactions} groups={goGroups?.[ev.id] || []} source="feed" variant="feed" post={post} postState={postState} />}
       {post.kind === 'trip_share' && post.trip && <Link className="chip" to={`/trips/${post.trip.slug}`}>Trip: {post.trip.title}</Link>}
       {(post.tags || []).length > 0 && (
         <div className="feed-tags">{post.tags.map((t) => <button key={t} type="button" onClick={() => onTag(t)}>#{groupName(t)}</button>)}</div>
       )}
+      {!ev && <PostActions post={post} state={postState} mine={mine} />}
     </article>
   );
 }
@@ -202,8 +212,12 @@ export default function Feed() {
   const myList = filter === 'mylist';
   const posts = useAsync(() => (myList ? Promise.resolve([]) : getPosts(60, opts)), [tick, filter, myGroups.join()]);
   const saved = useAsync(() => (myList && user ? getMyList(user.id) : Promise.resolve([])), [filter, user?.id]);
-  const eventIds = [...(posts.data || []).map((p) => p.event?.id), ...(saved.data || []).map((e) => e.id)].filter(Boolean);
+  const focusId = params.get('post');
+  const focus = useAsync(() => (focusId ? getPosts(1, { id: focusId }).then((r) => r[0] || null).catch(() => null) : Promise.resolve(null)), [focusId]);
+  const eventIds = [...(posts.data || []).map((p) => p.event?.id), ...(saved.data || []).map((e) => e.id), focus.data?.event?.id].filter(Boolean);
   const reactions = useReactions(eventIds);
+  const postIds = [...(posts.data || []).map((p) => p.id), focus.data?.id].filter(Boolean);
+  const postState = usePostState(postIds);
   const goGroups = useAsync(() => getGoGroups(eventIds).catch(() => ({})), [eventIds.join()]);
   const events = useAsync(() => getEvents({ limit: 5 }), []);
   const refresh = () => setTick((t) => t + 1);
@@ -247,11 +261,12 @@ export default function Feed() {
                 <button type="button" className={joined ? 'btn btn--outline btn--small' : 'btn btn--amber btn--small'} aria-pressed={joined} onClick={toggleJoin}>{joined ? 'Joined' : 'Join'}</button>
               </div>
             )}
+            {focus.data && !myList && <PostCard post={focus.data} highlight mine={user?.id === focus.data.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} postState={postState} />}
             {myList ? (saved.loading ? <Loading /> : (saved.data || []).length ? (saved.data || []).map((e) => {
               const past = new Date(e.ends_at || e.starts_at).getTime() < Date.now() - 86400000;
               return <div key={e.id} className={past || e.status === 'cancelled' ? 'feed-saved is-past' : 'feed-saved'}>{(past || e.status === 'cancelled') && <span className="feed-saved__tag">{e.status === 'cancelled' ? 'Cancelled' : 'Past'}</span>}<EventCard event={e} reactions={reactions} groups={goGroups.data?.[e.id] || []} source="my_list" /></div>;
             }) : <div className="empty"><strong>Your list is empty</strong>Tap My List on any event to keep it here. Only you can see your list.</div>) : posts.loading ? <Loading /> : (posts.data || []).length
-              ? (user ? posts.data : posts.data.slice(0, PREVIEW)).map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} />)
+              ? (user ? posts.data : posts.data.slice(0, PREVIEW)).filter((p) => p.id !== focus.data?.id).map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} postState={postState} />)
               : <div className="empty"><strong>{group ? `Nothing in #${group.name} yet` : 'Nothing here yet'}</strong></div>}
             {!user && !posts.loading && !myList && (
               <div className="feed-gate">

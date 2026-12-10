@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Loading } from './Common';
 import { DailyBars, Funnel, RangePicker, RankBars, Tiles, money, sourceName } from './Analytics';
 import { useAsync } from '../lib/useAsync';
-import { getHostAnalytics } from '../lib/api';
+import { getHostAnalytics, getMyPostStats } from '../lib/api';
 import { formatDate } from '../lib/format';
 
 const sum = (...xs) => xs.reduce((s, x) => s + (Number(x) || 0), 0);
@@ -13,6 +13,7 @@ const KIND = { trip: 'Trip', event: 'Event', group: 'Group you lead' };
 export default function HostStats({ hostId = null }) {
   const [days, setDays] = useState(30);
   const { data, loading, error } = useAsync(() => getHostAnalytics(days, hostId), [days, hostId]);
+  const posts = useAsync(() => (hostId ? Promise.resolve(null) : getMyPostStats(days).catch(() => null)), [days, hostId]);
   if (loading && !data) return <Loading />;
   if (error) return <p className="note">Stats appear once the latest update is installed. ({error.message})</p>;
   const d = data || {};
@@ -36,6 +37,7 @@ export default function HostStats({ hostId = null }) {
         { label: 'people booked', value: sum(booked.trip, booked.event, booked.go_together, booked.host_time) },
         { label: 'followers', value: Number(d.followers) || 0, note: d.new_followers ? `+${d.new_followers} in this period` : null },
         { label: 'earned (paid bookings)', value: money(d.earned) },
+        posts.data && { label: 'likes · comments · reposts on your posts', value: `${posts.data.likes} · ${posts.data.comments} · ${posts.data.reposts}` },
       ]} />
       <section className="card stack">
         <h3 style={{ margin: 0 }}>Views per day</h3>

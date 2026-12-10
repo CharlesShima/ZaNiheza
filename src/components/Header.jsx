@@ -5,14 +5,33 @@ import Social from './Social';
 import { useAuth } from '../lib/auth';
 import { useMode } from '../lib/mode';
 import OrgLink from './OrgLink';
-import { getUnreadCount } from '../lib/api';
+import { getUnreadCount, getUnreadMessages, getWhatsNew } from '../lib/api';
+
+// Messages: how many unread, checked on every page change
+function MessagesLink() {
+  const { pathname } = useLocation();
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const load = () => getUnreadMessages().then((x) => setN(Number(x) || 0)).catch(() => {});
+    load();
+    window.addEventListener('zn-notifications', load);
+    return () => window.removeEventListener('zn-notifications', load);
+  }, [pathname]);
+  return (
+    <Link to="/messages" className="bell" aria-label={n ? `Messages, ${n} unread` : 'Messages'}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
+      {n > 0 && <span className="bell__n">{n > 9 ? '9+' : n}</span>}
+    </Link>
+  );
+}
 
 // The bell: how many notifications are unread, checked on every page change
 function NotificationBell({ userId }) {
   const { pathname } = useLocation();
   const [n, setN] = useState(0);
   useEffect(() => {
-    const load = () => getUnreadCount(userId).then(setN).catch(() => {});
+    // unread notifications, plus one for "new events since your last visit"
+    const load = () => Promise.all([getUnreadCount(userId), getWhatsNew()]).then(([u, w]) => setN(u + (w?.count > 0 ? 1 : 0))).catch(() => {});
     load();
     window.addEventListener('zn-notifications', load);
     return () => window.removeEventListener('zn-notifications', load);
@@ -56,6 +75,7 @@ export default function Header() {
             ? <NavLink to={dashTo} className={`nav-join${inDash ? ' active' : ''}`}>Dashboard</NavLink>
             : <NavLink to="/join" className="nav-login nav-signin">Join free</NavLink>}
           {isStaff && <NavLink to="/admin" className="nav-admin">Admin</NavLink>}
+          {user && <MessagesLink />}
           {user && <NotificationBell userId={user.id} />}
           <button type="button" className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(true)}><MenuIcon /></button>
         </nav>

@@ -10,6 +10,7 @@ import AuthPanel from '../../components/AuthPanel';
 import { orgPath } from '../../lib/organizerSite';
 import { cancelEvent, deleteMyEvent, getMyOrganizer, getOrganizerAnalytics, getOrganizerBookings, getOrganizerEvents, removeJoiner, saveOrganizer } from '../../lib/api';
 import OrgStats from '../../components/OrgStats';
+import MessageButton from '../../components/MessageButton';
 import { formatDate, formatPrice, formatTime, initials } from '../../lib/format';
 import { ORG_TYPES } from './OrgJoin';
 
@@ -169,6 +170,7 @@ export default function OrgDashboard() {
                       <span><strong>{g.full_name || g.first_name || 'Traveler'}</strong>, {g.seats} {g.seats > 1 ? 'people' : 'person'}<br /><span className="small">{g.title}, {formatDate(g.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
                       <span className="row-actions">
                         <span className={`status-pill ${g.status === 'paid' || g.status === 'going' ? 'status-pill--live' : ''}`}>{{ requested: 'Requested', confirmed: 'Confirmed', going: 'Going', paid: 'Paid', refunded: 'Refunded' }[g.status] || g.status}</span>
+                        <MessageButton userId={g.user_id} />
                         {['going', 'requested', 'confirmed'].includes(g.status) && new Date(g.starts_at) > new Date() && <ConfirmButton question={`Remove ${(g.full_name || g.first_name || 'this guest').split(' ')[0]} from the list?`} yes="Remove" no="Keep" onConfirm={() => removeGuest(g.id)}>Remove</ConfirmButton>}
                       </span>
                     </li>

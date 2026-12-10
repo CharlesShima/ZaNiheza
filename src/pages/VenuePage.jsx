@@ -7,6 +7,7 @@ import { useAsync } from '../lib/useAsync';
 import { getOrganizer, getOrganizerEvents } from '../lib/api';
 import { initials } from '../lib/format';
 import { useView } from '../lib/track';
+import MessageButton from '../components/MessageButton';
 import { ORG_TYPES } from './organizers/OrgJoin';
 import NotFound from './NotFound';
 
@@ -30,6 +31,7 @@ export default function VenuePage() {
             <span className="ev-badge ev-badge--venue" style={{ marginLeft: 0 }}>Venue</span>
             <h1>{o.name}</h1>
             <p>{[type, o.address, o.town].filter(Boolean).join(' · ')}</p>
+            <MessageButton userId={o.owner_id} label="Message the venue" className="btn btn--amber btn--small" />
           </div>
         </div>
       </section>

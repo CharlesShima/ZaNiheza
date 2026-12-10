@@ -62,33 +62,38 @@ export function EventByline({ event, small = false }) {
   );
 }
 
-export function EventCard({ event, token, groups = [], reactions, source }) {
+export function EventCard({ event, token, groups = [], reactions, source, variant, post, postState }) {
+  const feed = variant === 'feed';
   const free = isFree(event);
   const outside = eventType(event) === 'outside';
   const left = event.capacity && !outside ? Math.max(0, event.capacity - (event.going_count || 0)) : null;
   const seen = useSeen('event', event.id, source);
   return (
-    <article className="ev-card" ref={seen}>
+    <article className={feed ? 'ev-card ev-card--feed' : 'ev-card'} ref={seen}>
       <Link to={eventHref(event, token)} className="ev-card__img" aria-hidden="true" tabIndex={-1}>
+        {event.cover_image && feed && <span className="ev-card__bg" style={{ backgroundImage: `url("${event.cover_image}")` }} />}
         {event.cover_image ? <img src={event.cover_image} alt="" loading="lazy" /> : <span className="ev-card__date"><b>{dayNum(event.starts_at)}</b>{formatDate(event.starts_at, { month: 'short' })}</span>}
       </Link>
       <div className="ev-card__body">
         <span className="ev-card__kicker">{event.is_featured && <span className="ev-feat">Featured</span>}{outside ? 'Shared event' : event.posted_by === 'organizer' ? 'Venue event' : 'Event'} · {free ? (event.ticket_url ? 'Tickets from organizer' : 'Free entry') : formatPrice(event.price, event.currency)}</span>
         <h3><Link to={eventHref(event, token)}>{event.title}</Link></h3>
         <p className="ev-card__meta"><IconCalendar />{eventWhen(event)}{event.place || event.town ? <> · <IconPin />{event.place || event.town}</> : null}</p>
-        {outside && <p className="ev-card__via small">By {runnerName(event)}{event.ticket_url ? <> · <a href={event.ticket_url} target="_blank" rel="noreferrer" onClick={() => track('ticket_click', 'event', event.id)}>tickets</a></> : null}</p>}
-        {groups.length > 0 && (
+        {(outside || feed) && <p className="ev-card__via small">By {runnerName(event)}{event.ticket_url ? <> · <a href={event.ticket_url} target="_blank" rel="noreferrer" onClick={() => track('ticket_click', 'event', event.id)}>tickets</a></> : null}</p>}
+        {groups.length > 0 && !feed && (
           <p className="ev-card__groups">
             {groups.slice(0, 2).map((g) => <span key={g.id}>Go with <b>{g.host?.name?.split(' ')[0] || 'a host'}</b> · {Number(g.price) > 0 ? formatPrice(g.price, g.currency) : 'Free'}</span>)}
             {groups.length > 2 && <span>+{groups.length - 2} more</span>}
           </p>
         )}
-        <div className="ev-card__foot">
-          <EventByline event={event} small />
-          {!outside && <span className="small">{event.going_count || 0} going{left !== null ? ` · ${left} left` : ''}</span>}
-        </div>
+        {!feed && (
+          <div className="ev-card__foot">
+            <EventByline event={event} small />
+            {!outside && <span className="small">{event.going_count || 0} going{left !== null ? ` · ${left} left` : ''}</span>}
+          </div>
+        )}
+        {feed && !outside && <span className="small muted">{event.going_count || 0} going{left !== null ? ` · ${left} places left` : ''}</span>}
         {(!reactions || !outside) && <Link className="btn btn--amber btn--small" to={eventHref(event, token)}>{event.status === 'cancelled' ? 'Cancelled' : 'See event'}</Link>}
-        {reactions && <EventActions event={event} reactions={reactions} outside={outside} groups={groups.length} compact />}
+        {reactions && <EventActions event={event} reactions={reactions} outside={outside} groups={groups} compact post={post} postState={postState} />}
       </div>
     </article>
   );

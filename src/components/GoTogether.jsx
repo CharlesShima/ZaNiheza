@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { cancelMyBooking, getGoGroups, getInterest, getMyGroupBookings, getMyOffer, joinGroup, offerGroup, setInterest, stopGroup } from '../lib/api';
+import { cancelMyBooking, getGoGroups, getInterest, getMyGroupBookings, getMyOffer, joinGroup, offerGroup, openPool, setInterest, stopGroup } from '../lib/api';
 import { formatPrice, formatTime, fromKigali, initials, kigaliInput } from '../lib/format';
 import { CURRENCIES } from './EventForm';
 import ConfirmButton from './ConfirmButton';
@@ -95,9 +95,11 @@ export default function GoTogether({ event, outside }) {
     setBusy('');
   }
   async function leave(b) { await cancelMyBooking(b.id); refresh(); }
-  async function toggleInterest() {
+  const navigate = useNavigate();
+  // Opt in to the pool of people who'd like to go together, and open its group chat
+  async function connect() {
     setErr('');
-    try { await setInterest(event.id, user.id, !interest.mine); refresh(); } catch (x) { setErr(x.message); }
+    try { if (!interest.mine) await setInterest(event.id, user.id, true); navigate(`/messages/${await openPool(event.id)}`); } catch (x) { setErr(x.message); }
   }
 
   if (groups === null) return null;
@@ -146,9 +148,10 @@ export default function GoTogether({ event, outside }) {
 
       {!others.length && !offer && !started && (
         <div className="gt-empty">
-          <p style={{ margin: 0 }}><b>No host is leading a group yet.</b>{interest.people ? ` ${interest.people} ${interest.people === 1 ? 'person would' : 'people would'} like company.` : ''}</p>
-          {user && !verifiedHost && <button type="button" className={interest.mine ? 'btn btn--outline btn--small' : 'btn btn--amber btn--small'} onClick={toggleInterest}>{interest.mine ? 'Hosts know you’d like company ✓' : 'Let hosts know I’d like company'}</button>}
-          {!user && <Link className="btn btn--outline btn--small" to={joinHref}>Join free to ask for company</Link>}
+          <p style={{ margin: 0 }}><b>No host is leading a group yet.</b>{interest.people ? ` ${interest.people} ${interest.people === 1 ? 'person wants' : 'people want'} to go together.` : ''}</p>
+          {user && !verifiedHost && <button type="button" className={interest.mine ? 'btn btn--outline btn--small' : 'btn btn--amber btn--small'} onClick={connect}>{interest.mine ? 'Open the group chat' : 'Connect with others going'}</button>}
+          {!user && <Link className="btn btn--outline btn--small" to={joinHref}>Join free to connect with others</Link>}
+          <span className="small muted">Names show once 2 people join. If a host picks this event up, you’ll be told and can join their group.</span>
         </div>
       )}
 
