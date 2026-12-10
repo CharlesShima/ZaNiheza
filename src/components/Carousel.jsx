@@ -3,22 +3,30 @@ import { Lightbox } from './PhotoGallery';
 
 // Photos in a post, one at a time: swipe (or tap the arrows) to see the next one. Each photo shows whole,
 // so posters are never cropped; a soft blurred copy fills the space around it. Tap to open full screen.
+// No gliding: the photo swaps in place with a quick fade, the same as the People cards.
 export default function Carousel({ photos = [], label = 'Photos' }) {
-  const ref = useRef(null);
   const [i, setI] = useState(0);
   const [open, setOpen] = useState(null);
+  const touchX = useRef(null);
   if (!photos.length) return null;
-  const go = (k) => { const el = ref.current; if (el) el.scrollTo({ left: k * el.clientWidth, behavior: 'smooth' }); };
-  const onScroll = () => { const el = ref.current; if (el) setI(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); };
+  const go = (k) => setI(Math.max(0, Math.min(photos.length - 1, k)));
+  const onTouchStart = (e) => { touchX.current = e.touches[0].clientX; };
+  const onTouchEnd = (e) => {
+    if (touchX.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchX.current;
+    touchX.current = null;
+    if (Math.abs(dx) < 50) return;
+    if (dx < 0) go(i + 1);
+    else go(i - 1);
+  };
+  const url = photos[i];
   return (
     <div className="carousel" aria-roledescription="carousel" aria-label={label}>
-      <div className="carousel__track" ref={ref} onScroll={onScroll}>
-        {photos.map((url, k) => (
-          <button key={url} type="button" className="carousel__slide" aria-label={`Open photo ${k + 1} of ${photos.length}`} onClick={() => setOpen(k)}>
-            <span className="carousel__bg" style={{ backgroundImage: `url("${url}")` }} aria-hidden="true" />
-            <img src={url} alt="" loading={k ? 'lazy' : 'eager'} />
-          </button>
-        ))}
+      <div className="carousel__track" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <button key={url} type="button" className="carousel__slide" aria-label={`Open photo ${i + 1} of ${photos.length}`} onClick={() => setOpen(i)}>
+          <span className="carousel__bg" style={{ backgroundImage: `url("${url}")` }} aria-hidden="true" />
+          <img src={url} alt="" loading="eager" />
+        </button>
       </div>
       {photos.length > 1 && (
         <>
