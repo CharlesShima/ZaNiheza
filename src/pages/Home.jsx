@@ -96,7 +96,7 @@ export default function Home() {
     ...[...(hosts.data || [])].reverse().filter((h) => h.photo_url).slice(0, 2)
       .map((h) => ({ key: `h${h.id}`, name: h.name.split(' ')[0], photo: h.photo_url, role: 'Host', place: hostPlace(h), href: `/hosts/${h.slug || h.id}` })),
     ...(members.data || []).filter((m) => m.avatar_url && !hostUsers.has(m.id)).slice(0, 2)
-      .map((m) => ({ key: `m${m.id}`, name: m.first_name, photo: m.avatar_url, role: 'Traveler', place: m.home_city || m.country || 'Traveler', href: m.slug ? `/travelers/${m.slug}` : '/community' })),
+      .map((m) => ({ key: `m${m.id}`, name: m.first_name, photo: m.avatar_url, role: 'Traveler', place: m.home_city || m.country || 'Traveler', href: m.slug ? `/travelers/${m.slug}` : '/people' })),
   ];
   // Community section animation: reveal on scroll, rotating host spotlight
   const communityRef = useRef(null);
@@ -214,7 +214,7 @@ export default function Home() {
                     ))}
                   </ul>
                 ) : <p>New hosts and travelers appear here as they join.</p>}
-                <Link to="/community" className="btn btn--amber btn--block btn--shine">Swipe through People</Link>
+                <Link to="/people" className="btn btn--amber btn--block btn--shine">Swipe through People</Link>
               </div>
             </div>
           </div>

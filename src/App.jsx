@@ -11,6 +11,7 @@ import TripDetail from './pages/TripDetail';
 import Hosts from './pages/Hosts';
 import HostProfile from './pages/HostProfile';
 import Community from './pages/Community';
+import Communities from './pages/Communities';
 import CommunityPage from './pages/CommunityPage';
 import TravelerProfile from './pages/TravelerProfile';
 import SignIn from './pages/SignIn';
@@ -94,7 +95,9 @@ export default function App() {
         <Route path="trips/:slug" element={<TripDetail />} />
         <Route path="hosts" element={<Hosts />} />
         <Route path="hosts/:slug" element={<HostProfile />} />
-        <Route path="community" element={<Community />} />
+        <Route path="people" element={<Community />} />
+        <Route path="community" element={<Navigate to="/people" replace />} />
+        <Route path="communities" element={<Communities />} />
         <Route path="communities/:group" element={<CommunityPage />} />
         <Route path="travelers/:slug" element={<TravelerProfile />} />
         <Route path="join" element={<SignIn />} />

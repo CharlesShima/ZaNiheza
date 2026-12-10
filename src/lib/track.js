@@ -29,7 +29,7 @@ function previousPage() {
 }
 const PAGES = [
   [/^\/$/, 'home'], [/^\/feed/, 'feed'], [/^\/events\/?$/, 'events'], [/^\/events\//, 'event_page'], [/^\/hosts\/./, 'host_page'],
-  [/^\/venues\//, 'venue_page'], [/^\/trips/, 'trips'], [/^\/me/, 'my_list'], [/^\/travelers\//, 'member_page'], [/^\/community/, 'community'],
+  [/^\/venues\//, 'venue_page'], [/^\/trips/, 'trips'], [/^\/me/, 'my_list'], [/^\/travelers\//, 'member_page'], [/^\/people/, 'community'], [/^\/communities/, 'community'],
 ];
 function where() {
   const p = previousPage();

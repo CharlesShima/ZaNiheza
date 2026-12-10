@@ -248,7 +248,7 @@ function Overview({ matches, bookings, go, hostMatches, ai }) {
         <div className="card">
           <h2 style={{ fontSize: '1.3rem' }}>People</h2>
           <p className="muted">Meet members, follow hosts, and see what’s on in the Feed.</p>
-          <Link className="btn btn--outline btn--small" to="/community">See the people</Link>
+          <Link className="btn btn--outline btn--small" to="/people">See the people</Link>
         </div>
       </div>
       <div>

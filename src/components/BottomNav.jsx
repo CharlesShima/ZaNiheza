@@ -12,7 +12,7 @@ const IconPlus = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="non
 export default function BottomNav() {
   const { user, host } = useAuth();
   const mode = useMode();
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search } = useLocation();
   const tab = new URLSearchParams(search).get('tab') || 'overview';
 
   if (host && mode === 'hosting') {
@@ -31,10 +31,10 @@ export default function BottomNav() {
 
   const meActive = ['/me', '/host', '/join', '/login'].includes(pathname);
   const items = [
-    ['/', 'Home', <IconHome key="i" />, pathname === '/' && hash !== '#community'],
+    ['/', 'Home', <IconHome key="i" />, pathname === '/'],
     ['/feed', 'Feed', <IconFeed key="i" />, pathname === '/feed'],
-    ['/community', 'People', <IconUsers key="i" />, pathname === '/community' || pathname.startsWith('/community/')],
-    ['/#community', 'Communities', <IconGrid key="i" />, (pathname === '/' && hash === '#community') || pathname.startsWith('/communities/')],
+    ['/people', 'People', <IconUsers key="i" />, pathname === '/people'],
+    ['/communities', 'Communities', <IconGrid key="i" />, pathname === '/communities' || pathname.startsWith('/communities/')],
     [user ? '/me' : '/login', user ? 'Profile' : 'Sign in', <IconUser key="i" />, meActive],
   ];
   return (
