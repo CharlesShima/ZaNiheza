@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import Imigongo from '../components/Imigongo';
@@ -28,6 +28,25 @@ function HeroTitle({ text }) {
   const words = String(text).trim().split(' ');
   if (words.length < 3) return <h1>{text}</h1>;
   return <h1>{words.slice(0, -2).join(' ')} <em>{words.slice(-2).join(' ')}</em></h1>;
+}
+
+// Counts up from 0 to the real number when the section scrolls into view
+function CountUp({ value, start }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!start) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(value); return; }
+    let raf;
+    const t0 = performance.now();
+    const tick = (t) => {
+      const p = Math.min(1, (t - t0) / 800);
+      setN(Math.round(value * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [start, value]);
+  return <b>{n}</b>;
 }
 
 // The next few events, linking to the What's on page
@@ -82,6 +101,27 @@ export default function Home() {
     ...(members.data || []).filter((m) => m.avatar_url && !hostUsers.has(m.id)).slice(0, 2)
       .map((m) => ({ key: `m${m.id}`, name: m.first_name, photo: m.avatar_url, role: 'Traveler', place: m.home_city || m.country || 'Traveler', href: m.slug ? `/travelers/${m.slug}` : '/community' })),
   ];
+  // Community section animation: reveal on scroll, rotating host spotlight
+  const communityRef = useRef(null);
+  const [communityInView, setCommunityInView] = useState(false);
+  useEffect(() => {
+    const el = communityRef.current;
+    if (!el) return;
+    if (!('IntersectionObserver' in window)) { setCommunityInView(true); return; }
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setCommunityInView(true); io.disconnect(); }
+    }, { threshold: 0.15 });
+    io.observe(el);
+    const fallback = setTimeout(() => setCommunityInView(true), 2000);
+    return () => { io.disconnect(); clearTimeout(fallback); };
+  }, []);
+  const [spot, setSpot] = useState(0);
+  const [spotPaused, setSpotPaused] = useState(false);
+  useEffect(() => {
+    if (spotPaused || monthPeople.length < 2) return;
+    const id = setInterval(() => setSpot((s) => (s + 1) % monthPeople.length), 2600);
+    return () => clearInterval(id);
+  }, [spotPaused, monthPeople.length]);
   const custom = settings.hero_image_url;
 
   return (
@@ -124,7 +164,7 @@ export default function Home() {
       {/* 2. COMMUNITY FIRST: interest categories, then real people */}
       <WhatsOnStrip />
 
-      <section className="section section--sand" id="community">
+      <section className="section section--sand" id="community" ref={communityRef}>
         <div className="container">
           <div className="section-head">
             <span className="kicker">Community First</span>
@@ -136,14 +176,14 @@ export default function Home() {
               {CATEGORIES.map((cat, i) => {
                 const people = [...(hosts.data || []), ...(members.data || [])].filter((x) => categoriesOf(x).includes(cat.key));
                 return (
-                  <Link key={cat.key} to={user ? '/community' : '/join?next=/community'} className="vibe-card">
+                  <Link key={cat.key} to={user ? '/community' : '/join?next=/community'} className={`vibe-card reveal${communityInView ? ' is-in' : ''}`} style={{ '--i': i }}>
                     <span className={`vibe-card__icon${i % 2 ? ' vibe-card__icon--amber' : ''}`}>{VIBE_ICONS[cat.key]}</span>
                     <strong>{cat.label}</strong>
                     <span className="vibe-card__line">{VIBE_LINES[cat.key]}</span>
                     {people.length > 0 && (
                       <span className="vibe-card__faces" aria-label={`${people.length} ${people.length === 1 ? 'person' : 'people'}`}>
                         {people.slice(0, 3).map((x) => <Avatar key={x.id} src={x.photo_url || x.avatar_url} name={x.name || x.first_name} size="sm" />)}
-                        <b>{people.length}</b>
+                        <CountUp value={people.length} start={communityInView} />
                       </span>
                     )}
                     <span className="vibe-card__go">Join {cat.label.split(' ')[0]} →</span>
@@ -152,18 +192,25 @@ export default function Home() {
               })}
             </div>
             <div className="stack">
-              <div className="month-card">
+              <div
+                className={`month-card reveal${communityInView ? ' is-in' : ''}`}
+                style={{ '--i': 6 }}
+                onMouseEnter={() => setSpotPaused(true)}
+                onMouseLeave={() => setSpotPaused(false)}
+                onFocus={() => setSpotPaused(true)}
+                onBlur={() => setSpotPaused(false)}
+              >
                 <h3>Hosts and travelers this month</h3>
                 {monthPeople.length ? (
                   <ul className="month-people">
-                    {monthPeople.map((x) => (
-                      <li key={x.key}>
+                    {monthPeople.map((x, idx) => (
+                      <li key={x.key} className={spot === idx && monthPeople.length > 1 ? 'is-spot' : ''}>
                         <Link to={x.href}><Avatar src={x.photo} name={x.name} /><span><b>{x.name}</b><span>{x.role} · {x.place}</span></span></Link>
                       </li>
                     ))}
                   </ul>
                 ) : <p>New hosts and travelers appear here as they join.</p>}
-                <Link to="/community" className="btn btn--amber btn--block">Swipe through the Community</Link>
+                <Link to="/community" className="btn btn--amber btn--block btn--shine">Swipe through the Community</Link>
               </div>
             </div>
           </div>

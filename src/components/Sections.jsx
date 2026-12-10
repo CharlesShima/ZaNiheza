@@ -75,15 +75,31 @@ function InstagramEmbed({ url }) {
 export function HomepageVideos() {
   const { data } = useAsync(getHomepageVideos, []);
   const videos = data || [];
+  const rowRef = useRef(null);
+  // On mobile the row is a swipe carousel: only play the video on screen
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row || !('IntersectionObserver' in window)) return;
+    const els = row.querySelectorAll('video');
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const v = entry.target;
+        if (entry.isIntersecting) v.play().catch(() => {});
+        else v.pause();
+      });
+    }, { root: row, threshold: 0.5 });
+    els.forEach((v) => io.observe(v));
+    return () => io.disconnect();
+  }, [videos.length]);
   if (!videos.length) {
     return (
-      <div className="video-row">
+      <div className="video-row" ref={rowRef}>
         <KigaliVideo />
       </div>
     );
   }
   return (
-    <div className="video-row">
+    <div className="video-row" ref={rowRef}>
       {videos.map((v) => (
         v.kind === 'instagram' ? (
           <InstagramEmbed key={v.id} url={v.instagram_url} />
