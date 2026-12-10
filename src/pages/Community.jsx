@@ -9,14 +9,16 @@ import { getHosts, getMembers, getTrips } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { avatarSrc } from '../lib/avatars';
+import { orderPeople } from '../lib/people';
 import { hostPlace } from '../lib/rwanda';
 import { formatDate, initials } from '../lib/format';
 
 const CAT_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
 const today = () => new Date().toISOString().slice(0, 10);
 
-// One card per person: a host who also travels appears once, as a host
-function buildPeople(hosts, members, trips) {
+// One card per person: a host who also travels appears once, as a host.
+// Shared with the per-community pages (src/pages/CommunityPage.jsx).
+export function buildPeople(hosts, members, trips) {
   const memberById = Object.fromEntries(members.map((m) => [m.id, m]));
   const nextTrip = {};
   trips.filter((t) => t.status === 'approved' && t.host_id && t.starts_at && new Date(t.starts_at) > new Date())
@@ -47,15 +49,16 @@ function buildPeople(hosts, members, trips) {
     };
   });
   // Photo profiles first, then illustrated avatars, then initials — a real photo is
-  // what people meet in person, so it always leads.
-  const rank = (p) => (p.photo ? 0 : p.illustration ? 1 : 2);
-  hostCards.sort((a, b) => rank(a) - rank(b));
-  travelerCards.sort((a, b) => rank(a) - rank(b));
+  // what people meet in person, so it always leads. Within the photo tier the
+  // first card rotates once a day (see src/lib/people.js), so the featured
+  // person changes instead of always being the same member.
+  const rankedHosts = orderPeople(hostCards);
+  const rankedTravelers = orderPeople(travelerCards);
   // Interleave hosts and travelers so both appear early
   const out = [];
-  for (let i = 0; i < Math.max(hostCards.length, travelerCards.length); i++) {
-    if (hostCards[i]) out.push(hostCards[i]);
-    if (travelerCards[i]) out.push(travelerCards[i]);
+  for (let i = 0; i < Math.max(rankedHosts.length, rankedTravelers.length); i++) {
+    if (rankedHosts[i]) out.push(rankedHosts[i]);
+    if (rankedTravelers[i]) out.push(rankedTravelers[i]);
   }
   return out;
 }
