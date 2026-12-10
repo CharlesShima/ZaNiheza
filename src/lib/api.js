@@ -104,12 +104,21 @@ export async function deletePost(id) {
   if (error) throw error;
   if (!data?.length) throw new Error('You can’t delete this post (only its author or an admin can).');
 }
+// A community moderator hides a post in their community: it leaves the Feed
+// and the community Activity, but it is not deleted — an admin can unhide it.
+// Needs supabase/migration-2026-12-moderator-hide.sql run first; until then
+// the database refuses the update and this throws a plain-English error.
+export async function hidePost(id) {
+  const { data, error } = await supabase.from('posts').update({ status: 'hidden' }).eq('id', id).eq('status', 'published').select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('Couldn’t hide this post. The moderator update (supabase/migration-2026-12-moderator-hide.sql) may not be run yet.');
+}
 
 // Groups (Hikes, Posh, Food...): anyone can join; hosts and staff tag posts with them
 export async function getGroups() {
   if (!isConfigured) return [];
   const [groups, counts] = await Promise.all([
-    run(supabase.from('groups').select('slug, name, description, sort_order').eq('is_active', true).order('sort_order')),
+    run(supabase.from('groups').select('slug, name, description, sort_order, moderator_host_id').eq('is_active', true).order('sort_order')),
     run(supabase.from('group_counts').select('slug, members')).catch(() => []),
   ]);
   const n = Object.fromEntries(counts.map((c) => [c.slug, c.members]));

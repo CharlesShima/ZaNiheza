@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Avatar, Loading, TripCard } from '../components/Common';
+import PeopleGrid from '../components/PeopleGrid';
 import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMountain } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
 import { getGoGroups, getGroups, getHosts, getMembers, getMyGroups, getPosts, getTrips, joinGroups, leaveGroup } from '../lib/api';
@@ -10,7 +11,7 @@ import { useReactions } from '../components/EventActions';
 import { useAuth } from '../lib/auth';
 import { categoryByGroup, categoryCoverUrl, SITE_URL } from '../lib/categories';
 import { buildPeople } from './Community';
-import { PostCard } from './Feed';
+import { Composer, PostCard } from './Feed';
 import NotFound from './NotFound';
 
 const CAT_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
@@ -27,6 +28,7 @@ export default function CommunityPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('activity');
   const [shareOpen, setShareOpen] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [shareMsg, setShareMsg] = useState('');
   const [mineTick, setMineTick] = useState(0);
   const [tick, setTick] = useState(0);
@@ -50,6 +52,13 @@ export default function CommunityPage() {
     [hosts.data, members.data, trips.data, cat],
   );
   const groupRow = (groups.data || []).find((g) => g.slug === cat?.group);
+  // The community's moderator, picked from hosts in Admin > Communities.
+  // Nothing is invented: no row, no moderator shown.
+  const moderator = useMemo(() => {
+    if (!groupRow?.moderator_host_id) return null;
+    return (hosts.data || []).find((h) => h.id === groupRow.moderator_host_id) || null;
+  }, [groupRow, hosts.data]);
+  const isModerator = !!user && !!moderator && moderator.user_id === user.id;
   // Real member count: people in this community by interest (same count the
   // Home grid shows), preferring the joined-group count when the view has one.
   const memberCount = groupRow?.members || people.length;
@@ -129,6 +138,16 @@ export default function CommunityPage() {
             </div>
           </header>
 
+          {moderator && (
+            <p className="comm-mod">
+              <span className="comm-mod__label">Moderated by</span>
+              <Link to={`/hosts/${moderator.slug || moderator.id}`} className="comm-mod__who">
+                <Avatar src={moderator.photo_url} illustration={moderator.avatar_illustration} name={moderator.name} size="avatar--sm" />
+                <b>{moderator.name}</b>
+              </Link>
+            </p>
+          )}
+
           <section className="comm-about" aria-label={`About ${cat.label}`}>
             <h2>About {cat.label}</h2>
             <p>{cat.about}</p>
@@ -141,10 +160,17 @@ export default function CommunityPage() {
           </div>
 
           {tab === 'activity' && (
-            <div className="feed-list">
+            <>
+              {user && (
+                <div className="comm-post">
+                  <button type="button" className="btn btn--outline" onClick={() => setComposing(true)}>+ Post in {cat.label}</button>
+                  <span className="small muted">Posts appear here right away. {moderator ? `${moderator.name} moderates this community.` : 'The ZaNiheza team moderates this community.'}</span>
+                </div>
+              )}
+              <div className="feed-list">
               {posts.loading ? <Loading /> : (posts.data || []).length ? (
                 (user ? posts.data : posts.data.slice(0, 4)).map((p) => (
-                  <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={() => navigate(`/feed?g=${cat.group}`)} onDeleted={() => setTick((t) => t + 1)} reactions={reactions} goGroups={goGroups.data} postState={postState} shareCommunity={communityOf(p)} />
+                  <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} canHide={isModerator} groupName={groupName} onTag={() => navigate(`/feed?g=${cat.group}`)} onDeleted={() => setTick((t) => t + 1)} reactions={reactions} goGroups={goGroups.data} postState={postState} shareCommunity={communityOf(p)} />
                 ))
               ) : (
                 <div className="empty"><strong>Nothing in {cat.label} yet</strong>Be the first to share something with this community.</div>
@@ -159,7 +185,8 @@ export default function CommunityPage() {
                   </div>
                 </div>
               )}
-            </div>
+              </div>
+            </>
           )}
 
           {tab === 'plans' && (
@@ -184,7 +211,7 @@ export default function CommunityPage() {
                   <h3 style={{ marginTop: '1.5rem' }}>Plans from members</h3>
                   <div className="feed-list">
                     {planPosts.map((p) => (
-                      <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={() => navigate(`/feed?g=${cat.group}`)} onDeleted={() => setTick((t) => t + 1)} reactions={reactions} goGroups={goGroups.data} postState={postState} shareCommunity={communityOf(p)} />
+                      <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} canHide={isModerator} groupName={groupName} onTag={() => navigate(`/feed?g=${cat.group}`)} onDeleted={() => setTick((t) => t + 1)} reactions={reactions} goGroups={goGroups.data} postState={postState} shareCommunity={communityOf(p)} />
                     ))}
                   </div>
                 </>
@@ -195,24 +222,19 @@ export default function CommunityPage() {
           {tab === 'people' && (
             <div>
               {loading ? <Loading /> : people.length ? (
-                <div className="people-grid">
-                  {people.map((p) => (
-                    <Link key={p.key} to={p.href} className="person-card">
-                      <Avatar src={p.photo} illustration={p.illustration} name={p.name} />
-                      <b>{p.name}</b>
-                      <span className="small">{p.role === 'host' ? 'Host' : 'Traveler'}{p.alsoTravels ? ' & Traveler' : ''}</span>
-                      <span className="small muted">{p.place}</span>
-                    </Link>
-                  ))}
-                </div>
+                <>
+                  <PeopleGrid people={people} />
+                  <p className="small muted" style={{ marginTop: '1rem' }}>Members with a real photo show first. The featured member changes daily, so different members are featured over time.</p>
+                </>
               ) : (
                 <div className="empty"><strong>No members in {cat.label} yet</strong>Join this community and your card appears here.</div>
               )}
-              <p className="small muted" style={{ marginTop: '1rem' }}>Members with a real photo show first. The first card changes daily, so different members are featured over time.</p>
             </div>
           )}
         </div>
       </article>
+
+      {composing && <Composer groups={groups.data || []} defaultTag={cat.group} lockedTag={cat.group} onClose={() => setComposing(false)} onPosted={() => { setComposing(false); setTick((t) => t + 1); }} />}
 
       {shareOpen && (
         <div className="sheet" onClick={() => setShareOpen(false)}>

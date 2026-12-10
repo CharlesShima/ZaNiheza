@@ -6,7 +6,7 @@ import { Loading } from '../components/Common';
 import { EventCard, eventHref } from '../components/Events';
 import { IconPin } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
-import { createPost, deletePost, getEvents, getGoGroups, getGroups, getMyGroups, getMyList, getPosts, joinGroups, leaveGroup } from '../lib/api';
+import { createPost, deletePost, getEvents, getGoGroups, getGroups, getMyGroups, getMyList, getPosts, hidePost, joinGroups, leaveGroup } from '../lib/api';
 import { useReactions } from '../components/EventActions';
 import Carousel from '../components/Carousel';
 import PostActions, { usePostState } from '../components/PostActions';
@@ -30,7 +30,7 @@ const Close = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" 
 
 // The post sheet, opened from the + button. Hosts and the team add photos and group tags;
 // everyone can share a thought or where they're going.
-function Composer({ groups, defaultTag, onPosted, onClose }) {
+export function Composer({ groups, defaultTag, onPosted, onClose, lockedTag }) {
   const { user, host, isStaff } = useAuth();
   const media = isStaff || host?.status === 'approved';
   const [kind, setKind] = useState('text');
@@ -65,14 +65,18 @@ function Composer({ groups, defaultTag, onPosted, onClose }) {
   }
   const toggleTag = (slug) => setTags((t) => (t.includes(slug) ? t.filter((x) => x !== slug) : t.length < 3 ? [...t, slug] : t));
 
+  // Posting from a community page locks the post to that community: the tag
+  // is forced on, so the post appears in that community's Activity right away.
+  const lockedName = lockedTag ? (groups || []).find((g) => g.slug === lockedTag)?.name : null;
+  const submitTags = lockedTag ? [lockedTag] : tags;
   async function submit(e) {
     e.preventDefault();
     if (!plan && !body.trim() && !photos.length) { setError('Write something or add a photo.'); return; }
     setBusy(true); setError('');
     try {
       await createPost(user.id, plan
-        ? { kind: 'plan', town, date_from: from || null, date_to: to || null, body: body.trim() || null }
-        : { kind: 'text', body: body.trim() || null, town: town || null, ...(media ? { photos, tags, as_team: isStaff && asTeam } : {}) });
+        ? { kind: 'plan', town, date_from: from || null, date_to: to || null, body: body.trim() || null, ...(lockedTag ? { tags: submitTags } : {}) }
+        : { kind: 'text', body: body.trim() || null, town: town || null, ...(media ? { photos, tags: submitTags, as_team: isStaff && asTeam } : lockedTag ? { tags: submitTags } : {}) });
       onPosted();
     } catch (err) { setError(err.message || 'Please try again.'); setBusy(false); }
   }
@@ -85,6 +89,7 @@ function Composer({ groups, defaultTag, onPosted, onClose }) {
           <strong>New post</strong>
           <button className="btn btn--amber btn--small" disabled={busy || uploading}>{busy ? 'Posting…' : 'Post'}</button>
         </div>
+        {lockedTag && <p className="small" style={{ margin: 0 }}>Posting in <b>#{lockedName || lockedTag}</b> — it will appear in that community right away.</p>}
         {!media && (
           <div className="feed-compose__tabs" role="group" aria-label="What are you posting?">
             <button type="button" aria-pressed={!plan} className={!plan ? 'is-on' : ''} onClick={() => setKind('text')}>Post</button>
@@ -114,10 +119,12 @@ function Composer({ groups, defaultTag, onPosted, onClose }) {
                 </label>
               )}
             </div>
-            <fieldset className="feed-compose__tags">
-              <legend>Groups <span className="hint">(up to 3)</span></legend>
-              <div>{groups.map((g) => <button key={g.slug} type="button" aria-pressed={tags.includes(g.slug)} className={tags.includes(g.slug) ? 'is-on' : ''} onClick={() => toggleTag(g.slug)}>#{g.name}</button>)}</div>
-            </fieldset>
+            {!lockedTag && (
+              <fieldset className="feed-compose__tags">
+                <legend>Groups <span className="hint">(up to 3)</span></legend>
+                <div>{groups.map((g) => <button key={g.slug} type="button" aria-pressed={tags.includes(g.slug)} className={tags.includes(g.slug) ? 'is-on' : ''} onClick={() => toggleTag(g.slug)}>#{g.name}</button>)}</div>
+              </fieldset>
+            )}
             <div className="feed-compose__row">
               <label>Town <span className="hint">(optional)</span><select value={town} onChange={(e) => setTown(e.target.value)}><option value="">Anywhere</option>{TOWNS.map((t) => <option key={t}>{t}</option>)}</select></label>
               {isStaff && <label className="check"><input type="checkbox" checked={asTeam} onChange={(e) => setAsTeam(e.target.checked)} /> Post as ZaNiheza</label>}
@@ -168,9 +175,13 @@ function Sharers({ list }) {
 
 // Shared with the per-community pages (src/pages/CommunityPage.jsx), which
 // render the same post cards for one community's Activity tab.
-export function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted, reactions, goGroups, postState, highlight, shareCommunity }) {
+export function PostCard({ post, mine, canRemove, canHide, groupName, onTag, onDeleted, reactions, goGroups, postState, highlight, shareCommunity }) {
   async function remove() {
     await deletePost(post.id);
+    onDeleted();
+  }
+  async function hide() {
+    await hidePost(post.id);
     onDeleted();
   }
   const photos = post.photos || [];
@@ -182,6 +193,7 @@ export function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted, r
         <Author post={post} shared={!!ev} />
         {ev && ev.runner_type === 'outside' && <span className="ev-badge">Shared event</span>}
         {(mine || canRemove) && <ConfirmButton question="Delete this post?" yes="Delete" onConfirm={remove}>Delete</ConfirmButton>}
+        {canHide && !mine && !canRemove && <ConfirmButton question="Hide this post from the community?" yes="Hide" onConfirm={hide}>Hide</ConfirmButton>}
       </div>
       {post.kind === 'plan' && (
         <div className="feed-plan">
