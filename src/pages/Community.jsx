@@ -116,7 +116,7 @@ export default function Community() {
           ) : (
             <>
               <PeopleGrid people={shown} />
-              <p className="people-count">{shown.length} {shown.length === 1 ? 'person' : 'people'} · Members with a real photo show first. The featured member changes daily.</p>
+              <p className="people-count">{shown.length} {shown.length === 1 ? 'person' : 'people'} · Members with a real photo show first.</p>
             </>
           )}
         </div>
