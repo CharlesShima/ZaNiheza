@@ -110,7 +110,6 @@ export default function TravelerProfile() {
                 {hosts.data.map((h) => <Link key={h.id} to={`/hosts/${h.slug || h.id}`}><strong>{h.name}</strong> <span className="small">{hostPlace(h)}</span></Link>)}
               </div>
             )}
-            <div className="wa-box"><p style={{ margin: 0 }}>Members choose what’s public. Email, phone and payments are never shown.</p></div>
           </aside>
         </div>
       </section>
