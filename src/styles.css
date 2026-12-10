@@ -1596,7 +1596,7 @@ a.stack-card--0 { cursor: pointer; }
 .community-stage .people-slider__hint { color: #d9e2ef; }
 .people-cards { display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -ms-overflow-style: none; }
 .people-cards::-webkit-scrollbar { display: none; }
-.people-cards .person-photo-card { flex: 0 0 100%; scroll-snap-align: start; }
+.people-cards .person-photo-card { flex: 0 0 100%; scroll-snap-align: start; max-width: 420px; }
 @media (min-width: 760px) { .people-cards .person-photo-card { flex-basis: calc((100% - 1rem) / 2); } }
 @media (min-width: 1200px) { .people-cards .person-photo-card { flex-basis: calc((100% - 2rem) / 3); } }
 @media (max-width: 760px) { .people-slider__hint { display: block; } }
@@ -1604,7 +1604,7 @@ a.stack-card--0 { cursor: pointer; }
 .people-slider__nav button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--amber); color: var(--navy-deep); font-size: 1.25rem; line-height: 1; cursor: pointer; }
 @media (min-width: 761px) { .people-slider__nav { display: flex; } }
 .person-photo-card { display: flex; flex-direction: column; border-radius: var(--radius); overflow: hidden; background: var(--white); border: 1px solid var(--line); box-shadow: var(--shadow); }
-.person-photo-card__media { position: relative; display: block; aspect-ratio: 4 / 5; background: var(--navy); text-decoration: none; }
+.person-photo-card__media { position: relative; display: block; aspect-ratio: 4 / 5; max-height: 560px; background: var(--navy); text-decoration: none; }
 .person-photo-card__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .person-photo-card__img--illustration { object-fit: contain; padding: .75rem; background: var(--sand); }
 .person-photo-card__img--empty { display: grid; place-items: center; font: 800 3rem var(--font-display); color: #fff; }
