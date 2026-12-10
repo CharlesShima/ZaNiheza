@@ -7,6 +7,7 @@ import DemoBar from './components/DemoBar';
 import ErrorBoundary from './components/ErrorBoundary';
 import { SettingsProvider } from './lib/settings';
 import { AuthProvider } from './lib/auth';
+import './lib/theme'; // applies the saved light/dark choice before first paint
 import './styles.css';
 
 const DEMO = import.meta.env.MODE === 'demo';

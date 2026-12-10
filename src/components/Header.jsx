@@ -4,6 +4,7 @@ import Logo from './Logo';
 import Social from './Social';
 import { useAuth } from '../lib/auth';
 import { useMode } from '../lib/mode';
+import { useTheme, toggleTheme } from '../lib/theme';
 import OrgLink from './OrgLink';
 import { getUnreadCount, getUnreadMessages, getWhatsNew } from '../lib/api';
 
@@ -46,12 +47,25 @@ function NotificationBell({ userId }) {
 
 const MenuIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
 const CloseIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
+// Dark mode: a sun in dark mode (tap for light), a moon in light mode (tap for dark).
+const MoonIcon = () => <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" /></svg>;
+const SunIcon = () => <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>;
+
+export function ThemeToggle({ className = '' }) {
+  const theme = useTheme();
+  return (
+    <button type="button" className={`theme-btn ${className}`} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={theme === 'dark'} onClick={toggleTheme}>
+      {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+    </button>
+  );
+}
 
 // One top header on every traveler/host page: Feed and Join free (or Dashboard) on computers, ☰ for the rest.
 // On phones Home, Feed, People, Communities and Profile sit in the bottom menu, so ☰ doesn't repeat them.
 export default function Header() {
   const { user, host, isStaff } = useAuth();
   const mode = useMode();
+  const theme = useTheme();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const inDash = pathname === '/me' || pathname === '/host';
@@ -77,6 +91,7 @@ export default function Header() {
           {isStaff && <NavLink to="/admin" className="nav-admin">Admin</NavLink>}
           {user && <MessagesLink />}
           {user && <NotificationBell userId={user.id} />}
+          <ThemeToggle className="theme-btn--nav" />
           <button type="button" className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(true)}><MenuIcon /></button>
         </nav>
       </div>
@@ -89,6 +104,9 @@ export default function Header() {
             </div>
             <nav aria-label="More" className="menu-sheet__links">
               {/* On phones Home, Feed, People and Communities are already in the bottom menu */}
+              <button type="button" className="menu-sheet__theme" onClick={toggleTheme} aria-pressed={theme === 'dark'}>
+                {theme === 'dark' ? <SunIcon /> : <MoonIcon />} {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              </button>
               <Link to="/trips" className="menu-wide-only">Trips</Link>
               <Link to="/events" className="menu-wide-only">What’s on</Link>
               <Link to="/hosts">Become a host</Link>
