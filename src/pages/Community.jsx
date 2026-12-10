@@ -59,7 +59,22 @@ export function buildPeople(hosts, members, trips) {
     if (rankedHosts[i]) out.push(rankedHosts[i]);
     if (rankedTravelers[i]) out.push(rankedTravelers[i]);
   }
-  return out;
+  // One person, one card: someone who is both a host and a traveler must not
+  // appear twice (host is primary). Dedupe by user id, keeping the host card
+  // when both exist, in the position of the first occurrence.
+  const seen = new Map();
+  const deduped = [];
+  for (const p of out) {
+    const prev = seen.get(p.userId);
+    if (!prev) {
+      seen.set(p.userId, p);
+      deduped.push(p);
+    } else if (prev.role !== 'host' && p.role === 'host') {
+      deduped[deduped.indexOf(prev)] = p;
+      seen.set(p.userId, p);
+    }
+  }
+  return deduped;
 }
 
 export default function Community() {
