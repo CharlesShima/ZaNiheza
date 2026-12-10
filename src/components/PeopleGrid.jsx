@@ -66,6 +66,10 @@ export default function PeopleGrid({ people }) {
               {current.extra && <span className="person-photo-card__extra">{current.extra}</span>}
               <div className="person-photo-card__actions">
                 <FollowButton userId={current.userId} />
+                <span className="person-photo-card__arrows">
+                  <button type="button" aria-label="Previous people" onClick={() => go(-1)}>&larr;</button>
+                  <button type="button" aria-label="Next people" onClick={() => go(1)}>&rarr;</button>
+                </span>
               </div>
             </div>
           </article>
