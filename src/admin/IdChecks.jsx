@@ -27,7 +27,7 @@ function Check({ host, onDone }) {
   const [reason, setReason] = useState(REASONS[0]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const steps = [['Profile complete', host.vet_profile], ['Safety pledge', host.vet_safety]];
+  const steps = [['Profile complete', host.vet_profile], ['Live selfie check', host.vet_liveness], ['Safety pledge', host.vet_safety]];
   async function decide(status) {
     setBusy(true); setMsg('');
     try {
@@ -54,7 +54,7 @@ function Check({ host, onDone }) {
         <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason">{REASONS.map((r) => <option key={r}>{r}</option>)}</select>
         <button type="button" className="btn btn--ghost danger" disabled={busy} onClick={() => decide('rejected')}>Ask them to send it again</button>
       </div>
-      {!(host.vet_profile && host.vet_safety) && <p className="help" style={{ margin: 0 }}>Approving the ID now is fine: they become verified automatically as soon as their profile and pledge are done.</p>}
+      {!(host.vet_profile && host.vet_liveness && host.vet_safety) && <p className="help" style={{ margin: 0 }}>Approving the ID now is fine: they become verified automatically as soon as their profile, live check and pledge are done.</p>}
       {msg && <p className="danger">{msg}</p>}
     </li>
   );
@@ -65,7 +65,7 @@ export default function IdChecks() {
   const [rows, setRows] = useState(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    run(supabase.from('hosts').select('id, name, photo_url, town, district, area, id_type, id_front_path, id_selfie_path, id_submitted_at, vet_profile, vet_safety')
+    run(supabase.from('hosts').select('id, name, photo_url, town, district, area, id_type, id_front_path, id_selfie_path, id_submitted_at, vet_profile, vet_liveness, vet_safety')
       .eq('id_status', 'submitted').order('id_submitted_at')).then(setRows).catch(() => setRows([]));
   }, [tick]);
   return (

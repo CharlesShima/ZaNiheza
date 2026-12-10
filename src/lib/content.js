@@ -48,11 +48,12 @@ export const INTERESTS = ['Food', 'Coffee', 'Hiking', 'Walking', 'Biking', 'Phot
 export const LANGUAGES = ['English', 'French', 'Kinyarwanda', 'Swahili', 'Arabic', 'Amharic', 'Yoruba', 'Igbo', 'Hausa', 'Somali', 'Portuguese', 'German', 'Spanish', 'Other'];
 export const HOST_TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
 // Online verification: no call or meeting needed. Step 2 and 4 are worked out by the database.
-// Order: profile, then ID, then the safety pledge LAST.
+// Order: profile, then ID, then the live selfie check, then the safety pledge LAST.
 export const VETTING_STEPS = [
   ['vet_application', 'Application sent'],
   ['vet_profile', 'Profile complete: photo and a few lines about you'],
   ['vet_id', 'ID checked by ZaNiheza'],
+  ['vet_liveness', 'Live selfie check: a real person in front of the camera'],
   ['vet_safety', 'Safety pledge agreed'],
 ];
 export const ID_TYPES = [['national_id', 'Rwandan national ID'], ['passport', 'Passport'], ['driving_licence', 'Driving licence']];
