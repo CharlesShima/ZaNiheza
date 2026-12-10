@@ -37,7 +37,11 @@ export default function HostStats({ hostId = null }) {
         { label: 'people booked', value: sum(booked.trip, booked.event, booked.go_together, booked.host_time) },
         { label: 'followers', value: Number(d.followers) || 0, note: d.new_followers ? `+${d.new_followers} in this period` : null },
         { label: 'earned (paid bookings)', value: money(d.earned) },
-        posts.data && { label: 'likes · comments · reposts on your posts', value: `${posts.data.likes} · ${posts.data.comments} · ${posts.data.reposts}` },
+        posts.data && { label: 'Engagement on your posts', parts: [
+          { label: 'Likes', value: posts.data.likes },
+          { label: 'Comments', value: posts.data.comments },
+          { label: 'Reposts', value: posts.data.reposts },
+        ] },
       ]} />
       <section className="card stack">
         <h3 style={{ margin: 0 }}>Views per day</h3>

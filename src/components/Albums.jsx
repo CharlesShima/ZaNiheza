@@ -37,7 +37,7 @@ export function AlbumsView({ albums = [] }) {
   );
 }
 
-// The owner's editor: make albums ("My trip to Rwanda"), add photos, write captions, star the photo for the Community card
+// The owner's editor: make albums ("My trip to Rwanda"), add photos, write captions, star the photo for the People card
 export function AlbumsEditor() {
   const { user, host, profile, refresh } = useAuth();
   const [albums, setAlbums] = useState(null);
@@ -86,7 +86,7 @@ export function AlbumsEditor() {
   return (
     <section className="card stack albums-edit">
       <h2 style={{ fontSize: '1.4rem', margin: 0 }}>Photo albums</h2>
-      <p className="small muted" style={{ margin: 0 }}>Make an album for each story, like “My trip to Rwanda”. Up to {MAX_PHOTOS} photos each, with a caption if you like. Tap ★ to choose the photo on your Community card. Only your own real photos, please.</p>
+      <p className="small muted" style={{ margin: 0 }}>Make an album for each story, like “My trip to Rwanda”. Up to {MAX_PHOTOS} photos each, with a caption if you like. Tap ★ to choose the photo on your People card. Only your own real photos, please.</p>
       {albums.map((a) => (
         <div key={a.id} className="albums-edit__album">
           <div className="albums-edit__head">
@@ -97,7 +97,7 @@ export function AlbumsEditor() {
             {a.photos.map((p, i) => (
               <figure key={p.url} className={featured === p.url ? 'is-featured' : ''}>
                 <img src={p.url} alt="" />
-                <button type="button" className="gallery-edit__star" aria-pressed={featured === p.url} aria-label="Use on my Community card" onClick={() => star(p.url)}>★</button>
+                <button type="button" className="gallery-edit__star" aria-pressed={featured === p.url} aria-label="Use on my People card" onClick={() => star(p.url)}>★</button>
                 <button type="button" className="gallery-edit__x" aria-label="Remove photo" onClick={() => persist(a, { photos: a.photos.filter((_, k) => k !== i) })}>×</button>
                 <input aria-label={`Caption for photo ${i + 1}`} value={p.caption || ''} maxLength={80} placeholder="Caption (optional)" onChange={(e) => setCaption(a, i, e.target.value)} onBlur={() => persist(a, { photos: a.photos })} />
               </figure>

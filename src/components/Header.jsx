@@ -48,7 +48,7 @@ const MenuIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="non
 const CloseIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
 
 // One top header on every traveler/host page: Feed and Join free (or Dashboard) on computers, ☰ for the rest.
-// On phones Trips, Hosts, Community, Feed and Me sit in the bottom menu, so ☰ doesn't repeat them.
+// On phones Home, Feed, People, Communities and Profile sit in the bottom menu, so ☰ doesn't repeat them.
 export default function Header() {
   const { user, host, isStaff } = useAuth();
   const mode = useMode();
@@ -88,11 +88,11 @@ export default function Header() {
               <button type="button" className="menu-btn menu-btn--close" aria-label="Close menu" onClick={() => setOpen(false)}><CloseIcon /></button>
             </div>
             <nav aria-label="More" className="menu-sheet__links">
-              {/* On phones Trips and Community are already in the bottom menu */}
+              {/* On phones Home, Feed, People and Communities are already in the bottom menu */}
               <Link to="/trips" className="menu-wide-only">Trips</Link>
               <Link to="/events" className="menu-wide-only">What’s on</Link>
               <Link to="/hosts">Become a host</Link>
-              <Link to="/community" className="menu-wide-only">Community</Link>
+              <Link to="/community" className="menu-wide-only">People</Link>
               <Link to="/about">About us</Link>
               <OrgLink to="/">Organizers</OrgLink>
               <Link to="/help">Help Center</Link>

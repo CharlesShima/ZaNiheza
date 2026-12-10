@@ -24,7 +24,15 @@ export function Tiles({ items }) {
     <div className="an-tiles">
       {items.filter(Boolean).map((t) => (
         <div key={t.label} className="an-tile">
-          <b>{typeof t.value === 'number' ? n(t.value) : t.value}</b>
+          {t.parts ? (
+            <span className="an-tile__parts">
+              {t.parts.map((p) => (
+                <span key={p.label} className="an-tile__part"><b>{typeof p.value === 'number' ? n(p.value) : p.value}</b><small>{p.label}</small></span>
+              ))}
+            </span>
+          ) : (
+            <b>{typeof t.value === 'number' ? n(t.value) : t.value}</b>
+          )}
           <span>{t.label}</span>
           {t.note && <small>{t.note}</small>}
         </div>

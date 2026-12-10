@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { uploadImage } from '../lib/supabase';
 
-// Up to 6 photos. One is "featured": it's the big photo on your Community card,
+// Up to 6 photos. One is "featured": it's the big photo on your People card,
 // so your profile photo can stay a close-up while the card shows you out and about.
 export default function GalleryField({ value = [], featured, onChange, onFeature, userId, max = 6 }) {
   const [busy, setBusy] = useState(false);
@@ -26,12 +26,12 @@ export default function GalleryField({ value = [], featured, onChange, onFeature
   }
   return (
     <fieldset>
-      <legend>Your photos <span className="hint">(up to {max}; tap ★ to choose the photo on your Community card)</span></legend>
+      <legend>Your photos <span className="hint">(up to {max}; tap ★ to choose the photo on your People card)</span></legend>
       <div className="gallery-edit">
         {value.map((url) => (
           <figure key={url} className={featured === url ? 'is-featured' : ''}>
             <img src={url} alt="" />
-            <button type="button" className="gallery-edit__star" aria-pressed={featured === url} aria-label="Use on my Community card" onClick={() => onFeature(url)}>★</button>
+            <button type="button" className="gallery-edit__star" aria-pressed={featured === url} aria-label="Use on my People card" onClick={() => onFeature(url)}>★</button>
             <button type="button" className="gallery-edit__x" aria-label="Remove photo" onClick={() => remove(url)}>×</button>
             {featured === url && <figcaption>On your card</figcaption>}
           </figure>

@@ -1,18 +1,18 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useMode } from '../lib/mode';
-import { IconCalendar, IconFeed, IconHome, IconPin, IconUser, IconUsers } from './Icons';
+import { IconCalendar, IconFeed, IconGrid, IconHome, IconUser, IconUsers } from './Icons';
 
 const IconMenu = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
 const IconPlus = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 8v8M8 12h8" /></svg>;
 
 // Phones only: one app-style menu at the bottom, like Airbnb.
-// Traveling: Trips, Hosts, Community, Feed, Me.
-// Hosting (hosts who tapped "Switch to hosting"): Today, Create, Bookings, Feed, Menu.
+// Traveling: Home, Feed, People, Communities, Profile. Events is hidden for now;
+// Trips and What's on stay reachable from Home and the menu.
 export default function BottomNav() {
   const { user, host } = useAuth();
   const mode = useMode();
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const tab = new URLSearchParams(search).get('tab') || 'overview';
 
   if (host && mode === 'hosting') {
@@ -31,17 +31,17 @@ export default function BottomNav() {
 
   const meActive = ['/me', '/host', '/join', '/login'].includes(pathname);
   const items = [
-    ['/trips', 'Trips', <IconPin key="i" />],
-    ['/events', 'Events', <IconCalendar key="i" />],
-    ['/community', 'Community', <IconUsers key="i" />],
-    ['/feed', 'Feed', <IconFeed key="i" />],
+    ['/', 'Home', <IconHome key="i" />, pathname === '/' && hash !== '#community'],
+    ['/feed', 'Feed', <IconFeed key="i" />, pathname === '/feed'],
+    ['/community', 'People', <IconUsers key="i" />, pathname === '/community' || pathname.startsWith('/community/')],
+    ['/#community', 'Communities', <IconGrid key="i" />, pathname === '/' && hash === '#community'],
+    [user ? '/me' : '/login', user ? 'Profile' : 'Sign in', <IconUser key="i" />, meActive],
   ];
   return (
     <nav className="bottom-nav" aria-label="Main">
-      {items.map(([to, label, icon]) => (
-        <NavLink key={to} to={to} className={({ isActive }) => (isActive || pathname.startsWith(`${to}/`) ? 'is-on' : '')}>{icon}<span>{label}</span></NavLink>
+      {items.map(([to, label, icon, on]) => (
+        <NavLink key={label} to={to} className={on ? 'is-on' : ''}>{icon}<span>{label}</span></NavLink>
       ))}
-      <NavLink to={user ? '/me' : '/login'} className={meActive ? 'is-on' : ''}><IconUser /><span>{user ? 'Me' : 'Sign in'}</span></NavLink>
     </nav>
   );
 }

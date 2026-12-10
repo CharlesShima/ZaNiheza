@@ -8,6 +8,7 @@ import { useAsync } from '../lib/useAsync';
 import { getHosts, getMembers, getTrips } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
+import { avatarSrc } from '../lib/avatars';
 import { hostPlace } from '../lib/rwanda';
 import { formatDate, initials } from '../lib/format';
 
@@ -26,7 +27,7 @@ function buildPeople(hosts, members, trips) {
     const cats = [...new Set([...categoriesOf(h), ...(m ? categoriesOf(m) : [])])];
     const nt = nextTrip[h.id];
     return {
-      key: `h-${h.id}`, userId: h.user_id, role: 'host', alsoTravels: Boolean(m && (m.towns?.length || m.rwanda_from)), name: h.name, photo: h.featured_photo || h.photo_url,
+      key: `h-${h.id}`, userId: h.user_id, role: 'host', alsoTravels: Boolean(m && (m.towns?.length || m.rwanda_from)), name: h.name, photo: h.featured_photo || h.photo_url, illustration: m?.avatar_illustration || null,
       place: `Hosts in ${hostPlace(h)}${h.home_country && h.home_country !== 'Rwanda' ? `, from ${h.home_country}` : ''}`,
       cats, towns: [h.town, ...(m?.towns || [])].filter(Boolean), now: true,
       extra: nt ? `Next Trip: ${nt.title}, ${formatDate(nt.starts_at, { day: 'numeric', month: 'short' })}` : 'New host: first Trips coming soon',
@@ -37,7 +38,7 @@ function buildPeople(hosts, members, trips) {
     const now = m.rwanda_from && m.rwanda_from <= t0 && (m.rwanda_to || m.rwanda_from) >= t0;
     const coming = m.rwanda_from && m.rwanda_from > t0;
     return {
-      key: `t-${m.id}`, userId: m.id, role: 'traveler', name: m.first_name || 'Traveler', photo: m.featured_photo || m.avatar_url,
+      key: `t-${m.id}`, userId: m.id, role: 'traveler', name: m.first_name || 'Traveler', photo: m.featured_photo || m.avatar_url, illustration: m.avatar_illustration || null,
       place: [m.home_city, m.country].filter(Boolean).length ? `From ${[m.home_city, m.country].filter(Boolean).join(', ')}` : 'ZaNiheza traveler',
       cats: categoriesOf(m), towns: m.towns || [], now,
       extra: now ? `In Rwanda now, until ${formatDate(m.rwanda_to || m.rwanda_from, { day: 'numeric', month: 'short' })}`
@@ -45,6 +46,11 @@ function buildPeople(hosts, members, trips) {
       href: m.slug ? `/travelers/${m.slug}` : '#', cta: 'View profile',
     };
   });
+  // Photo profiles first, then illustrated avatars, then initials — a real photo is
+  // what people meet in person, so it always leads.
+  const rank = (p) => (p.photo ? 0 : p.illustration ? 1 : 2);
+  hostCards.sort((a, b) => rank(a) - rank(b));
+  travelerCards.sort((a, b) => rank(a) - rank(b));
   // Interleave hosts and travelers so both appear early
   const out = [];
   for (let i = 0; i < Math.max(hostCards.length, travelerCards.length); i++) {
@@ -58,7 +64,7 @@ function Card({ p, size = 'main' }) {
   const catLabels = p.cats.map((c) => CATEGORIES.find((x) => x.key === c)?.tag).filter(Boolean);
   return (
     <article className={`swipe-card swipe-card--${size}`}>
-      {p.photo ? <img className="swipe-photo" src={p.photo} alt="" /> : <span className="swipe-photo swipe-photo--empty" aria-hidden="true">{initials(p.name)}</span>}
+      {p.photo ? <img className="swipe-photo" src={p.photo} alt="" /> : p.illustration ? <img className="swipe-photo swipe-photo--illustration" src={avatarSrc(p.illustration)} alt="Illustrated avatar — not a photo" /> : <span className="swipe-photo swipe-photo--empty" aria-hidden="true">{initials(p.name)}</span>}
       <div className="swipe-shade" />
       {size === 'main' && (
         <div className="swipe-top">
@@ -129,10 +135,10 @@ export default function Community() {
   const loading = hosts.loading || members.loading;
   return (
     <>
-      <Seo title="Community" description="Meet ZaNiheza travelers and youth hosts in Rwanda: hikers, foodies, culture lovers, coffee mates and creators. Follow the people you’d love to meet." />
+      <Seo title="People" description="Meet ZaNiheza travelers and youth hosts in Rwanda: hikers, foodies, culture lovers, coffee mates and creators. Follow the people you’d love to meet." />
       <section className="community-stage">
         <div className="container">
-          <h1>The Community</h1>
+          <h1>People</h1>
           <p className="community-sub">Travelers and hosts. Follow the people you’d love to meet.</p>
           <div className="bubbles" role="group" aria-label="Show people">
             {bubbles.map((b) => (

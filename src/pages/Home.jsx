@@ -17,10 +17,7 @@ import { THEMES } from '../lib/content';
 import { SEO } from '../lib/content';
 
 const VIBE_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
-const VIBE_LINES = {
-  hikers: 'Volcano mornings, crater lakes', foodies: 'Brochettes, isombe, rolex', culture: 'Palaces, Imigongo, music',
-  posh: 'Rooftops, design hotels, Kivu', coffee: 'Farm to cup, Kigali cafés', content: 'Golden hour in a thousand hills',
-};
+// Taglines live in src/lib/categories.js (`line`, interest-only) — one source of truth.
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 
@@ -167,7 +164,7 @@ export default function Home() {
       <section className="section section--sand" id="community" ref={communityRef}>
         <div className="container">
           <div className="section-head">
-            <span className="kicker">Community First</span>
+            <span className="kicker">Communities</span>
             <h2>AI matches you with hosts who share your interests.</h2>
             <p>Pick your vibe and we match you with hosts and fellow travelers who love the same things. Follow them, then go together.</p>
           </div>
@@ -177,12 +174,19 @@ export default function Home() {
                 const people = [...(hosts.data || []), ...(members.data || [])].filter((x) => categoriesOf(x).includes(cat.key));
                 return (
                   <Link key={cat.key} to={user ? '/community' : '/join?next=/community'} className={`vibe-card reveal${communityInView ? ' is-in' : ''}`} style={{ '--i': i }}>
-                    <span className={`vibe-card__icon${i % 2 ? ' vibe-card__icon--amber' : ''}`}>{VIBE_ICONS[cat.key]}</span>
+                    {cat.cover ? (
+                      <span className="vibe-card__media" style={{ backgroundImage: `url(${cat.cover})` }}>
+                        <img src={cat.cover} alt={`${cat.label} — community cover`} loading="lazy" />
+                        <span className={`vibe-card__icon vibe-card__icon--in-photo${i % 2 ? ' vibe-card__icon--amber' : ''}`}>{VIBE_ICONS[cat.key]}</span>
+                      </span>
+                    ) : (
+                      <span className={`vibe-card__icon${i % 2 ? ' vibe-card__icon--amber' : ''}`}>{VIBE_ICONS[cat.key]}</span>
+                    )}
                     <strong>{cat.label}</strong>
-                    <span className="vibe-card__line">{VIBE_LINES[cat.key]}</span>
+                    <span className="vibe-card__line">{cat.line}</span>
                     {people.length > 0 && (
                       <span className="vibe-card__faces" aria-label={`${people.length} ${people.length === 1 ? 'person' : 'people'}`}>
-                        {people.slice(0, 3).map((x) => <Avatar key={x.id} src={x.photo_url || x.avatar_url} name={x.name || x.first_name} size="sm" />)}
+                        {people.slice(0, 3).map((x) => <Avatar key={x.id} src={x.photo_url || x.avatar_url} illustration={x.avatar_illustration} name={x.name || x.first_name} size="sm" />)}
                         <CountUp value={people.length} start={communityInView} />
                       </span>
                     )}
@@ -210,7 +214,7 @@ export default function Home() {
                     ))}
                   </ul>
                 ) : <p>New hosts and travelers appear here as they join.</p>}
-                <Link to="/community" className="btn btn--amber btn--block btn--shine">Swipe through the Community</Link>
+                <Link to="/community" className="btn btn--amber btn--block btn--shine">Swipe through People</Link>
               </div>
             </div>
           </div>
