@@ -1612,6 +1612,19 @@ a.stack-card--0 { cursor: pointer; }
 .person-photo-card__place { color: var(--muted); font-weight: 600; font-size: .92rem; }
 .person-photo-card__extra { font-size: .9rem; color: var(--muted); }
 .person-photo-card__actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .2rem; }
+.person-photo-card__arrows { display: none; }
+
+/* People on phones: one full frame — photo ~40% of the screen, name/place/
+   chips/Follow and the arrows right under it, no scrolling up and down.
+   Desktop untouched: the arrows stay below the card, the hint stays. */
+@media (max-width: 760px) {
+  .people-slider__hint { display: none; }
+  .people-slider__nav { display: none; }
+  .person-photo-card__media { aspect-ratio: auto; height: 40vh; height: 40svh; max-height: 40vh; max-height: 40svh; }
+  .person-photo-card__img { object-position: center 28%; }
+  .person-photo-card__arrows { display: flex; gap: .5rem; }
+  .person-photo-card__arrows button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--amber); color: var(--navy-deep); font-size: 1.25rem; line-height: 1; cursor: pointer; }
+}
 @media (max-width: 760px) {
   .people-hero { grid-template-columns: 1fr; }
   .people-hero__photo { min-height: 260px; }
