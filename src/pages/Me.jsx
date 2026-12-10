@@ -241,9 +241,35 @@ function Overview({ matches, bookings, go, hostMatches, ai }) {
         </div>
         <div className="card">
           <h2 style={{ fontSize: '1.3rem' }}>Your profile</h2>
+          <div style={{ display: 'flex', gap: '.7rem', alignItems: 'center', margin: '.6rem 0' }}>
+            {profile?.avatar_url ? (
+              <img src={profile.avatar_url} alt="" style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover' }} />
+            ) : (
+              <span style={{ width: 48, height: 48, borderRadius: '50%', background: '#032F60', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: '1.2rem' }}>{(profile?.full_name || '?').trim().charAt(0).toUpperCase()}</span>
+            )}
+            <div style={{ minWidth: 0 }}>
+              <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile?.full_name || 'Your name'}</strong>
+              <span className="small muted">{[profile?.home_city, profile?.country].filter(Boolean).join(', ') || 'Add your home city'}</span>
+            </div>
+          </div>
+          {(profile?.interests || []).length > 0 ? (
+            <div className="chips" style={{ margin: '0 0 .6rem' }}>{profile.interests.slice(0, 4).map((x) => <span key={x} className="chip">{x}</span>)}</div>
+          ) : (
+            <p className="small muted" style={{ margin: '0 0 .6rem' }}>No interests picked yet.</p>
+          )}
           <div className="progress" aria-label={`Profile ${pct}% complete`}><i style={{ width: `${pct}%` }} /></div>
-          <p className="small" style={{ margin: '.6rem 0' }}>{pct === 100 ? 'Complete. Your matches are as sharp as they get.' : `${pct}% complete. Add your ${missing.slice(0, 3).join(', ')} for better matches.`}</p>
-          <button className="btn btn--outline btn--small" onClick={() => go('profile')}>Edit my profile</button>
+          <p className="small" style={{ margin: '.6rem 0' }}>{pct === 100 ? 'Complete — this is what people see on your page.' : `${pct}% complete. People see your page as it is — add the missing pieces so it shows who you are.`}</p>
+          {pct < 100 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', margin: '.4rem 0 .6rem' }}>
+              {missing.slice(0, 4).map((label) => (
+                <button key={label} type="button" className="btn btn--outline btn--small" style={{ justifyContent: 'flex-start' }} onClick={() => go('profile')}>+ Add your {label}</button>
+              ))}
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button className="btn btn--outline btn--small" onClick={() => go('profile')}>Edit my profile</button>
+            {profile?.slug && <Link className="btn btn--text btn--small" to={`/travelers/${profile.slug}`}>See my public profile</Link>}
+          </div>
         </div>
         <div className="card">
           <h2 style={{ fontSize: '1.3rem' }}>People</h2>
