@@ -36,7 +36,6 @@ export default function Communities() {
           <div className="section-head">
             <span className="kicker">Communities</span>
             <h1 id="communities-title" style={{ margin: 0 }}>Pick your vibe.</h1>
-            <p>Seven communities, one for each thing you love doing. Tap a card to see who&rsquo;s in it, what they&rsquo;re planning and what&rsquo;s happening.</p>
           </div>
           <p className="comm-index__hint" aria-hidden="true">Swipe to see each community &rarr;</p>
           <div className="comm-index">

@@ -82,7 +82,7 @@ export default function Community() {
       { key: 'hosts', label: 'Hosts', icon: <IconHome />, test: (p) => p.role === 'host' },
       { key: 'travelers', label: 'Travelers', icon: <IconPlane />, test: (p) => p.role === 'traveler' || p.alsoTravels },
       { key: 'now', label: 'In Rwanda now', icon: <IconPin />, test: (p) => p.now },
-      ...cats.map((c) => ({ key: c.key, label: c.label, icon: CAT_ICONS[c.key], mine: myCats.includes(c.key), test: (p) => p.cats.includes(c.key) })),
+      ...cats.map((c) => ({ key: c.key, label: c.label, icon: CAT_ICONS[c.key], accent: c.accent, accentInk: c.accentInk, mine: myCats.includes(c.key), test: (p) => p.cats.includes(c.key) })),
       ...topTowns.map((t) => ({ key: `town:${t}`, label: t, icon: <span className="bubble-town">{t.slice(0, 3).toUpperCase()}</span>, test: (p) => p.towns.includes(t) })),
     ];
     return list.filter((b) => b.key === 'all' || people.some(b.test));
@@ -102,7 +102,7 @@ export default function Community() {
           <div className="bubbles" role="group" aria-label="Show people">
             {bubbles.map((b) => (
               <button key={b.key} type="button" className={`bubble ${active.key === b.key ? 'is-on' : ''} ${b.key === 'travelers' ? 'bubble--white' : ''}`} aria-pressed={active.key === b.key} onClick={() => setFilter(b.key)}>
-                <span className="bubble-ring">{b.icon}{b.mine && <i className="bubble-you" title="You" aria-label="includes you" />}</span>
+                <span className="bubble-ring" style={b.accent ? { background: b.accent, color: b.accentInk } : undefined}>{b.icon}{b.mine && <i className="bubble-you" title="You" aria-label="includes you" />}</span>
                 <span className="bubble-label">{b.label}</span>
               </button>
             ))}
