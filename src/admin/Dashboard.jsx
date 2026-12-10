@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { formatDate, formatPrice } from '../lib/format';
 import { useAuth } from '../lib/auth';
+import { categoryByGroup } from '../lib/categories';
 
 async function count(table, apply = (q) => q) {
   const { count: n } = await apply(supabase.from(table).select('id', { count: 'exact', head: true }));
@@ -27,7 +28,7 @@ export default function Dashboard() {
       (h.data || []).forEach((x) => { hosts[x.id] = x.name; });
       setCommunities((g.data || []).map((c) => ({
         slug: c.slug,
-        name: c.name,
+        name: categoryByGroup(c.slug)?.label || c.name,
         count: counts[c.slug] || 0,
         moderator: c.moderator_host_id ? (hosts[c.moderator_host_id] || null) : null,
       })));
