@@ -48,11 +48,12 @@ export const INTERESTS = ['Food', 'Coffee', 'Hiking', 'Walking', 'Biking', 'Phot
 export const LANGUAGES = ['English', 'French', 'Kinyarwanda', 'Swahili', 'Arabic', 'Amharic', 'Yoruba', 'Igbo', 'Hausa', 'Somali', 'Portuguese', 'German', 'Spanish', 'Other'];
 export const HOST_TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
 // Online verification: no call or meeting needed. Step 2 and 4 are worked out by the database.
+// Order: profile, then ID, then the safety pledge LAST.
 export const VETTING_STEPS = [
   ['vet_application', 'Application sent'],
   ['vet_profile', 'Profile complete: photo and a few lines about you'],
-  ['vet_safety', 'Safety pledge agreed'],
   ['vet_id', 'ID checked by ZaNiheza'],
+  ['vet_safety', 'Safety pledge agreed'],
 ];
 export const ID_TYPES = [['national_id', 'Rwandan national ID'], ['passport', 'Passport'], ['driving_licence', 'Driving licence']];
 export const SAFETY_PLEDGE = [
@@ -81,9 +82,9 @@ export const GROUPS = [
 export const FAQ_DEFAULTS = [
   ['Where are you launching?', 'Launching first in Rwanda for hosting: Kigali, Nyanza and Musanze first, then across Africa. Hosts are based in Kigali, and travellers can be anywhere in the world — as long as you want to discover our destination.'],
   ['How do I book?', 'On this site. Open a Trip, event or host page and tap Request to book (or I’m in for free events). We confirm your place and send you how to pay.'],
-  ['How do I join the community?', 'Tap Sign in, continue with Google or your email, and finish 3 quick steps. Your card then appears in the Community, where people can follow you.'],
+  ['How do I join the community?', 'Tap Sign in, continue with Google or your email, and finish 3 quick steps. Your card then appears in People, where others can follow you.'],
   ['How do I host?', 'Join now, create a host profile, get vetted by ZaNiheza, then add your Trip.'],
-  ['Are hosts verified?', 'Yes. Every host completes their profile, agrees to our safety pledge and sends their ID, which the ZaNiheza team checks before their page goes live and they can host Trips.'],
+  ['Are hosts verified?', 'Yes. Every host completes their profile, sends their ID and agrees to our safety pledge, which the ZaNiheza team checks before their page goes live and they can host Trips.'],
   ['How do I pay?', 'After we confirm your place, we send you how to pay (mobile money or card). Online payment on the site is coming soon.'],
   ['Can I come alone?', 'Yes. Groups are small, 15 people at most, and you can opt in to travel-buddy matching.'],
   ['Do I need to speak the local languages?', 'No. Hosts speak English and help with Kinyarwanda, French and Swahili along the way.'],

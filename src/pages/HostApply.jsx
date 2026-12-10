@@ -104,7 +104,7 @@ export function HostProfileForm({ compactIntro = false }) {
       <label>One line that sells you <span className="hint">(optional, up to 120 characters, in your own words)</span><input maxLength={120} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. I show you the Kigali I grew up in: the markets, the hills, the aunties who feed everyone" /></label>
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
       <Pick legend="How you’d like to host" options={HOST_FORMATS} value={v.formats} onChange={set('formats')} />
-      <Pick legend="Your vibe" hint="(puts you in Community categories like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
+      <Pick legend="Your vibe" hint="(puts you in Communities like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
       <fieldset>
         <legend>My town in 3 places <span className="hint">(the places you’d show a friend)</span></legend>
         <div className="stack">
@@ -340,7 +340,7 @@ function StatusNote() {
   const { host } = useAuth();
   return (
     <div className="note" role="status">
-      {host.status === 'pending' && <><strong>Application received.</strong> Finish the verification steps in your dashboard: profile, safety pledge and ID.</>}
+      {host.status === 'pending' && <><strong>Application received.</strong> Finish the verification steps in your dashboard: profile, ID and safety pledge.</>}
       {host.status === 'approved' && <><strong>You’re a verified host.</strong> Add Trips any time. ZaNiheza approves each one and sets the final price.</>}
       {host.status === 'paused' && <><strong>Your hosting is paused.</strong> Email muraho@zaniheza.com to talk about it.</>}
       {host.status === 'rejected' && <><strong>We can’t take your application right now.</strong> Email us if anything has changed.</>}
@@ -349,14 +349,14 @@ function StatusNote() {
   );
 }
 
-// What the host should do next to get verified (all online: profile, safety pledge, ID)
+// What the host should do next to get verified (all online: profile, ID, safety pledge — pledge last)
 function nextStep(host) {
   if (host.status === 'approved') return null;
   if (!host.vet_profile) return ['profile', 'Add a photo, a few lines about you and your phone'];
-  if (!host.vet_safety) return ['verification', 'Agree to the safety pledge'];
   if (host.id_status === 'rejected') return ['verification', 'Upload your ID again'];
   if (host.id_status === 'submitted') return ['verification', 'We’re checking your ID (usually within 2 working days)'];
   if (host.id_status !== 'approved') return ['verification', 'Upload your ID'];
+  if (!host.vet_safety) return ['verification', 'Agree to the safety pledge'];
   return ['verification', 'Almost there: we’re finishing your verification'];
 }
 
@@ -383,17 +383,16 @@ function IdUpload({ host, onSaved }) {
   const { user } = useAuth();
   const [type, setType] = useState(host.id_type || 'national_id');
   const [front, setFront] = useState(null);
-  const [selfie, setSelfie] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   async function send(e) {
     e.preventDefault();
-    if (!front || !selfie) { setErr('Add both photos.'); return; }
+    if (!front) { setErr('Add a photo of your ID.'); return; }
     setBusy(true); setErr('');
     try {
-      const [frontPath, selfiePath] = [await uploadPrivateId(front, user.id, 'id'), await uploadPrivateId(selfie, user.id, 'selfie')];
-      const old = [host.id_front_path, host.id_selfie_path];
-      const { error } = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_selfie_path: selfiePath, id_status: 'submitted' }).eq('id', host.id);
+      const frontPath = await uploadPrivateId(front, user.id, 'id');
+      const old = [host.id_front_path];
+      const { error } = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_status: 'submitted' }).eq('id', host.id);
       if (error) throw error;
       deletePrivateIds(old).catch(() => {});
       onSaved();
@@ -407,14 +406,10 @@ function IdUpload({ host, onSaved }) {
       <div className="id-picks">
         <label className={`id-pick${front ? ' is-set' : ''}`}>
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick(setFront)} />
-          <b>1. Photo of your ID</b><span>{front ? front.name : 'The side with your photo and name. All four corners, no glare.'}</span>
-        </label>
-        <label className={`id-pick${selfie ? ' is-set' : ''}`}>
-          <input type="file" accept="image/*" capture="user" className="sr-only" onChange={pick(setSelfie)} />
-          <b>2. Selfie holding your ID</b><span>{selfie ? selfie.name : 'Your face and the ID together, so we know it’s you.'}</span>
+          <b>Photo of your ID</b><span>{front ? front.name : 'The side with your photo and name. All four corners, no glare.'}</span>
         </label>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Private: only you and the ZaNiheza team can open these. We delete the photos once we’ve checked them and keep only “ID checked” and the date.</p>
+      <p className="small muted" style={{ margin: 0 }}>Private: only you and the ZaNiheza team can open this. We delete the photo once we’ve checked it and keep only “ID checked” and the date.</p>
       {err && <p className="form-error" role="alert">{err}</p>}
       <button className="btn btn--amber" style={{ justifySelf: 'start' }} disabled={busy}>{busy ? 'Sending…' : 'Send my ID for checking'}</button>
     </form>
@@ -453,7 +448,15 @@ function Verification({ go }) {
       </section>
 
       <section className="card vstep">
-        <StepHead n={3} done={host.vet_safety} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
+        <StepHead n={3} done={idDone} title="Your ID">
+          {idDone ? 'Checked by ZaNiheza.' : host.id_status === 'submitted' ? 'Sent. We usually check it within 2 working days and you’ll see the result here.' : 'A photo of your ID.'}
+        </StepHead>
+        {host.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {host.id_note || 'We couldn’t read your ID.'}</p>}
+        {(host.id_status === 'none' || host.id_status === 'rejected') && <IdUpload host={host} onSaved={refresh} />}
+      </section>
+
+      <section className="card vstep">
+        <StepHead n={4} done={host.vet_safety} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
         {!host.vet_safety && (
           <>
             <ol className="pledge">{SAFETY_PLEDGE.map((p) => <li key={p}>{p}</li>)}</ol>
@@ -462,14 +465,6 @@ function Verification({ go }) {
             {err && <p className="form-error" role="alert">{err}</p>}
           </>
         )}
-      </section>
-
-      <section className="card vstep">
-        <StepHead n={4} done={idDone} title="Your ID">
-          {idDone ? 'Checked by ZaNiheza.' : host.id_status === 'submitted' ? 'Sent. We usually check it within 2 working days and you’ll see the result here.' : 'A photo of your ID and a selfie holding it.'}
-        </StepHead>
-        {host.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {host.id_note || 'We couldn’t read your ID.'}</p>}
-        {(host.id_status === 'none' || host.id_status === 'rejected') && <IdUpload host={host} onSaved={refresh} />}
       </section>
 
       <ul className="verify-list">

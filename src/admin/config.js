@@ -83,7 +83,7 @@ export const CONFIGS = {
   },
   hosts: {
     table: 'hosts', title: 'Hosts', singular: 'host',
-    intro: 'Hosts verify themselves online: profile (with phone), safety pledge and ID. Check IDs in Admin > ID checks; approving the ID verifies the host automatically. If you checked someone’s ID another way (e.g. in person), set “ID check” to approved and Status to approved here, then Save. Applicants outside the launch areas arrive as waitlist.',
+    intro: 'Hosts verify themselves online: profile (with phone), ID and safety pledge. Check IDs in Admin > ID checks; approving the ID verifies the host automatically. If you checked someone’s ID another way (e.g. in person), set “ID check” to approved and Status to approved here, then Save. Applicants outside the launch areas arrive as waitlist.',
     // Each host's sign-in email and phone (team only), and the name of a possible duplicate
     enrich: async (rows) => {
       const { data } = await supabase.from('admin_host_contacts').select('*');
@@ -363,10 +363,10 @@ export const CONFIGS = {
     ],
   },
   groups: {
-    table: 'groups', title: 'Feed groups', singular: 'group', idKey: 'slug', orderBy: 'sort_order', ascending: true,
-    intro: 'Groups people join in the Feed (Hikes, Posh…). Hosts and the team tag photo posts with them. The short name in the web address can’t change once people have joined.',
+    table: 'groups', title: 'Communities', singular: 'community', idKey: 'slug', orderBy: 'sort_order', ascending: true,
+    intro: 'Communities — managed in your backend. Groups people join in the Feed (Hikes, Posh…). Hosts and the team tag photo posts with them. The short name in the web address can’t change once people have joined. Each community has one moderator, picked from your hosts: moderators can hide posts and comments in their community and welcome new members. Only the Admin can add or remove communities, change a community’s name or cover, appoint moderators, or delete posts.',
     columns: [
-      { key: 'name', label: 'Group' },
+      { key: 'name', label: 'Community' },
       { key: 'slug', label: 'Short name' },
       { key: 'sort_order', label: 'Order' },
       { key: 'is_active', label: 'Live', render: (r) => (r.is_active ? 'Yes' : 'No') },
@@ -374,7 +374,9 @@ export const CONFIGS = {
     fields: [
       { key: 'name', label: 'Name', help: 'e.g. Hikes' },
       { key: 'slug', label: 'Short name', help: 'Lowercase, no spaces, e.g. hikes' },
-      { key: 'description', label: 'One line about the group', wide: true },
+      { key: 'description', label: 'One line about the community', wide: true, help: 'What the community is about — its interest only, no places or locations.' },
+      { key: 'moderator_host_id', label: 'Moderator — a host', type: 'relation', relation: { table: 'hosts', label: 'name', empty: 'No moderator yet' }, help: 'Pick one of your hosts to moderate this community. Needs the 2026-12-10 database update (supabase/migration-2026-12-communities-moderators.sql) run first, or the save will fail.' },
+      { key: 'moderator_perms', label: 'What a moderator can do', type: 'readonly', wide: true, render: () => 'Moderators can hide posts and comments in their community and welcome new members. Only the Admin can add or remove communities, change a community’s name or cover, appoint moderators, or delete posts.' },
       { key: 'sort_order', label: 'Order', type: 'number', default: 10 },
       { key: 'is_active', label: 'Show in the Feed', type: 'checkbox', default: true },
     ],

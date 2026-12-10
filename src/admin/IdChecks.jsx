@@ -5,7 +5,7 @@ import { ID_TYPES } from '../lib/content';
 import { hostPlace } from '../lib/rwanda';
 
 const typeName = (k) => ID_TYPES.find(([key]) => key === k)?.[1] || 'ID';
-const REASONS = ['The photo is blurry or cut off', 'The name doesn’t match your profile', 'The selfie doesn’t clearly show you with the ID', 'This ID has expired'];
+const REASONS = ['The photo is blurry or cut off', 'The name doesn’t match your profile', 'This ID has expired'];
 
 // One host's ID photos: private links that work for 5 minutes, never public
 function Photos({ host }) {
@@ -48,7 +48,7 @@ function Check({ host, onDone }) {
         </div>
       </div>
       <Photos host={host} />
-      <p className="muted" style={{ margin: 0 }}>Check: the name matches <b>{host.name}</b>, the photo matches their profile photo and the selfie, and the ID hasn’t expired.</p>
+      <p className="muted" style={{ margin: 0 }}>Check: the name matches <b>{host.name}</b>, the photo matches their profile photo{host.id_selfie_path ? ' and the selfie' : ''}, and the ID hasn’t expired.</p>
       <div className="idc-actions">
         <button type="button" className="btn btn--navy" disabled={busy} onClick={() => decide('approved')}>ID is fine: approve</button>
         <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason">{REASONS.map((r) => <option key={r}>{r}</option>)}</select>
