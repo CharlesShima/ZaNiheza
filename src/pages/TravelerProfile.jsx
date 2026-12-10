@@ -6,7 +6,10 @@ import PhotoGallery from '../components/PhotoGallery';
 import { Loading, ReviewCard } from '../components/Common';
 import FollowButton from '../components/FollowButton';
 import { useAsync } from '../lib/useAsync';
-import { getFollowCounts, getFollowedHosts, getGoing, getReviewsBy, getTraveler } from '../lib/api';
+import { getAlbums, getFollowCounts, getFollowedHosts, getGoing, getPublicList, getReviewsBy, getSavedCount, getTraveler } from '../lib/api';
+import ProfileHero from '../components/ProfileHero';
+import { AlbumsView } from '../components/Albums';
+import { useAuth } from '../lib/auth';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { formatDate, initials } from '../lib/format';
 import { hostPlace } from '../lib/rwanda';
@@ -21,6 +24,10 @@ export default function TravelerProfile() {
   const hosts = useAsync(() => (m ? getFollowedHosts(m.id).catch(() => []) : Promise.resolve([])), [m?.id]);
   const reviews = useAsync(() => (m ? getReviewsBy(m.id).catch(() => []) : Promise.resolve([])), [m?.id]);
   const [delta, setDelta] = useState(0);
+  const { user } = useAuth();
+  const albums = useAsync(() => (m ? getAlbums(m.id).catch(() => []) : Promise.resolve([])), [m?.id]);
+  const myList = useAsync(() => (m ? getPublicList(m.id) : Promise.resolve(null)), [m?.id]);
+  const saved = useAsync(() => (m ? getSavedCount(m.id) : Promise.resolve(null)), [m?.id]);
 
   if (t.loading) return <div className="container section"><Loading /></div>;
   if (!m) return <NotFound />;
@@ -35,30 +42,44 @@ export default function TravelerProfile() {
   return (
     <>
       <Seo title={`${m.first_name} on ZaNiheza`} description={`${m.first_name} is a ZaNiheza traveler${from ? ` from ${from}` : ''}.`} image={m.avatar_url} />
-      <section className="host-hero">
-        <div className="container host-hero__inner">
-          {m.avatar_url ? <img className="host-photo" src={m.avatar_url} alt={m.first_name} /> : <span className="host-photo host-photo--empty" aria-hidden="true">{initials(m.first_name)}</span>}
-          <div className="stack" style={{ gap: '.6rem', flex: '1 1 340px', minWidth: 0 }}>
-            <span className="role-pill role-pill--traveler-outline">Traveler</span>
-            <h1 style={{ fontSize: 'clamp(2.2rem, 5vw, 3.4rem)', margin: 0 }}>{m.first_name}</h1>
-            <p className="lead" style={{ margin: 0, color: 'var(--ink)' }}>
-              {from && <>From <strong>{from}</strong>. </>}{dates && <>In Rwanda <strong>{dates}</strong></>}
-            </p>
-            <div className="counts">
-              <FollowersCount userId={m.id} count={Number(c.followers) + delta} />
-              <span><b>{c.following}</b> following</span>
-            </div>
-          </div>
-          <div className="stack" style={{ gap: '.4rem', justifyItems: 'center' }}>
-            <FollowButton userId={m.id} className="follow-btn--big" onChange={(d) => setDelta((x) => x + d)} />
-            {m.buddy_matching && <span className="small">Open to a travel buddy</span>}
-          </div>
-        </div>
-      </section>
-      <section className="section" style={{ paddingTop: '2.25rem' }}>
+      <ProfileHero
+        userId={m.id}
+        cover={m.cover_url || m.featured_photo || albums.data?.[0]?.photos?.[0]?.url}
+        photo={m.avatar_url}
+        name={m.first_name}
+        badge={<span className="ev-badge">Traveler</span>}
+        place={[from, dates && `In Rwanda ${dates}`].filter(Boolean).join(' · ')}
+        tagline={m.tagline}
+        stats={[
+          { label: 'Followers', value: <FollowersCount userId={m.id} count={Number(c.followers) + delta} label="" /> },
+          { label: 'Following', value: Number(c.following) || 0 },
+          saved.data != null && { label: 'Saved', value: saved.data },
+        ]}
+        actions={<>
+          <FollowButton userId={m.id} onChange={(d) => setDelta((x) => x + d)} />
+          {m.buddy_matching && <span className="small muted">Open to a travel buddy</span>}
+        </>}
+      />
+      <section className="section" style={{ paddingTop: '1.5rem' }}>
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
-            <PhotoGallery photos={m.gallery || []} featured={m.featured_photo} name={m.first_name} />
+            {(albums.data || []).length > 0 ? <AlbumsView albums={albums.data} /> : <PhotoGallery photos={m.gallery || []} featured={m.featured_photo} name={m.first_name} />}
+            {Array.isArray(myList.data) && (myList.data.length > 0 || user?.id === m.id) && (
+              <div>
+                <h2 className="psec">My List</h2>
+                {user?.id === m.id && <p className="small muted" style={{ marginTop: 0 }}>{m.list_public ? 'Public: anyone can see the events you saved.' : 'Only you can see this.'} <Link to="/me?tab=profile">Change</Link></p>}
+                {myList.data.length ? (
+                  <ul className="prow-list">
+                    {myList.data.map((e) => (
+                      <li key={e.id}><Link to={`/events/${e.slug}`} className="prow">
+                        {e.cover_image && <img src={e.cover_image} alt="" loading="lazy" />}
+                        <span><b>{e.title}</b><span className="small muted">{formatDate(e.starts_at, { weekday: 'long', day: 'numeric', month: 'short' })}{e.place ? ` · ${e.place}` : ''}{e.town ? ` · ${e.town}` : ''}</span></span>
+                      </Link></li>
+                    ))}
+                  </ul>
+                ) : <p className="small muted">Nothing saved yet.</p>}
+              </div>
+            )}
             {cats.length > 0 && <div><h2 style={{ fontSize: '1.5rem' }}>Loves</h2><div className="chips">{cats.map((x) => <span key={x} className="chip">{x}</span>)}</div></div>}
             {m.towns?.length > 0 && <div><h2 style={{ fontSize: '1.5rem' }}>Wants to see</h2><div className="chips">{m.towns.map((x) => <span key={x} className="chip chip--solid">{x}</span>)}</div></div>}
             {going.data?.length > 0 && (
@@ -75,7 +96,7 @@ export default function TravelerProfile() {
               </div>
             )}
             <div>
-              <h2 style={{ fontSize: '1.5rem' }}>Reviews</h2>
+              <h2 className="psec">Reviews</h2>
               {reviews.data?.length ? <div className="stack">{reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)}</div>
                 : <div className="empty">{m.first_name}’s reviews of hosts, with photos, appear here after their Trips.</div>}
             </div>

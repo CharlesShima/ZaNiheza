@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 // Full-screen photo slider: arrows, swipe on phones, arrow keys, thumbnails. Tap outside or × to close.
-export function Lightbox({ photos, start = 0, onClose, label = 'Photos' }) {
+export function Lightbox({ photos, captions = [], start = 0, onClose, label = 'Photos' }) {
   const [i, setI] = useState(start);
   const touch = useRef(null);
   const n = photos.length;
@@ -28,6 +28,7 @@ export function Lightbox({ photos, start = 0, onClose, label = 'Photos' }) {
   return (
     <div className="pgal-view" role="dialog" aria-modal="true" aria-label={label} onClick={onClose} onTouchStart={onStart} onTouchEnd={onEnd}>
       <img key={photos[i]} className="pgal-view__img" src={photos[i]} alt={`Photo ${i + 1} of ${n}`} onClick={(e) => e.stopPropagation()} />
+      {captions[i] && <p className="pgal-view__caption" onClick={(e) => e.stopPropagation()}>{captions[i]}</p>}
       <button type="button" className="pgal-view__close" onClick={onClose} aria-label="Close">×</button>
       {n > 1 && (
         <>

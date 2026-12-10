@@ -5,6 +5,7 @@ import PhotoField from '../components/PhotoField';
 import GalleryField from '../components/GalleryField';
 import DashLayout from '../components/DashLayout';
 import { FollowersList } from '../components/Followers';
+import { AlbumsEditor } from '../components/Albums';
 import Onboarding from './Onboarding';
 import { IconHome, IconSparkle, IconTicket, IconUser } from '../components/Icons';
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
@@ -26,7 +27,7 @@ export function ProfileForm({ onSaved }) {
     country: profile?.country || '', languages: profile?.languages || [], interests: profile?.interests || [],
     towns: profile?.towns || [], travel_style: profile?.travel_style || '', rwanda_from: profile?.rwanda_from || '',
     rwanda_to: profile?.rwanda_to || '', is_public: profile?.is_public ?? true, buddy_matching: profile?.buddy_matching ?? false, share_trips: profile?.share_trips ?? false,
-    gallery: profile?.gallery || [], featured_photo: profile?.featured_photo || null, phone: profile?.phone || '',
+    phone: profile?.phone || '', cover_url: profile?.cover_url || '', tagline: profile?.tagline || '', list_public: profile?.list_public ?? false,
   }));
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ export function ProfileForm({ onSaved }) {
     if (busy) return;
     setBusy(true); setMsg('');
     const { error } = await supabase.from('profiles').update({
-      ...v, phone: phone || null, rwanda_from: v.rwanda_from || null, rwanda_to: v.rwanda_to || null, profile_done: true,
+      ...v, cover_url: v.cover_url || null, tagline: v.tagline.trim() || null, phone: phone || null, rwanda_from: v.rwanda_from || null, rwanda_to: v.rwanda_to || null, profile_done: true,
     }).eq('id', user.id);
     setBusy(false);
     if (error) { setMsg(friendlyError(error)); return; }
@@ -58,7 +59,8 @@ export function ProfileForm({ onSaved }) {
         <label>1. Your name<input value={v.full_name} onChange={ev('full_name')} autoComplete="name" required /></label>
         <label>Phone (WhatsApp) <span className="hint">(optional, private)</span><input type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={ev('phone')} onBlur={() => set('phone')(normalizePhone(v.phone))} /></label>
         <PhotoField label="2. Your photo (optional)" value={v.avatar_url} onChange={set('avatar_url')} userId={user.id} />
-        <GalleryField value={v.gallery} featured={v.featured_photo} onChange={set('gallery')} onFeature={set('featured_photo')} userId={user.id} />
+        <PhotoField label="Cover photo for your page (optional)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
+        <label className="span-2">One line about you <span className="hint">(optional, up to 120 characters)</span><input maxLength={120} value={v.tagline} onChange={ev('tagline')} placeholder="e.g. Here for the music, the markets and every street-food stall" /></label>
         <label>3. Home city<input value={v.home_city} onChange={ev('home_city')} autoComplete="address-level2" /></label>
         <label>Country<input value={v.country} onChange={ev('country')} autoComplete="country-name" /></label>
       </div>
@@ -81,6 +83,7 @@ export function ProfileForm({ onSaved }) {
       <label className="check"><input type="checkbox" checked={v.is_public} onChange={ev('is_public')} /> Show my profile on the Community (first name, photo, city, interests, followers)</label>
       <label className="check"><input type="checkbox" checked={v.buddy_matching} onChange={ev('buddy_matching')} /> Match me with a travel buddy for solo trips</label>
       <label className="check"><input type="checkbox" checked={v.share_trips} onChange={ev('share_trips')} /> Show the Trips I’ve booked on my public page, so others can join me</label>
+      <label className="check"><input type="checkbox" checked={v.list_public} onChange={ev('list_public')} /> Show My List (the events I saved) on my public page</label>
       {msg && <p className={msg === 'Saved.' ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
       <button className="btn btn--navy" disabled={busy}>{busy ? 'Saving…' : 'Save my profile'}</button>
     </form>
@@ -354,6 +357,7 @@ export default function Me() {
         {current === 'profile' && (
           <div style={{ maxWidth: 820 }} className="stack">
             <ProfileForm onSaved={() => { go('overview'); runAi(); }} />
+            <AlbumsEditor />
             <Link className="btn btn--outline dash-wide-only" to="/host">{host ? 'Switch to hosting' : 'Become a host in Rwanda'}</Link>
           </div>
         )}

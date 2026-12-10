@@ -472,3 +472,32 @@ export async function getUnreadMessages() {
 // ---------- What's new since your last visit ----------
 export const getWhatsNew = () => run(supabase.rpc('whats_new')).catch(() => null);
 export const markEventsSeen = () => run(supabase.rpc('mark_events_seen')).catch(() => {});
+
+// ---------- Profiles: albums, public My List, cover ----------
+export const getAlbums = (ownerId) => run(supabase.from('albums').select('*').eq('owner_id', ownerId).order('sort_order').order('created_at'));
+export async function saveAlbum(album) {
+  const row = { title: album.title.trim(), photos: album.photos, sort_order: album.sort_order || 0 };
+  const q = album.id ? supabase.from('albums').update(row).eq('id', album.id).select('*').single() : supabase.from('albums').insert({ ...row, owner_id: album.owner_id }).select('*').single();
+  const { data, error } = await q;
+  if (error) throw error;
+  return data;
+}
+export async function deleteAlbum(id) {
+  const { error } = await supabase.from('albums').delete().eq('id', id);
+  if (error) throw error;
+}
+// Keep the older gallery and Community-card photo in step with the albums (first 6 photos, and the starred one)
+export async function syncGallery(userId, hostId, photos, featured) {
+  const gallery = photos.slice(0, 6);
+  const values = { gallery, featured_photo: featured || gallery[0] || null };
+  await supabase.from('profiles').update(values).eq('id', userId);
+  if (hostId) await supabase.from('hosts').update(values).eq('id', hostId);
+}
+export const getPublicList = (userId) => run(supabase.rpc('public_list', { p_user: userId })).catch(() => null);
+export const getSavedCount = (userId) => run(supabase.rpc('saved_count', { p_user: userId })).catch(() => null);
+export const getHostActionPhoto = (hostId) => run(supabase.rpc('host_action_photo', { p_host: hostId })).catch(() => null);
+export async function getLatestFollower(userId) {
+  if (!isConfigured || !userId) return null;
+  const rows = await run(supabase.from('notifications').select('title, created_at, link').eq('user_id', userId).eq('kind', 'follow').order('created_at', { ascending: false }).limit(1)).catch(() => []);
+  return rows[0] || null;
+}

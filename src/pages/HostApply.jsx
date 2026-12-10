@@ -10,6 +10,7 @@ import { IconCalendar, IconHome, IconPin, IconStar, IconTicket, IconUser, IconUs
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
 import PhotosField from '../components/PhotosField';
+import { AlbumsEditor } from '../components/Albums';
 import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
 import HostStats from '../components/HostStats';
 import MessageButton from '../components/MessageButton';
@@ -32,7 +33,7 @@ export function HostProfileForm({ compactIntro = false }) {
     home_city: host?.home_city || '', home_country: host?.home_country || '', interests: host?.interests || [],
     languages: host?.languages || [], formats: host?.formats || [], three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
     availability: host?.availability || '', bio: host?.bio || '',
-    gallery: host?.gallery || [], featured_photo: host?.featured_photo || null,
+    cover_url: host?.cover_url || '', tagline: host?.tagline || '',
   }));
   // Phone lives on the member's profile (private), not on the public host record
   const [phone, setPhone] = useState(profile?.phone || '');
@@ -52,7 +53,7 @@ export function HostProfileForm({ compactIntro = false }) {
       if (pErr) { setBusy(false); setMsg(friendlyError(pErr)); return; }
     }
     const d = findDistrict(v.district);
-    const payload = { ...v, province: d?.province || v.province, town: d?.town || v.district, area: v.area.trim() || null, three_places: v.three_places.map((p) => p.trim()).filter(Boolean) };
+    const payload = { ...v, cover_url: v.cover_url || null, tagline: v.tagline?.trim() || null, province: d?.province || v.province, town: d?.town || v.district, area: v.area.trim() || null, three_places: v.three_places.map((p) => p.trim()).filter(Boolean) };
     const { error } = host
       ? await supabase.from('hosts').update(payload).eq('id', host.id)
       : await supabase.from('hosts').insert({ ...payload, user_id: user.id, status: isLaunchDistrict(v.district) ? 'pending' : 'waitlist' });
@@ -99,7 +100,8 @@ export function HostProfileForm({ compactIntro = false }) {
         <label>Country<input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
       </div>
       <PhotoField label="Profile photo" value={v.photo_url} onChange={(url, m) => setV((x) => ({ ...x, photo_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
-      <GalleryField value={v.gallery} featured={v.featured_photo} onChange={set('gallery')} onFeature={set('featured_photo')} userId={user.id} />
+      <PhotoField label="Cover photo for your page (optional: a photo of you hosting works best)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
+      <label>One line that sells you <span className="hint">(optional, up to 120 characters, in your own words)</span><input maxLength={120} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. I show you the Kigali I grew up in: the markets, the hills, the aunties who feed everyone" /></label>
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
       <Pick legend="How you’d like to host" options={HOST_FORMATS} value={v.formats} onChange={set('formats')} />
       <Pick legend="Your vibe" hint="(puts you in Community categories like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
@@ -799,6 +801,7 @@ export default function HostApply() {
           <div style={{ maxWidth: 820 }} className="stack">
             <PublicPageCard host={host} />
             <HostProfileForm />
+            <AlbumsEditor />
             <Link className="btn btn--outline dash-wide-only" to="/me">Switch to traveling</Link>
           </div>
         )}

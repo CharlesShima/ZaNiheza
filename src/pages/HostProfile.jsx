@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import Seo from '../components/Seo';
-import { Loading, ReviewCard, Stars, TripCard } from '../components/Common';
+import { Loading, ReviewCard } from '../components/Common';
 import FollowButton from '../components/FollowButton';
 import { FollowersCount } from '../components/Followers';
 import MessageButton from '../components/MessageButton';
 import PhotoGallery from '../components/PhotoGallery';
 import BookMeCard from '../components/BookMeCard';
-import { EventCard } from '../components/Events';
 import { getFollowCounts, getMembers } from '../lib/api';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { useAsync } from '../lib/useAsync';
-import { getHost, getHostGroupEvents, getHostPastEventCount, getHostPublicEvents, getHostRates, getHostTrips, getReviews } from '../lib/api';
+import { getAlbums, getHostActionPhoto, getHost, getHostGroupEvents, getHostPastEventCount, getHostPublicEvents, getHostRates, getHostTrips, getReviews } from '../lib/api';
 import { useView } from '../lib/track';
+import ProfileHero from '../components/ProfileHero';
+import { AlbumsView } from '../components/Albums';
 import { useReactions } from '../components/EventActions';
-import { initials } from '../lib/format';
+import { formatDate, formatTime } from '../lib/format';
 import { hostPlace } from '../lib/rwanda';
 import NotFound from './NotFound';
 
@@ -22,8 +23,6 @@ const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/
 const isUuid = (s) => /^[0-9a-f-]{36}$/i.test(s || '');
 
 export default function HostProfile() {
-  // An old photo in a format browsers can't show (e.g. an iPhone HEIC) falls back to initials instead of a blank circle
-  const [photoBroken, setPhotoBroken] = useState(false);
   const { slug } = useParams();
   const host = useAsync(() => getHost(slug), [slug]);
   const h = host.data;
@@ -33,6 +32,9 @@ export default function HostProfile() {
   const groupEvents = useAsync(() => (h ? getHostGroupEvents(h.id) : Promise.resolve([])), [h?.id]);
   const pastEvents = useAsync(() => (h ? getHostPastEventCount(h.id).catch(() => 0) : Promise.resolve(0)), [h?.id]);
   const [allEvents, setAllEvents] = useState(false);
+  const [allTrips, setAllTrips] = useState(false);
+  const albums = useAsync(() => (h?.user_id ? getAlbums(h.user_id).catch(() => []) : Promise.resolve([])), [h?.user_id]);
+  const actionPhoto = useAsync(() => (h && !h.cover_url ? getHostActionPhoto(h.id) : Promise.resolve(null)), [h?.id]);
   const rates = useAsync(() => (h ? getHostRates(h.id).catch(() => null) : Promise.resolve(null)), [h?.id]);
   const [shared, setShared] = useState('');
   const [delta, setDelta] = useState(0);
@@ -75,57 +77,71 @@ export default function HostProfile() {
     <>
       <Seo title={`${h.name}, host in ${hostPlace(h)}`} description={h.bio || `${h.name} hosts youth-led ZaNiheza Trips in ${hostPlace(h)}, Rwanda.`} image={h.featured_photo || h.photo_url}
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Person', name: h.name, image: h.photo_url || undefined, homeLocation: h.town, url }} />
-      <section className="host-hero">
-        <div className="container host-hero__inner">
-          {h.photo_url && !photoBroken
-            ? <img className="host-photo" src={h.photo_url} alt={h.name} onError={() => setPhotoBroken(true)} />
-            : <span className="host-photo host-photo--empty" aria-hidden="true">{initials(h.name)}</span>}
-          <div className="stack" style={{ gap: '.6rem', flex: '1 1 340px', minWidth: 0 }}>
-            <h1 style={{ fontSize: 'clamp(2.2rem, 5vw, 3.4rem)', margin: 0 }}>{h.name}</h1>
-            <p className="lead" style={{ margin: 0, color: 'var(--ink)' }}>Hosts in <strong>{hostPlace(h)}</strong>{from && <>, from <strong>{from}</strong></>}</p>
-            <div className="chips">
-              {hosted === 0 || !list.length
-                ? <span className="status-pill">New host</span>
-                : <span className="status-pill status-pill--live"><Stars value={avg} /> {avg.toFixed(1)} from {list.length} review{list.length > 1 ? 's' : ''}{hostedLine ? `, ${hostedLine} hosted` : ''}</span>}
-              {(hosted === 0 || !list.length) && hostedLine && <span className="status-pill">{hostedLine} hosted</span>}
-              <span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>
-            </div>
-          </div>
-          <div className="stack" style={{ gap: '.5rem', justifyItems: 'center' }}>
-            {liveRates ? <a href="#book" className="btn btn--amber">Book now</a> : <a href="#trips" className="btn btn--amber">See {first}’s Trips</a>}
-            <FollowButton userId={h.user_id} onChange={(d) => setDelta((x) => x + d)} />
-            <MessageButton userId={h.user_id} label={`Message ${first}`} />
-            {counts.data && <FollowersCount userId={h.user_id} count={Number(counts.data.followers) + delta} />}
-          </div>
-        </div>
-      </section>
+      <ProfileHero
+        userId={h.user_id}
+        cover={h.cover_url || actionPhoto.data || h.featured_photo}
+        photo={h.photo_url}
+        name={h.name}
+        badge={<span className="ev-badge ev-badge--host">Host</span>}
+        place={[h.town || hostPlace(h), h.area].filter(Boolean).join(' · ')}
+        tagline={h.tagline || (h.bio && h.bio.length <= 120 ? h.bio : null)}
+        stats={[
+          { label: 'Followers', value: counts.data ? <FollowersCount userId={h.user_id} count={Number(counts.data.followers) + delta} label="" /> : '…' },
+          { label: 'Following', value: counts.data ? Number(counts.data.following) || 0 : '…' },
+          hosted > 0 && { label: 'Trips hosted', value: hosted },
+          evHosted > 0 && { label: 'Events hosted', value: evHosted },
+          list.length > 0 && { label: 'Rating', value: avg.toFixed(1) },
+        ]}
+        actions={<>
+          <FollowButton userId={h.user_id} onChange={(d) => setDelta((x) => x + d)} />
+          <MessageButton userId={h.user_id} label={`Message ${first}`} />
+          {liveRates ? <a href="#book" className="btn btn--amber btn--small">Book {first}</a> : upcoming.length > 0 ? <a href="#trips" className="btn btn--amber btn--small">See Trips</a> : null}
+          <button type="button" className="btn btn--text" onClick={share}>{shared || 'Share'}</button>
+        </>}
+      />
 
-      <section className="section" style={{ paddingTop: '2.25rem' }}>
+      <section className="section" style={{ paddingTop: '1.5rem' }}>
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
-            <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />
-            {h.bio && <p className="lead" style={{ margin: 0 }}>{h.bio}</p>}
-            {h.languages?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>Speaks</h2><div className="chips">{h.languages.map((l) => <span key={l} className="chip">{l}</span>)}</div></div>)}
-            {(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label); return cats.length ? <div><h2 style={{ fontSize: '1.5rem' }}>Vibe</h2><div className="chips">{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div></div> : null; })()}
-            {self.data && (self.data.towns?.length > 0) && (<div><h2 style={{ fontSize: '1.5rem' }}>Also travels</h2><p className="muted" style={{ margin: '0 0 .5rem' }}>{first} explores too. Wants to see:</p><div className="chips">{self.data.towns.map((t) => <span key={t} className="chip chip--solid">{t}</span>)}</div></div>)}
-            {h.formats?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>Hosts</h2><div className="chips">{h.formats.map((f) => <span key={f} className="chip">{f}</span>)}</div></div>)}
-            {h.three_places?.length > 0 && (<div><h2 style={{ fontSize: '1.5rem' }}>My town in 3 places</h2><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></div>)}
-            <div id="trips" style={{ scrollMarginTop: 90 }}>
-              <h2 style={{ fontSize: '1.5rem' }}>Upcoming Trips</h2>
-              {upcoming.length
-                ? <div className="grid-auto">{upcoming.map((t) => <TripCard key={t.id} trip={{ ...t, host: h }} />)}</div>
-                : <div className="empty">{first}’s Trips appear here once ZaNiheza approves them.</div>}
-            </div>
+            <p className="phero-verified small"><span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>{from && <> From {from}.</>}{h.languages?.length > 0 && <> Speaks {h.languages.join(', ')}.</>}</p>
+            {h.bio && h.bio !== h.tagline && !(h.bio.length <= 120 && !h.tagline) && <p className="lead" style={{ margin: 0 }}>{h.bio}</p>}
+            {(albums.data || []).length > 0 ? <AlbumsView albums={albums.data} /> : <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />}
+            {upcoming.length > 0 && (
+              <div id="trips" style={{ scrollMarginTop: 90 }}>
+                <h2 className="psec">Upcoming Trips</h2>
+                <ul className="prow-list">
+                  {(allTrips ? upcoming : upcoming.slice(0, 3)).map((t) => (
+                    <li key={t.id}><Link to={`/trips/${t.slug}`} className="prow">
+                      {t.cover_image && <img src={t.cover_image} alt="" loading="lazy" />}
+                      <span><b>{t.title}</b><span className="small muted">{t.starts_at ? formatDate(t.starts_at, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + formatTime(t.starts_at) : 'Date to be confirmed'} · {t.town}</span></span>
+                    </Link></li>
+                  ))}
+                </ul>
+                {upcoming.length > 3 && !allTrips && <button type="button" className="btn btn--text" onClick={() => setAllTrips(true)}>See all {upcoming.length} Trips</button>}
+              </div>
+            )}
             {evs.length > 0 && (
               <div id="events" style={{ scrollMarginTop: 90 }}>
-                <h2 style={{ fontSize: '1.5rem' }}>Upcoming Events</h2>
-                <div className="stack">{shownEvs.map(({ event, groups }) => <EventCard key={event.id} event={event} groups={groups} reactions={reactions} source="host_page" />)}</div>
+                <h2 className="psec">Upcoming Events</h2>
+                <ul className="prow-list">
+                  {shownEvs.map(({ event, groups }) => (
+                    <li key={event.id}><Link to={`/events/${event.slug}${groups.length ? '#go-together' : ''}`} className="prow">
+                      {event.cover_image && <img src={event.cover_image} alt="" loading="lazy" />}
+                      <span><b>{event.title}</b><span className="small muted">{formatDate(event.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTime(event.starts_at)}{event.place ? ` · ${event.place}` : ''}</span>
+                        {groups.length > 0 && <span className="ev-act__hosted prow__badge">Hosted by {first}</span>}</span>
+                    </Link></li>
+                  ))}
+                </ul>
                 {evs.length > 3 && !allEvents && <button type="button" className="btn btn--text" onClick={() => setAllEvents(true)}>See all {evs.length} events</button>}
               </div>
             )}
-            <div>
-              <h2 style={{ fontSize: '1.5rem' }}>Reviews</h2>
-              {list.length ? <div className="stack">{list.map((r) => <ReviewCard key={r.id} review={r} />)}</div>
+            {(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label).filter(Boolean); return cats.length ? <div><h2 className="psec">Vibe</h2><div className="chips">{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div></div> : null; })()}
+            {h.three_places?.length > 0 && (<div><h2 className="psec">My town in 3 places</h2><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></div>)}
+            {self.data && (self.data.towns?.length > 0) && (<div><h2 className="psec">Also travels</h2><p className="muted" style={{ margin: '0 0 .5rem' }}>{first} explores too. Wants to see:</p><div className="chips">{self.data.towns.map((t) => <span key={t} className="chip chip--solid">{t}</span>)}</div></div>)}
+            {h.formats?.length > 0 && (<div><h2 className="psec">Hosts</h2><div className="chips">{h.formats.map((f) => <span key={f} className="chip">{f}</span>)}</div></div>)}
+            <div className="card stack">
+              <h2 className="psec" style={{ margin: 0 }}>Reviews</h2>
+              {list.length ? <div className="stack">{list.map((rv) => <ReviewCard key={rv.id} review={rv} />)}</div>
                 : <div className="empty">No reviews yet. Only travelers who went on a Trip with {first} can leave one.</div>}
             </div>
           </div>
