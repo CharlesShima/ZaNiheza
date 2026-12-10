@@ -173,7 +173,7 @@ export default function Home() {
               {CATEGORIES.map((cat, i) => {
                 const people = [...(hosts.data || []), ...(members.data || [])].filter((x) => categoriesOf(x).includes(cat.key));
                 return (
-                  <Link key={cat.key} to={user ? '/community' : '/join?next=/community'} className={`vibe-card reveal${communityInView ? ' is-in' : ''}`} style={{ '--i': i }}>
+                  <Link key={cat.key} to={user ? `/communities/${cat.group}` : `/join?next=${encodeURIComponent(`/communities/${cat.group}`)}`} className={`vibe-card reveal${communityInView ? ' is-in' : ''}`} style={{ '--i': i }}>
                     {cat.cover ? (
                       <span className="vibe-card__media" style={{ backgroundImage: `url(${cat.cover})` }}>
                         <img src={cat.cover} alt={`${cat.label} — community cover`} loading="lazy" />

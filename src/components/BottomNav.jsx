@@ -34,7 +34,7 @@ export default function BottomNav() {
     ['/', 'Home', <IconHome key="i" />, pathname === '/' && hash !== '#community'],
     ['/feed', 'Feed', <IconFeed key="i" />, pathname === '/feed'],
     ['/community', 'People', <IconUsers key="i" />, pathname === '/community' || pathname.startsWith('/community/')],
-    ['/#community', 'Communities', <IconGrid key="i" />, pathname === '/' && hash === '#community'],
+    ['/#community', 'Communities', <IconGrid key="i" />, (pathname === '/' && hash === '#community') || pathname.startsWith('/communities/')],
     [user ? '/me' : '/login', user ? 'Profile' : 'Sign in', <IconUser key="i" />, meActive],
   ];
   return (
