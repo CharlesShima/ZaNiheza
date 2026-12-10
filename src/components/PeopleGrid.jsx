@@ -6,13 +6,12 @@ import { CATEGORIES } from '../lib/categories';
 import { initials } from '../lib/format';
 
 // People, redesigned: photo-led, as slides.
-// The day's first person (orderPeople already put them first, and the rotation
-// changes who that is daily) gets a big featured hero; everyone else is a
-// swipeable slide — one person card at a time on phones (Tinder-style, like the
-// Communities slider), a swipeable row with arrows on computers. The order is
-// whatever the caller passed in: callers run orderPeople (real photo, then
-// illustrated avatar, then initials) before rendering, so good pictures
-// always lead.
+// Everyone is a swipeable slide — one person card at a time on phones
+// (Tinder-style, like the Communities slider), a swipeable row with arrows on
+// computers. No featured hero for now (removed at Charles's request). The
+// order is whatever the caller passed in: callers run orderPeople (real
+// photo, then illustrated avatar, then initials) before rendering, so good
+// pictures always lead.
 function PersonPhoto({ p, className }) {
   if (p.photo) return <img className={className} src={p.photo} alt="" loading="lazy" />;
   if (p.illustration) return <img className={`${className} ${className}--illustration`} src={avatarSrc(p.illustration)} alt="Illustrated avatar — not a photo" loading="lazy" />;
@@ -31,7 +30,6 @@ function RolePill({ p }) {
 
 export default function PeopleGrid({ people }) {
   if (!people?.length) return null;
-  const [first, ...rest] = people;
   const trackRef = useRef(null);
   const slide = (dir) => {
     const track = trackRef.current;
@@ -42,29 +40,11 @@ export default function PeopleGrid({ people }) {
   };
   return (
     <div className="people">
-      <article className="people-hero">
-        <Link to={first.href} className="people-hero__photo" aria-label={`${first.name} — view profile`}>
-          <PersonPhoto p={first} className="people-hero__img" />
-          <span className="people-hero__shade" aria-hidden="true" />
-        </Link>
-        <div className="people-hero__body">
-          <span className="people-hero__flag">Featured today</span>
-          <h2>{first.name}</h2>
-          <div className="people-hero__row"><RolePill p={first} /><span className="people-hero__place">{first.place}</span></div>
-          <VibeChips cats={first.cats} />
-          {first.extra && <p className="people-hero__extra">{first.extra}</p>}
-          <div className="people-hero__actions">
-            <FollowButton userId={first.userId} className="follow-btn--big" />
-            {first.cta !== 'View profile' && <Link to={first.href} className="btn btn--amber">{first.cta}</Link>}
-          </div>
-        </div>
-      </article>
-
-      {rest.length > 0 && (
+      {people.length > 0 && (
         <div className="people-slider">
           <p className="people-slider__hint" aria-hidden="true">Swipe to meet everyone &rarr;</p>
           <div className="people-cards" ref={trackRef}>
-            {rest.map((p) => (
+            {people.map((p) => (
               <article className="person-photo-card" key={p.key}>
                 <Link to={p.href} className="person-photo-card__media" aria-label={`${p.name} — view profile`}>
                   <PersonPhoto p={p} className="person-photo-card__img" />
