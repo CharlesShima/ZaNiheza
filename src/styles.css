@@ -1618,6 +1618,7 @@ a.stack-card--0 { cursor: pointer; }
    chips/Follow and the arrows right under it, no scrolling up and down.
    Desktop untouched: the arrows stay below the card, the hint stays. */
 @media (max-width: 760px) {
+  .people-head { display: none; }
   .people-slider__hint { display: none; }
   .people-slider__nav { display: none; }
   .person-photo-card__media { aspect-ratio: auto; height: 40vh; height: 40svh; max-height: 40vh; max-height: 40svh; }

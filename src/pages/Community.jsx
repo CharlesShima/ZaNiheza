@@ -112,8 +112,10 @@ export default function Community() {
       <Seo title="People" description="Meet ZaNiheza travelers and youth hosts in Rwanda: hikers, foodies, culture lovers, coffee mates and creators. Follow the people you’d love to meet." />
       <section className="community-stage">
         <div className="container">
-          <h1>People</h1>
-          <p className="community-sub">Travelers and hosts. Follow the people you’d love to meet.</p>
+          <div className="people-head">
+            <h1>People</h1>
+            <p className="community-sub">Travelers and hosts. Follow the people you’d love to meet.</p>
+          </div>
           <div className="bubbles" role="group" aria-label="Show people">
             {bubbles.map((b) => (
               <button key={b.key} type="button" className={`bubble ${active.key === b.key ? 'is-on' : ''} ${b.key === 'travelers' ? 'bubble--white' : ''}`} aria-pressed={active.key === b.key} onClick={() => setFilter(b.key)}>
