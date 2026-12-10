@@ -110,7 +110,7 @@ export default function Header() {
               <Link to="/trips" className="menu-wide-only">Trips</Link>
               <Link to="/events" className="menu-wide-only">What’s on</Link>
               <Link to="/hosts">Become a host</Link>
-              <Link to="/community" className="menu-wide-only">People</Link>
+              <Link to="/people" className="menu-wide-only">People</Link>
               <Link to="/about">About us</Link>
               <OrgLink to="/">Organizers</OrgLink>
               <Link to="/help">Help Center</Link>

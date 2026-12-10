@@ -4,7 +4,9 @@ import { writeFileSync } from 'node:fs';
 const site = (process.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 const url = (process.env.VITE_SUPABASE_URL || '').trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
 const key = (process.env.VITE_SUPABASE_ANON_KEY || '').trim();
-const paths = ['/', '/trips', '/hosts', '/community', '/feed', '/about', '/help', '/contact'];
+const paths = ['/', '/trips', '/hosts', '/people', '/communities', '/feed', '/about', '/help', '/contact'];
+// One page per community — groups are the static list in src/lib/categories.js
+['hikes', 'food', 'culture', 'posh', 'coffee', 'creators'].forEach((g) => paths.push(`/communities/${g}`));
 
 async function rows(query) {
   if (!url || !key) return [];

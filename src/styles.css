@@ -185,6 +185,17 @@ sup { font-size: .45em; vertical-align: super; font-weight: 500; }
   .video-row::-webkit-scrollbar { display: none; }
   .video-row .video-card { flex: 0 0 78%; scroll-snap-align: start; }
 }
+
+/* Communities index: a grid on computers, a swipe slider on phones — one card
+   at a time with the next peeking, same pattern as the mobile video row. */
+.comm-index { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 1rem; }
+.comm-index__hint { display: none; color: var(--muted); font-size: .95rem; margin: -.25rem 0 .75rem; }
+@media (max-width: 760px) {
+  .comm-index { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -ms-overflow-style: none; }
+  .comm-index::-webkit-scrollbar { display: none; }
+  .comm-index .vibe-card { flex: 0 0 78%; scroll-snap-align: start; }
+  .comm-index__hint { display: block; }
+}
 .subhead { font: 700 1.15rem var(--font-display); color: var(--navy); margin: 1.5rem 0 .75rem; }
 
 /* How it works */
