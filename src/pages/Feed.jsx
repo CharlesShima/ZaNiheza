@@ -13,6 +13,8 @@ import PostActions, { usePostState } from '../components/PostActions';
 import { useAuth } from '../lib/auth';
 import { uploadImage } from '../lib/supabase';
 import { TOWNS } from '../lib/content';
+import { categoryByGroup, categoryCoverUrl } from '../lib/categories';
+import { avatarSrc } from '../lib/avatars';
 import { dayNum, formatDate, initials } from '../lib/format';
 
 const ago = (iso) => {
@@ -141,9 +143,10 @@ function Author({ post, shared = false }) {
   const m = post.member;
   const name = h?.name || m?.first_name || 'A member';
   const photo = h?.photo_url || m?.avatar_url;
+  const illustration = m?.avatar_illustration || null;
   const href = h?.slug ? `/hosts/${h.slug}` : m?.slug ? `/travelers/${m.slug}` : null;
   const where = post.town || (h ? h.town : [m?.home_city, m?.country].filter(Boolean).join(', '));
-  const face = photo ? <img className="feed-face" src={photo} alt="" width="44" height="44" /> : <span className="feed-face feed-face--blank">{initials(name)}</span>;
+  const face = photo ? <img className="feed-face" src={photo} alt="" width="44" height="44" /> : illustration ? <img className="feed-face" src={avatarSrc(illustration)} alt="Illustrated avatar — not a photo" width="44" height="44" /> : <span className="feed-face feed-face--blank">{initials(name)}</span>;
   return (
     <div className="feed-author">
       {href ? <Link to={href} aria-hidden="true" tabIndex={-1}>{face}</Link> : face}
@@ -163,7 +166,7 @@ function Sharers({ list }) {
   return <p className="feed-sharers"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></svg>{name}{list.length > 1 ? ` and ${list.length - 1} other${list.length > 2 ? 's' : ''}` : ''} shared this</p>;
 }
 
-function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted, reactions, goGroups, postState, highlight }) {
+function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted, reactions, goGroups, postState, highlight, shareCommunity }) {
   async function remove() {
     await deletePost(post.id);
     onDeleted();
@@ -192,7 +195,7 @@ function PostCard({ post, mine, canRemove, groupName, onTag, onDeleted, reaction
       {(post.tags || []).length > 0 && (
         <div className="feed-tags">{post.tags.map((t) => <button key={t} type="button" onClick={() => onTag(t)}>#{groupName(t)}</button>)}</div>
       )}
-      {!ev && <PostActions post={post} state={postState} mine={mine} />}
+      {!ev && <PostActions post={post} state={postState} mine={mine} shareCommunity={shareCommunity} />}
     </article>
   );
 }
@@ -224,6 +227,16 @@ export default function Feed() {
   const list = groups.data || [];
   const group = list.find((g) => g.slug === filter);
   const groupName = (slug) => list.find((g) => g.slug === slug)?.name || slug;
+  // Share rule: a post's share preview always shows its community's main cover image —
+  // never an avatar, never a photo from inside the post, never a screenshot.
+  const communityOf = (post) => {
+    const cat = categoryByGroup((post.tags || [])[0]);
+    if (!cat) return null;
+    const g = list.find((x) => x.slug === cat.group);
+    return { name: cat.label, cover: cat.cover, members: g?.members || null };
+  };
+  // The Feed's own share image: the focused post's community cover, else the open group's cover.
+  const shareImage = categoryCoverUrl((focus.data && categoryByGroup((focus.data.tags || [])[0])) || (group && categoryByGroup(group.slug)));
   const show = (k) => { setParams(k === 'all' ? {} : { g: k }); window.scrollTo(0, 0); };
   const joined = group && myGroups.includes(group.slug);
 
@@ -243,7 +256,7 @@ export default function Feed() {
 
   return (
     <>
-      <Seo title={group ? `${group.name} on the Feed` : 'Feed'} description={group?.description || 'What’s on with ZaNiheza: events, hikes, food and plans from hosts and travelers in Rwanda.'} />
+      <Seo title={group ? `${group.name} on the Feed` : 'Feed'} description={group?.description || 'What’s on with ZaNiheza: events, hikes, food and plans from hosts and travelers in Rwanda.'} image={shareImage || undefined} />
       <section className="feed">
         <h1 className="sr-only">Feed</h1>
         <div className="feed-chips" role="group" aria-label="Show">
@@ -261,12 +274,12 @@ export default function Feed() {
                 <button type="button" className={joined ? 'btn btn--outline btn--small' : 'btn btn--amber btn--small'} aria-pressed={joined} onClick={toggleJoin}>{joined ? 'Joined' : 'Join'}</button>
               </div>
             )}
-            {focus.data && !myList && <PostCard post={focus.data} highlight mine={user?.id === focus.data.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} postState={postState} />}
+            {focus.data && !myList && <PostCard post={focus.data} highlight mine={user?.id === focus.data.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} postState={postState} shareCommunity={communityOf(focus.data)} />}
             {myList ? (saved.loading ? <Loading /> : (saved.data || []).length ? (saved.data || []).map((e) => {
               const past = new Date(e.ends_at || e.starts_at).getTime() < Date.now() - 86400000;
               return <div key={e.id} className={past || e.status === 'cancelled' ? 'feed-saved is-past' : 'feed-saved'}>{(past || e.status === 'cancelled') && <span className="feed-saved__tag">{e.status === 'cancelled' ? 'Cancelled' : 'Past'}</span>}<EventCard event={e} reactions={reactions} groups={goGroups.data?.[e.id] || []} source="my_list" /></div>;
             }) : <div className="empty"><strong>Your list is empty</strong>Tap My List on any event to keep it here. Only you can see your list.</div>) : posts.loading ? <Loading /> : (posts.data || []).length
-              ? (user ? posts.data : posts.data.slice(0, PREVIEW)).filter((p) => p.id !== focus.data?.id).map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} postState={postState} />)
+              ? (user ? posts.data : posts.data.slice(0, PREVIEW)).filter((p) => p.id !== focus.data?.id).map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} postState={postState} shareCommunity={communityOf(p)} />)
               : <div className="empty"><strong>{group ? `Nothing in #${group.name} yet` : 'Nothing here yet'}</strong></div>}
             {!user && !posts.loading && !myList && (
               <div className="feed-gate">
