@@ -16,7 +16,7 @@ export const CONTENT_DEFAULTS = {
   stories_text: 'Every Trip becomes a Story: real photos, video and words from the people who were there.',
   pilots_title: 'Our First Trips',
   pilots_text: 'Three pilot Trips to launch the community in Rwanda. 15 seats each.',
-  footer_text: 'Africa’s Friendliest Travel Community. Launching first in Rwanda for hosting — Kigali, Nyanza and Musanze — then across Africa.',
+  footer_text: 'Travel with people, not crowds. Launching first in Rwanda for hosting — Kigali, Nyanza and Musanze — then across Africa.',
   // Organizer pricing (organizer.zaniheza.com/pricing). Edit in Admin > Website settings > Page text.
   pricing_title: 'Simple pricing. Free events stay free.',
   pricing_intro: 'No monthly fee and no setup cost. You only pay when you sell a ticket, and you can pass the fee on to the buyer.',
@@ -32,7 +32,7 @@ export const CONTENT_DEFAULTS = {
 };
 
 export const SEO = {
-  title: 'ZaNiheza | AI Travel Community Connecting Travelers With African Youth Trips',
+  title: 'ZaNiheza | Meet locals, go together — AI-matched travel with young local hosts.',
   description: 'ZaNiheza is an AI travel community connecting travelers with youth-hosted Trips in Africa. Launching first in Rwanda: Kigali, Nyanza and Musanze. Join free.',
 };
 
@@ -79,7 +79,7 @@ export const GROUPS = [
 
 // Shown until FAQs are loaded from the database (Admin > FAQ)
 export const FAQ_DEFAULTS = [
-  ['Where are you launching?', 'ZaNiheza is Africa’s Friendliest Travel Community, launching first in Rwanda for hosting: Kigali, Nyanza and Musanze first, then across Africa.'],
+  ['Where are you launching?', 'Launching first in Rwanda for hosting: Kigali, Nyanza and Musanze first, then across Africa. Hosts are based in Kigali, and travellers can be anywhere in the world — as long as you want to discover our destination.'],
   ['How do I book?', 'On this site. Open a Trip, event or host page and tap Request to book (or I’m in for free events). We confirm your place and send you how to pay.'],
   ['How do I join the community?', 'Tap Sign in, continue with Google or your email, and finish 3 quick steps. Your card then appears in the Community, where people can follow you.'],
   ['How do I host?', 'Join now, create a host profile, get vetted by ZaNiheza, then add your Trip.'],

@@ -25,7 +25,7 @@ export default function SignIn() {
   const copy = COPY[as];
   return (
     <>
-      <Seo title={pathname === '/join' ? 'Join free' : 'Sign in'} description="Join ZaNiheza free with Google or email: Africa’s Friendliest Travel Community." />
+      <Seo title={pathname === '/join' ? 'Join free' : 'Sign in'} description="Join ZaNiheza free with Google or email — travel with people, not crowds." />
       <div className="signin">
         <section className="signin-art">
           <picture>
@@ -33,7 +33,7 @@ export default function SignIn() {
             <img src="/media/hero-kigali.webp" alt="Young Rwandans walking and laughing together in Kigali" />
           </picture>
           <div className="signin-art__text">
-            <h1>Africa’s Friendliest <em>Travel Community</em></h1>
+            <h1>Travel with people, <em>not crowds.</em></h1>
             <p className="signin-kicker">When you join</p>
             <ul className="signin-benefits">
               <li><IconCheck /><span><b>Meet locals who share your interests</b>AI matches you with verified youth hosts.</span></li>

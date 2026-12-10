@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS = {
   logo_url: null,
   hero_image_url: null,
   hero_position: 'center 30%',
-  hero_title: 'Africa’s Friendliest Travel Community',
+  hero_title: 'Travel with people, not crowds.',
   hero_subtitle: 'Youth-hosted Trips, launching first in Rwanda. Lunch, tours, translation & content — with local young people who love their town. Kigali + small towns first, Africa from there.',
   about_text: 'An in-person social travel app where AI matches travelers with young local hosts and each other for meetups, group plans and shared experiences across Africa.',
   email: 'muraho@zaniheza.com',
