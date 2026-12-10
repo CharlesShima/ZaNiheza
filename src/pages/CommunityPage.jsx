@@ -146,7 +146,7 @@ export default function CommunityPage() {
         </div>
         <div className="comm-cover" style={cat.cover ? { backgroundImage: `url(${cat.cover})` } : undefined}>
           {cat.cover ? <img src={cat.cover} alt={`${cat.label} — community cover`} /> : <span className="comm-cover__icon">{CAT_ICONS[cat.key]}</span>}
-          {cat.cover && <span className="comm-cover__badge" aria-hidden="true">{CAT_ICONS[cat.key]}</span>}
+          {cat.cover && <span className="comm-cover__badge" style={{ background: cat.accent, color: cat.accentInk }} aria-hidden="true">{CAT_ICONS[cat.key]}</span>}
         </div>
         <div className="container">
           <header className="comm-head">

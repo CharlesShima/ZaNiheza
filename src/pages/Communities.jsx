@@ -51,10 +51,10 @@ export default function Communities() {
                   {cat.cover ? (
                     <span className="vibe-card__media" style={{ backgroundImage: `url(${cat.cover})` }}>
                       <img src={cat.cover} alt={`${cat.label} — community cover`} loading={i < 2 ? 'eager' : 'lazy'} />
-                      <span className={`vibe-card__icon vibe-card__icon--in-photo${i % 2 ? ' vibe-card__icon--amber' : ''}`}>{VIBE_ICONS[cat.key]}</span>
+                      <span className="vibe-card__icon vibe-card__icon--in-photo" style={{ background: cat.accent, color: cat.accentInk }}>{VIBE_ICONS[cat.key]}</span>
                     </span>
                   ) : (
-                    <span className={`vibe-card__icon${i % 2 ? ' vibe-card__icon--amber' : ''}`}>{VIBE_ICONS[cat.key]}</span>
+                    <span className="vibe-card__icon" style={{ background: cat.accent, color: cat.accentInk }}>{VIBE_ICONS[cat.key]}</span>
                   )}
                   <strong>{cat.label}</strong>
                   {count !== null && (
