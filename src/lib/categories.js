@@ -8,10 +8,11 @@ export const CATEGORIES = [
   { key: 'posh', group: 'posh', label: 'Posh', tag: 'Posh', interests: ['Posh'], formats: [], line: 'Rooftops, design hotels, slow evenings', about: 'Posh — rooftops, design hotels and slow evenings, done well.', cover: '/media/community-posh.jpg', accent: '#C9A227', accentInk: '#021C3A' },
   { key: 'coffee', group: 'coffee', label: 'Coffee mates', tag: 'Coffee mate', interests: ['Coffee'], formats: ['Coffee together'], line: 'Farm to cup, slow mornings', about: 'Coffee — farm to cup, slow mornings and good conversation.', cover: '/media/community-coffee.jpg', accent: '#7B4B2A', accentInk: '#fff' },
   { key: 'content', group: 'creators', label: 'Creators', tag: 'Creator', interests: ['Photography & content'], formats: ['Content creation'], line: 'Photography, video & reels to iconic spots', about: 'Photography, video & reels to iconic spots', cover: '/media/community-creators.jpg', accent: '#6C4FD8', accentInk: '#fff' },
+  { key: 'nightlife', group: 'nightlife', label: 'Nightlife', tag: 'Nightlife', interests: ['Nightlife'], formats: [], line: 'Clubs, live music, late nights', about: 'Nightlife — clubs, live music and late nights out with people who love the night.', cover: '/media/community-nightlife.jpg', accent: '#D6336C', accentInk: '#fff' },
 ];
 
 // The picks hosts and travelers can tick themselves (shown as "Your vibe")
-export const VIBES = ['Hiking', 'Food', 'Culture', 'Posh', 'Coffee', 'Photography & content'];
+export const VIBES = ['Hiking', 'Food', 'Culture', 'Posh', 'Coffee', 'Photography & content', 'Nightlife'];
 
 export function categoriesOf(person) {
   const interests = person?.interests || [];

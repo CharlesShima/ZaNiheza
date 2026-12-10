@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Avatar, Loading, TripCard } from '../components/Common';
 import PeopleGrid from '../components/PeopleGrid';
-import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMountain } from '../components/Icons';
+import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMoon, IconMountain } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
 import { getGoGroups, getGroupMemberIds, getGroups, getHosts, getMembers, getMyGroups, getPosts, getTrips, joinGroups, leaveGroup } from '../lib/api';
 import { usePostState } from '../components/PostActions';
@@ -14,7 +14,7 @@ import { buildPeople } from './Community';
 import { Composer, PostCard } from './Feed';
 import NotFound from './NotFound';
 
-const CAT_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
+const CAT_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera />, nightlife: <IconMoon /> };
 
 // One full page per community: cover, name + member count, Join + Share,
 // Activity / Plans / People tabs, and an interest-only About panel.

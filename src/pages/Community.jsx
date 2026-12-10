@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Loading } from '../components/Common';
 import PeopleGrid from '../components/PeopleGrid';
-import { IconCamera, IconCup, IconFork, IconGem, IconHome, IconLandmark, IconMountain, IconPin, IconPlane, IconUsers } from '../components/Icons';
+import { IconCamera, IconCup, IconFork, IconGem, IconHome, IconLandmark, IconMoon, IconMountain, IconPin, IconPlane, IconUsers } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
 import { getHosts, getMembers, getTrips } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -12,7 +12,7 @@ import { orderPeople } from '../lib/people';
 import { hostPlace } from '../lib/rwanda';
 import { formatDate } from '../lib/format';
 
-const CAT_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
+const CAT_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera />, nightlife: <IconMoon /> };
 const today = () => new Date().toISOString().slice(0, 10);
 
 // One card per person: a host who also travels appears once, as a host.

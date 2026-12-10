@@ -21,6 +21,7 @@ export const IconLandmark = () => <svg {...S}><path d="M3 21h18" /><path d="M5 2
 export const IconGem = () => <svg {...S}><path d="M6 3h12l3 6-9 12L3 9z" /><path d="M3 9h18" /><path d="m9 3-1 6 4 12 4-12-1-6" /></svg>;
 export const IconCup = () => <svg {...S}><path d="M4 8h13v5a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" /><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" /><path d="M8 2v3" /><path d="M12 2v3" /></svg>;
 export const IconCamera = () => <svg {...S}><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="3.5" /></svg>;
+export const IconMoon = () => <svg {...S}><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>;
 export const IconPlay = () => <svg {...S}><rect x="4" y="3" width="16" height="18" rx="3" /><path d="m10 9 5 3-5 3z" /></svg>;
 export const IconFeed = () => <svg {...S}><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M7 9h10M7 13h10M7 17h6" /></svg>;
 export const IconCalendar = () => <svg {...S}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>;

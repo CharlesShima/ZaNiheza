@@ -1,20 +1,20 @@
 import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Avatar } from '../components/Common';
-import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMountain } from '../components/Icons';
+import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMoon, IconMountain } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
 import { getGroupMemberIds, getGroups, getHosts, getMembers } from '../lib/api';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 
 // The Communities index: one card per community.
 // Phones: a swipe slider, ONE full card at a time, Tinder-style — swipe to
-// the next, no partial card peeking. Computers: the same six cards as a grid,
-// for comparing all six at a glance.
+// the next, no partial card peeking. Computers: the same seven cards as a grid,
+// for comparing all seven at a glance.
 // Cards reuse the Home grid's look: the community's own cover photo, icon badge
 // top-left inside the picture, name, member count, interest-only About.
 // The member count is the joined-member count from getGroups — the same
 // number the community page header, its People tab and the Home grid show.
-const VIBE_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
+const VIBE_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera />, nightlife: <IconMoon /> };
 
 export default function Communities() {
   const hosts = useAsync(getHosts, []);
@@ -29,14 +29,14 @@ export default function Communities() {
     <>
       <Seo
         title="Communities"
-        description="Six ZaNiheza communities: Hikers, Foodies, Cultural enthusiasts, Posh, Coffee mates and Creators. Pick your vibe and meet the people who share it."
+        description="Seven ZaNiheza communities: Hikers, Foodies, Cultural enthusiasts, Posh, Coffee mates, Creators and Nightlife. Pick your vibe and meet the people who share it."
       />
       <section className="section" aria-labelledby="communities-title">
         <div className="container">
           <div className="section-head">
             <span className="kicker">Communities</span>
             <h1 id="communities-title" style={{ margin: 0 }}>Pick your vibe.</h1>
-            <p>Six communities, one for each thing you love doing. Tap a card to see who&rsquo;s in it, what they&rsquo;re planning and what&rsquo;s happening.</p>
+            <p>Seven communities, one for each thing you love doing. Tap a card to see who&rsquo;s in it, what they&rsquo;re planning and what&rsquo;s happening.</p>
           </div>
           <p className="comm-index__hint" aria-hidden="true">Swipe to see each community &rarr;</p>
           <div className="comm-index">

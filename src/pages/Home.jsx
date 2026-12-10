@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import Imigongo from '../components/Imigongo';
 import { Avatar } from '../components/Common';
-import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMountain } from '../components/Icons';
+import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMoon, IconMountain } from '../components/Icons';
 import { Faq, HomepageVideos, HostRule, HostSteps, TravelerSteps } from '../components/Sections';
 import { useSettings, useContent } from '../lib/settings';
 import { useAuth } from '../lib/auth';
@@ -16,7 +16,7 @@ import { matchedTrips } from '../lib/match';
 import { THEMES } from '../lib/content';
 import { SEO } from '../lib/content';
 
-const VIBE_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
+const VIBE_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera />, nightlife: <IconMoon /> };
 // Taglines live in src/lib/categories.js (`line`, interest-only) — one source of truth.
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
