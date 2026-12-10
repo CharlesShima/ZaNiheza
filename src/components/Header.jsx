@@ -60,7 +60,7 @@ export function ThemeToggle({ className = '' }) {
   );
 }
 
-// One top header on every traveler/host page: Feed and Join free (or Dashboard) on computers, ☰ for the rest.
+// One top header on every traveler/host page: Feed, People, Join free and Sign in (or Dashboard) on computers, ☰ for the rest.
 // On phones Home, Feed, People, Communities and Profile sit in the bottom menu, so ☰ doesn't repeat them.
 export default function Header() {
   const { user, host, isStaff } = useAuth();
@@ -85,9 +85,10 @@ export default function Header() {
         <Link to="/" className="brand" aria-label="ZaNiheza home"><Logo /></Link>
         <nav className="nav" aria-label="Top">
           <NavLink to="/feed" className="nav-feed">Feed</NavLink>
+          <NavLink to="/people" className="nav-people">People</NavLink>
           {user
             ? <NavLink to={dashTo} className={`nav-join${inDash ? ' active' : ''}`}>Dashboard</NavLink>
-            : <NavLink to="/join" className="nav-login nav-signin">Join free</NavLink>}
+            : <><NavLink to="/login" className="nav-signin-link">Sign in</NavLink><NavLink to="/join" className="nav-login nav-signin">Join free</NavLink></>}
           {isStaff && <NavLink to="/admin" className="nav-admin">Admin</NavLink>}
           {user && <MessagesLink />}
           {user && <NotificationBell userId={user.id} />}
@@ -110,7 +111,6 @@ export default function Header() {
               <Link to="/trips" className="menu-wide-only">Trips</Link>
               <Link to="/events" className="menu-wide-only">What’s on</Link>
               <Link to="/hosts">Become a host</Link>
-              <Link to="/people" className="menu-wide-only">People</Link>
               <Link to="/about">About us</Link>
               <OrgLink to="/">Organizers</OrgLink>
               <Link to="/help">Help Center</Link>

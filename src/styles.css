@@ -980,7 +980,11 @@ legend { font-weight: 600; margin-bottom: .45rem; padding: 0; }
 
 /* ---------- Dec 2026: slimmer web header; organizer site's own header and footer ---------- */
 .nav a.nav-feed { font-weight: 700; }
+.nav a.nav-people { font-weight: 700; }
+.nav a.nav-signin-link { font-weight: 700; }
 @media (max-width: 760px) { .nav a.nav-feed { display: none; } }
+@media (max-width: 760px) { .nav a.nav-people { display: none; } }
+@media (max-width: 760px) { .nav a.nav-signin-link { display: none; } }
 .org-header .brand { gap: .5rem; text-decoration: none; }
 .org-header__tag { font-weight: 700; color: #8a5300; white-space: nowrap; }
 .org-header__nav a.org-header__cta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border-radius: 999px; border: 2px solid var(--amber); background: var(--amber); color: var(--navy-deep); font-weight: 800; text-decoration: none; white-space: nowrap; }

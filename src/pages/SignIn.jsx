@@ -34,7 +34,7 @@ export default function SignIn() {
           </picture>
           <div className="signin-art__text">
             <h1>Travel with people, <em>not crowds.</em></h1>
-            <p className="signin-kicker">When you join</p>
+            <p className="signin-kicker">{pathname === '/login' ? 'Welcome back' : 'When you join'}</p>
             <ul className="signin-benefits">
               <li><IconCheck /><span><b>Meet locals who share your interests</b>AI matches you with verified youth hosts.</span></li>
               <li><IconCheck /><span><b>Go together</b>Small-group Trips and events, or book a host by the hour.</span></li>
@@ -45,10 +45,10 @@ export default function SignIn() {
         <section className="signin-panel">
           <div className="signin-box">
             <p className="signin-kicker signin-kicker--ink">Muraho!</p>
-            <h2>{copy ? copy.title : pathname === '/join' ? 'Join free' : 'Sign in or join free'}</h2>
+            <h2>{copy ? copy.title : pathname === '/join' ? 'Join free' : 'Sign in'}</h2>
             <p className="muted">
-              {copy ? copy.line : 'Been here before? This signs you in. New? It creates your account.'}{' '}
-              <button type="button" className="link-btn" onClick={() => setChoosing(true)}>{copy ? 'Change' : 'New here? Choose how you’ll join'}</button>
+              {copy ? copy.line : pathname === '/login' ? 'Been here before? This signs you in.' : 'Been here before? This signs you in. New? It creates your account.'}{' '}
+              {(copy || pathname === '/join') && <button type="button" className="link-btn" onClick={() => setChoosing(true)}>{copy ? 'Change' : 'New here? Choose how you’ll join'}</button>}
             </p>
             <AuthPanel key={next} next={next} big />
           </div>
