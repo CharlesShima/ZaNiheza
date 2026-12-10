@@ -15,7 +15,7 @@ function sampleCommunity() {
     person('Aline (sample)', { slug: 'aline-sample', interests: ['Food', 'Coffee'], languages: ['English', 'French', 'Kinyarwanda'] }),
     person('Jean (sample)', { slug: 'jean-sample', interests: ['Culture'], languages: ['Kinyarwanda', 'French'] }),
   ];
-  const host = (p, o) => ({ id: uid(), user_id: p.id, name: p.full_name, photo_url: null, status: 'approved', vet_application: true, vet_call: true, vet_id: true, vet_safety: true, vet_cohost: true, languages: p.languages, three_places: [], created_at: now(), ...o });
+  const host = (p, o) => ({ id: uid(), user_id: p.id, name: p.full_name, photo_url: null, status: 'approved', vet_application: true, vet_call: true, vet_id: true, vet_liveness: true, vet_safety: true, vet_cohost: true, languages: p.languages, three_places: [], created_at: now(), ...o });
   const hosts = [
     host(hp[0], { slug: 'eric-sample', province: 'Northern Province', district: 'Musanze', town: 'Musanze', area: 'Kinigi', formats: ['Walking tour'], interests: ['Hiking'] }),
     host(hp[1], { slug: 'aline-sample', province: 'City of Kigali', district: 'Gasabo', town: 'Kigali', area: 'Kimironko', formats: ['Food', 'Coffee together'], interests: ['Food', 'Coffee'] }),
@@ -142,7 +142,7 @@ class Query {
         const row = { id: uid(), created_at: now(), ...p };
         if (this.table === 'hosts') {
           if (row.district) row.town = ['Gasabo', 'Kicukiro', 'Nyarugenge'].includes(row.district) ? 'Kigali' : row.district;
-          Object.assign(row, { vet_application: true, vet_call: false, vet_id: false, vet_safety: false, vet_cohost: false, ...p });
+          Object.assign(row, { vet_application: true, vet_call: false, vet_id: false, vet_liveness: false, vet_safety: false, vet_cohost: false, ...p });
           if (!row.slug) {
             const base = String(row.name || 'host').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'host';
             let slug = base; let i = 1;

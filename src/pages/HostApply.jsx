@@ -13,6 +13,7 @@ import PhotosField from '../components/PhotosField';
 import { AlbumsEditor } from '../components/Albums';
 import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
 import HostStats from '../components/HostStats';
+import LivenessCheck from '../components/LivenessCheck';
 import MessageButton from '../components/MessageButton';
 import { HostRule, HostSteps } from '../components/Sections';
 import { useAuth } from '../lib/auth';
@@ -340,7 +341,7 @@ function StatusNote() {
   const { host } = useAuth();
   return (
     <div className="note" role="status">
-      {host.status === 'pending' && <><strong>Application received.</strong> Finish the verification steps in your dashboard: profile, ID and safety pledge.</>}
+      {host.status === 'pending' && <><strong>Application received.</strong> Finish the verification steps in your dashboard: profile, ID, live selfie check and safety pledge.</>}
       {host.status === 'approved' && <><strong>You’re a verified host.</strong> Add Trips any time. ZaNiheza approves each one and sets the final price.</>}
       {host.status === 'paused' && <><strong>Your hosting is paused.</strong> Email muraho@zaniheza.com to talk about it.</>}
       {host.status === 'rejected' && <><strong>We can’t take your application right now.</strong> Email us if anything has changed.</>}
@@ -349,13 +350,14 @@ function StatusNote() {
   );
 }
 
-// What the host should do next to get verified (all online: profile, ID, safety pledge — pledge last)
+// What the host should do next to get verified (all online: profile, ID, live selfie check, safety pledge — pledge last)
 function nextStep(host) {
   if (host.status === 'approved') return null;
   if (!host.vet_profile) return ['profile', 'Add a photo, a few lines about you and your phone'];
   if (host.id_status === 'rejected') return ['verification', 'Upload your ID again'];
   if (host.id_status === 'submitted') return ['verification', 'We’re checking your ID (usually within 2 working days)'];
   if (host.id_status !== 'approved') return ['verification', 'Upload your ID'];
+  if (!host.vet_liveness) return ['verification', 'Do the live selfie check'];
   if (!host.vet_safety) return ['verification', 'Agree to the safety pledge'];
   return ['verification', 'Almost there: we’re finishing your verification'];
 }
@@ -366,7 +368,7 @@ function VerificationBanner({ host, onOpen }) {
   return (
     <button type="button" className={`verify-banner${ok ? ' verify-banner--ok' : ''}`} onClick={onOpen}>
       <span className="verify-banner__icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg></span>
-      <span><b>{ok ? 'You’re a verified host' : `Get verified: ${next[1]}`}</b><span>{ok ? 'Your page is live and you can create Trips, events and Book-me rates.' : 'Three quick steps online, then your page goes live with the Verified badge and Trips open.'}</span></span>
+      <span><b>{ok ? 'You’re a verified host' : `Get verified: ${next[1]}`}</b><span>{ok ? 'Your page is live and you can create Trips, events and Book-me rates.' : 'Four quick steps online, then your page goes live with the Verified badge and Trips open.'}</span></span>
       <span className="verify-banner__go">{ok ? 'Details →' : 'Continue →'}</span>
     </button>
   );
@@ -429,6 +431,14 @@ function Verification({ go }) {
     setBusy(false);
   }
   const idDone = host.id_status === 'approved';
+  const [liveErr, setLiveErr] = useState('');
+  const [liveSaving, setLiveSaving] = useState(false);
+  async function saveLiveness({ at }) {
+    setLiveSaving(true); setLiveErr('');
+    const { error } = await supabase.from('hosts').update({ liveness_at: at }).eq('id', host.id);
+    if (error) setLiveErr(`Not saved: ${error.message}`); else await refresh();
+    setLiveSaving(false);
+  }
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <section className="card stack">
@@ -456,7 +466,27 @@ function Verification({ go }) {
       </section>
 
       <section className="card vstep">
-        <StepHead n={4} done={host.vet_safety} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
+        <StepHead n={4} done={host.vet_liveness} title="Live selfie check">
+          {host.vet_liveness
+            ? `Live check passed${host.liveness_at ? ` on ${formatDate(host.liveness_at)}` : ''}. A real person was in front of the camera.`
+            : 'Turn your head left and right on camera, live — about 10 seconds.'}
+        </StepHead>
+        {!host.vet_liveness && (
+          <>
+            <p className="small muted" style={{ margin: 0 }}>
+              This proves a live person was in front of the camera right now — a photo can’t pass it.
+              It does <b>not</b> check that your face matches your ID photo, and it does <b>not</b> check that your ID is genuine.
+              That matching check comes later.
+            </p>
+            <LivenessCheck onPassed={saveLiveness} />
+            {liveSaving && <p className="small muted" style={{ margin: 0 }}>Saving your result…</p>}
+            {liveErr && <p className="form-error" role="alert">{liveErr}</p>}
+          </>
+        )}
+      </section>
+
+      <section className="card vstep">
+        <StepHead n={5} done={host.vet_safety} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
         {!host.vet_safety && (
           <>
             <ol className="pledge">{SAFETY_PLEDGE.map((p) => <li key={p}>{p}</li>)}</ol>
