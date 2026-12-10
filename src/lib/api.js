@@ -129,6 +129,7 @@ export async function leaveGroup(userId, slug) {
 }
 
 export const getFaqs = () => run(supabase.from('faqs').select('*').eq('is_published', true).order('sort_order'));
+export const getHomepageVideos = () => run(supabase.from('homepage_videos').select('*').eq('is_published', true).order('sort_order'));
 export const getMembers = (limit) => {
   let q = supabase.from('public_members').select('*').order('created_at', { ascending: false });
   if (limit) q = q.limit(limit);

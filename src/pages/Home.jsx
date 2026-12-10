@@ -4,7 +4,7 @@ import Seo from '../components/Seo';
 import Imigongo from '../components/Imigongo';
 import { Avatar } from '../components/Common';
 import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMountain } from '../components/Icons';
-import { Faq, HostRule, HostSteps, KigaliVideo, TravelerSteps } from '../components/Sections';
+import { Faq, HomepageVideos, HostRule, HostSteps, TravelerSteps } from '../components/Sections';
 import { useSettings, useContent } from '../lib/settings';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
@@ -165,9 +165,9 @@ export default function Home() {
                 ) : <p>New hosts and travelers appear here as they join.</p>}
                 <Link to="/community" className="btn btn--amber btn--block">Swipe through the Community</Link>
               </div>
-              <KigaliVideo />
             </div>
           </div>
+          <HomepageVideos />
         </div>
       </section>
 

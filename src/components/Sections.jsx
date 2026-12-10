@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useSettings } from '../lib/settings';
 import { GROUPS } from '../lib/content';
 import { useAsync } from '../lib/useAsync';
-import { getFaqs } from '../lib/api';
+import { getFaqs, getHomepageVideos } from '../lib/api';
+import { supabase } from '../lib/supabase';
 import { FAQ_DEFAULTS } from '../lib/content';
 import { WhatsAppIcon } from './Icons';
 
@@ -39,6 +41,60 @@ export function KigaliVideo() {
       <video src="/media/kigali-sunday.mp4" poster="/media/kigali-sunday.jpg" muted loop playsInline autoPlay preload="none" aria-label="Kigali on a Sunday morning: people running down a palm-lined road" />
       <figcaption>Kigali on a Sunday morning</figcaption>
     </figure>
+  );
+}
+
+// Homepage videos, read from the `homepage_videos` table in Supabase.
+// kind 'file' plays a video from the `media` storage bucket; kind 'instagram'
+// embeds the creator's own reel, with their credit intact. Until the table has
+// rows, the page keeps showing the Kigali Sunday video as before.
+function mediaUrl(path) {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  return supabase.storage.from('media').getPublicUrl(path).data.publicUrl;
+}
+
+function InstagramEmbed({ url }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const process = () => { if (window.instgrm) window.instgrm.Embeds.process(); };
+    if (window.instgrm) { process(); return; }
+    const s = document.createElement('script');
+    s.src = 'https://www.instagram.com/embed.js';
+    s.async = true;
+    s.onload = process;
+    document.body.appendChild(s);
+  }, [url]);
+  return (
+    <figure className="video-card video-card--embed" ref={ref}>
+      <blockquote className="instagram-media" data-instgrm-permalink={url} data-instgrm-version="14" />
+    </figure>
+  );
+}
+
+export function HomepageVideos() {
+  const { data } = useAsync(getHomepageVideos, []);
+  const videos = data || [];
+  if (!videos.length) {
+    return (
+      <div className="video-row">
+        <KigaliVideo />
+      </div>
+    );
+  }
+  return (
+    <div className="video-row">
+      {videos.map((v) => (
+        v.kind === 'instagram' ? (
+          <InstagramEmbed key={v.id} url={v.instagram_url} />
+        ) : (
+          <figure className="video-card" key={v.id}>
+            <video src={mediaUrl(v.storage_path)} poster={mediaUrl(v.poster_path)} muted loop playsInline autoPlay preload="none" aria-label={v.caption || v.title} />
+            <figcaption>{v.title}</figcaption>
+          </figure>
+        )
+      ))}
+    </div>
   );
 }
 

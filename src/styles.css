@@ -177,6 +177,10 @@ sup { font-size: .45em; vertical-align: super; font-weight: 500; }
 .video-card { position: relative; border-radius: var(--radius); overflow: hidden; background: var(--navy-deep); aspect-ratio: 3 / 4; margin: 0; }
 .video-card video { width: 100%; height: 100%; object-fit: cover; }
 .video-card figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 2.5rem 1rem 1rem; color: #fff; font-weight: 700; background: linear-gradient(0deg, rgba(2, 20, 42, .85), transparent); }
+.video-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+.video-card--embed { aspect-ratio: auto; background: #fff; }
+.video-card--embed blockquote { margin: 0 !important; }
+@media (max-width: 760px) { .video-row { grid-template-columns: 1fr; } }
 .subhead { font: 700 1.15rem var(--font-display); color: var(--navy); margin: 1.5rem 0 .75rem; }
 
 /* How it works */
