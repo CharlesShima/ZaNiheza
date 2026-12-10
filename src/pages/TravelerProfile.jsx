@@ -96,11 +96,12 @@ export default function TravelerProfile() {
                 </div>
               </div>
             )}
+            {reviews.data?.length > 0 && (
             <div>
               <h2 className="psec">Reviews</h2>
-              {reviews.data?.length ? <div className="stack">{reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)}</div>
-                : <div className="empty">{m.first_name}’s reviews of hosts, with photos, appear here after their Trips.</div>}
+              <div className="stack">{reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)}</div>
             </div>
+            )}
           </div>
           <aside className="stack">
             {hosts.data?.length > 0 && (

@@ -139,11 +139,12 @@ export default function HostProfile() {
             {h.three_places?.length > 0 && (<div><h2 className="psec">My town in 3 places</h2><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></div>)}
             {self.data && (self.data.towns?.length > 0) && (<div><h2 className="psec">Also travels</h2><p className="muted" style={{ margin: '0 0 .5rem' }}>{first} explores too. Wants to see:</p><div className="chips">{self.data.towns.map((t) => <span key={t} className="chip chip--solid">{t}</span>)}</div></div>)}
             {h.formats?.length > 0 && (<div><h2 className="psec">Hosts</h2><div className="chips">{h.formats.map((f) => <span key={f} className="chip">{f}</span>)}</div></div>)}
+            {list.length > 0 && (
             <div className="card stack">
               <h2 className="psec" style={{ margin: 0 }}>Reviews</h2>
-              {list.length ? <div className="stack">{list.map((rv) => <ReviewCard key={rv.id} review={rv} />)}</div>
-                : <div className="empty">No reviews yet. Only travelers who went on a Trip with {first} can leave one.</div>}
+              <div className="stack">{list.map((rv) => <ReviewCard key={rv.id} review={rv} />)}</div>
             </div>
+            )}
           </div>
           <aside className="stack">
             {liveRates && <BookMeCard host={h} rates={liveRates} />}
