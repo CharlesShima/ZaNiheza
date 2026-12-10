@@ -13,6 +13,26 @@ export default function Dashboard() {
   const { profile } = useAuth();
   const [s, setS] = useState({});
   const [recent, setRecent] = useState([]);
+  const [communities, setCommunities] = useState([]);
+
+  useEffect(() => {
+    Promise.all([
+      supabase.from('groups').select('slug, name, moderator_host_id').order('sort_order'),
+      supabase.from('group_members').select('group_slug'),
+      supabase.from('hosts').select('id, name'),
+    ]).then(([g, m, h]) => {
+      const counts = {};
+      (m.data || []).forEach((r) => { counts[r.group_slug] = (counts[r.group_slug] || 0) + 1; });
+      const hosts = {};
+      (h.data || []).forEach((x) => { hosts[x.id] = x.name; });
+      setCommunities((g.data || []).map((c) => ({
+        slug: c.slug,
+        name: c.name,
+        count: counts[c.slug] || 0,
+        moderator: c.moderator_host_id ? (hosts[c.moderator_host_id] || null) : null,
+      })));
+    }).catch(() => setCommunities([]));
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -38,6 +58,14 @@ export default function Dashboard() {
         <div className="stat"><strong>{n(s.members)}</strong><span>public member profiles</span></div>
         <Link to="/admin/inquiries" className="stat"><strong>{n(s.inquiries)}</strong><span>new private enquiries</span></Link>
       </div>
+      <h2 className="admin-sub">Communities</h2>
+      {communities.length === 0 ? <p className="muted">No communities yet.</p> : (
+        <div className="stat-row">
+          {communities.map((c) => (
+            <Link key={c.slug} to="/admin/groups" className="stat"><strong>{c.name}</strong><span>{c.count} member{c.count === 1 ? '' : 's'}{c.moderator ? ` · Mod: ${c.moderator}` : ' · No moderator yet'}</span></Link>
+          ))}
+        </div>
+      )}
       <h2 className="admin-sub">Latest bookings</h2>
       {recent.length === 0 ? <p className="muted">No bookings yet. They appear here when travelers pay with Stripe.</p> : (
         <ul className="recent">
