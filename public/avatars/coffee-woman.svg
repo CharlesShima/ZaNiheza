@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Illustrated avatar: a woman holding a steaming mug of coffee in both hands">
+  <circle cx="60" cy="60" r="56" fill="#FBF1E2"/>
+  <ellipse cx="60" cy="104" rx="34" ry="6" fill="#E9B95E" opacity=".45"/>
+  <rect x="46" y="58" width="30" height="46" rx="14" fill="#032F60"/>
+  <path d="M48 68 L54 82" stroke="#032F60" stroke-width="7" stroke-linecap="round"/>
+  <path d="M74 68 L68 82" stroke="#032F60" stroke-width="7" stroke-linecap="round"/>
+  <rect x="52" y="74" width="18" height="14" rx="3" fill="#FFF8F2" stroke="#032F60" stroke-width="2"/>
+  <path d="M70 77 h4 a3 3 0 0 1 0 6 h-4" fill="none" stroke="#032F60" stroke-width="2"/>
+  <path d="M56 70 q2 -4 0 -7 M64 70 q2 -4 0 -7" fill="none" stroke="#9A9A9A" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="60" cy="42" r="13" fill="#8D5524"/>
+  <path d="M47 41 a13 13 0 0 1 26 0 l-2 5 h-22 z" fill="#FEAC2C"/>
+  <circle cx="60" cy="28" r="4" fill="#FEAC2C"/>
+</svg>

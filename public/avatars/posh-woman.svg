@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Illustrated avatar: a woman in a sun hat raising a cocktail">
+  <circle cx="60" cy="60" r="56" fill="#FBF1E2"/>
+  <ellipse cx="60" cy="104" rx="34" ry="6" fill="#E9B95E" opacity=".45"/>
+  <rect x="46" y="58" width="30" height="46" rx="14" fill="#FEAC2C"/>
+  <path d="M48 68 L38 84" stroke="#FEAC2C" stroke-width="7" stroke-linecap="round"/>
+  <path d="M74 64 L88 42" stroke="#FEAC2C" stroke-width="7" stroke-linecap="round"/>
+  <path d="M88 42 L84 30" stroke="#7A4A21" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M78 30 h12 l-3 8 h-6 z" fill="#FEAC2C" stroke="#032F60" stroke-width="1.5"/>
+  <path d="M84 38 v6" stroke="#032F60" stroke-width="1.5"/>
+  <circle cx="60" cy="42" r="13" fill="#A06633"/>
+  <path d="M50 38 a10 10 0 0 1 20 0 z" fill="#FEAC2C"/>
+  <ellipse cx="60" cy="38" rx="21" ry="5" fill="#FEAC2C"/>
+</svg>

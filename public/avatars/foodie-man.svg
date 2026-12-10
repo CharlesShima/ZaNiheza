@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Illustrated avatar: a man holding up a brochette skewer with a plate in his other hand">
+  <circle cx="60" cy="60" r="56" fill="#FBF1E2"/>
+  <ellipse cx="60" cy="104" rx="34" ry="6" fill="#E9B95E" opacity=".45"/>
+  <rect x="46" y="58" width="30" height="46" rx="14" fill="#032F60"/>
+  <path d="M48 68 L34 84" stroke="#032F60" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="32" cy="86" rx="10" ry="4" fill="#FFF8F2" stroke="#032F60" stroke-width="2"/>
+  <path d="M74 64 L88 40" stroke="#032F60" stroke-width="7" stroke-linecap="round"/>
+  <path d="M88 40 L88 14" stroke="#7A4A21" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="88" cy="20" r="3.5" fill="#C65D21"/>
+  <circle cx="88" cy="28" r="3.5" fill="#7A9B3A"/>
+  <circle cx="88" cy="36" r="3.5" fill="#C65D21"/>
+  <circle cx="60" cy="42" r="13" fill="#6B4226"/>
+  <path d="M47 41 a13 13 0 0 1 26 0 z" fill="#2B1B12"/>
+</svg>
