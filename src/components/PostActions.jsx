@@ -103,7 +103,7 @@ export default function PostActions({ post, state, mine = false, shareCommunity 
   async function doRepost() {
     if (needSignIn()) return;
     setMsg('');
-    try { await state.repost(post.id); setMsg(reposted ? 'Repost removed' : 'Reposted to your followers'); setTimeout(() => setMsg(''), 2200); } catch (x) { setMsg(x.message); }
+    try { await state.repost(post.id); setMsg(reposted ? 'Repost removed' : 'Shared to the Feed'); setTimeout(() => setMsg(''), 2200); } catch (x) { setMsg(x.message); }
   }
   const shareUrl = `${SITE}/feed?post=${post.id}`;
   async function copyLink() {

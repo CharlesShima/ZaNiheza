@@ -164,7 +164,7 @@ export const HostSteps = () => (
 );
 
 export function HostRule() {
-  return <p className="note" style={{ marginTop: '1rem' }}>Hosts are vetted. Hosts do not collect cash, set the final price alone, or publish a Trip without ZaNiheza approval.</p>;
+  return <p className="note" style={{ marginTop: '1rem' }}>Hosts are vetted. Hosts do not set the final price alone, or publish a Trip without ZaNiheza approval.</p>;
 }
 
 export const SeeAll = ({ to, children }) => <Link to={to} className="link-arrow">{children}</Link>;
