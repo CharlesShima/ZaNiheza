@@ -63,7 +63,7 @@ function Layout() {
           {link('/admin/id-checks', 'ID checks')}
           {link('/admin/organizers', 'Organizers')}
           {isAdmin && link('/admin/team', 'Team')}
-          <span className="side-group">Community</span>
+          <span className="side-group">Communities</span>
           {link('/admin/trips', 'Trips')}
           {link('/admin/events', 'Events')}
           {link('/admin/event_hosts', 'Go together groups')}
@@ -75,7 +75,7 @@ function Layout() {
           {link('/admin/post_comments', 'Comments')}
           {link('/admin/reviews', 'Reviews')}
           {link('/admin/faqs', 'FAQ')}
-          {link('/admin/groups', 'Feed groups')}
+          {link('/admin/groups', 'Communities')}
           {link('/admin/inquiries', 'Enquiries')}
           <span className="side-group">Trip Builder (inventory)</span>
           {link('/admin/packages', 'Packages')}
