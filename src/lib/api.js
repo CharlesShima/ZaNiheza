@@ -70,11 +70,13 @@ export async function getPosts(limit = 40, { tags, kind, id } = {}) {
   const byId = Object.fromEntries([...posts, ...originals].map((p) => [p.id, p]));
   const ids = [...new Set([...posts, ...originals].map((p) => p.author_id))];
   if (!ids.length) return [];
-  const [members, hosts] = await Promise.all([
+  const [members, hosts, illus] = await Promise.all([
     run(supabase.from('public_members').select('id, first_name, avatar_url, slug, home_city, country').in('id', ids)).catch(() => []),
     run(supabase.from('hosts').select('user_id, name, slug, photo_url, town').eq('status', 'approved').in('user_id', ids)).catch(() => []),
+    getIllustrations(ids),
   ]);
-  const m = Object.fromEntries(members.map((x) => [x.id, x]));
+  const illusById = Object.fromEntries((illus || []).map((x) => [x.id, x.avatar_illustration]));
+  const m = Object.fromEntries(members.map((x) => [x.id, { ...x, avatar_illustration: illusById[x.id] || null }]));
   const h = Object.fromEntries(hosts.map((x) => [x.user_id, x]));
   const who = (uid, team) => (team ? { name: 'ZaNiheza', href: null } : h[uid] ? { name: h[uid].name, href: `/hosts/${h[uid].slug}` } : m[uid] ? { name: m[uid].first_name, href: m[uid].slug ? `/travelers/${m[uid].slug}` : null } : { name: 'A member', href: null });
   // A shared event leaves the Feed the day after it happens
@@ -135,6 +137,11 @@ export const getMembers = (limit) => {
   if (limit) q = q.limit(limit);
   return run(q);
 };
+
+// Best-effort: avatar_illustration only exists on public_members once the avatars
+// update is applied to that view (see NEEDS-CHARLES). A missing column must never
+// break names or photos, so this fails silently and callers treat it as "none".
+const getIllustrations = (ids) => run(supabase.from('public_members').select('id, avatar_illustration').in('id', ids)).catch(() => []);
 
 export const getMyBookings = (userId) =>
   run(supabase.from('bookings')
@@ -382,16 +389,18 @@ export async function getFollowers(userId) {
   const rows = await run(supabase.from('follows').select('follower_id, created_at').eq('followee_id', userId).order('created_at', { ascending: false }));
   if (!rows.length) return { people: [], hidden: 0 };
   const ids = rows.map((r) => r.follower_id);
-  const [members, hosts] = await Promise.all([
+  const [members, hosts, illus] = await Promise.all([
     run(supabase.from('public_members').select('id, slug, first_name, avatar_url, home_city, country').in('id', ids)).catch(() => []),
     run(supabase.from('hosts').select('user_id, slug, name, photo_url, town').eq('status', 'approved').in('user_id', ids)).catch(() => []),
+    getIllustrations(ids),
   ]);
-  const m = Object.fromEntries(members.map((x) => [x.id, x]));
+  const illusById = Object.fromEntries((illus || []).map((x) => [x.id, x.avatar_illustration]));
+  const m = Object.fromEntries(members.map((x) => [x.id, { ...x, avatar_illustration: illusById[x.id] || null }]));
   const h = Object.fromEntries(hosts.map((x) => [x.user_id, x]));
   const people = rows.map((r) => {
     const host = h[r.follower_id]; const mem = m[r.follower_id];
     if (host) return { id: r.follower_id, name: host.name, photo: host.photo_url, place: host.town, href: `/hosts/${host.slug}`, host: true };
-    if (mem) return { id: r.follower_id, name: mem.first_name, photo: mem.avatar_url, place: [mem.home_city, mem.country].filter(Boolean).join(', '), href: mem.slug ? `/travelers/${mem.slug}` : null };
+    if (mem) return { id: r.follower_id, name: mem.first_name, photo: mem.avatar_url, illustration: mem.avatar_illustration || null, place: [mem.home_city, mem.country].filter(Boolean).join(', '), href: mem.slug ? `/travelers/${mem.slug}` : null };
     return null;
   }).filter(Boolean);
   return { people, hidden: rows.length - people.length };
@@ -425,15 +434,17 @@ export async function getComments(postId) {
   const rows = await run(supabase.from('post_comments').select('id, post_id, author_id, body, created_at, status').eq('post_id', postId).order('created_at'));
   const ids = [...new Set(rows.map((r) => r.author_id))];
   if (!ids.length) return rows;
-  const [members, hosts] = await Promise.all([
+  const [members, hosts, illus] = await Promise.all([
     run(supabase.from('public_members').select('id, first_name, avatar_url, slug').in('id', ids)).catch(() => []),
     run(supabase.from('hosts').select('user_id, name, slug, photo_url').eq('status', 'approved').in('user_id', ids)).catch(() => []),
+    getIllustrations(ids),
   ]);
-  const m = Object.fromEntries(members.map((x) => [x.id, x]));
+  const illusById = Object.fromEntries((illus || []).map((x) => [x.id, x.avatar_illustration]));
+  const m = Object.fromEntries(members.map((x) => [x.id, { ...x, avatar_illustration: illusById[x.id] || null }]));
   const h = Object.fromEntries(hosts.map((x) => [x.user_id, x]));
   return rows.map((r) => {
     const host = h[r.author_id]; const mem = m[r.author_id];
-    return { ...r, name: host?.name || mem?.first_name || 'Member', photo: host?.photo_url || mem?.avatar_url, href: host ? `/hosts/${host.slug}` : mem?.slug ? `/travelers/${mem.slug}` : null, host: !!host };
+    return { ...r, name: host?.name || mem?.first_name || 'Member', photo: host?.photo_url || mem?.avatar_url, illustration: mem?.avatar_illustration || null, href: host ? `/hosts/${host.slug}` : mem?.slug ? `/travelers/${mem.slug}` : null, host: !!host };
   });
 }
 export async function addComment(postId, userId, body) {

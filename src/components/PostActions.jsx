@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { addComment, deleteComment, getComments, getMyPostState, getPostCounts, reportComment, setPostLike, setRepost } from '../lib/api';
 import { track } from '../lib/track';
 import { initials } from '../lib/format';
+import { avatarSrc } from '../lib/avatars';
 import ConfirmButton from './ConfirmButton';
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
@@ -66,7 +67,7 @@ export function Comments({ postId, postAuthor, onCount }) {
     <div className="comments">
       {list === null ? <p className="small muted">Loading…</p> : list.filter((c) => c.status === 'published' || c.author_id === user?.id).map((c) => (
         <div key={c.id} className="comment">
-          {c.photo ? <img src={c.photo} alt="" width="32" height="32" /> : <span className="comment__blank">{initials(c.name)}</span>}
+          {c.photo ? <img src={c.photo} alt="" width="32" height="32" /> : c.illustration ? <img src={avatarSrc(c.illustration)} alt="Illustrated avatar — not a photo" width="32" height="32" /> : <span className="comment__blank">{initials(c.name)}</span>}
           <div>
             <p><b>{c.href ? <Link to={c.href}>{c.name}</Link> : c.name}</b>{c.host && <span className="ev-badge ev-badge--host">Host</span>} {c.body}</p>
             <span className="comment__meta">
@@ -89,10 +90,11 @@ export function Comments({ postId, postAuthor, onCount }) {
 }
 
 // Heart, comment, repost and share under an ordinary post
-export default function PostActions({ post, state, mine = false }) {
+export default function PostActions({ post, state, mine = false, shareCommunity }) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const c = state.counts[post.id] || { likes: 0, comments: 0, reposts: 0 };
   const liked = state.mine.liked.has(post.id);
@@ -103,13 +105,18 @@ export default function PostActions({ post, state, mine = false }) {
     setMsg('');
     try { await state.repost(post.id); setMsg(reposted ? 'Repost removed' : 'Reposted to your followers'); setTimeout(() => setMsg(''), 2200); } catch (x) { setMsg(x.message); }
   }
-  async function share() {
-    const url = `${SITE}/feed?post=${post.id}`;
+  const shareUrl = `${SITE}/feed?post=${post.id}`;
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(shareUrl); setMsg('Link copied'); setTimeout(() => setMsg(''), 2000); } catch { /* clipboard blocked */ }
+    setShareOpen(false);
+  }
+  async function doShare() {
     track('share', 'post', post.id);
     try {
-      if (navigator.share) await navigator.share({ url, title: 'ZaNiheza' });
-      else { await navigator.clipboard.writeText(url); setMsg('Link copied'); setTimeout(() => setMsg(''), 2000); }
+      if (navigator.share) await navigator.share({ url: shareUrl, title: 'ZaNiheza' });
+      else await copyLink();
     } catch { /* cancelled */ }
+    setShareOpen(false);
   }
   return (
     <>
@@ -117,10 +124,29 @@ export default function PostActions({ post, state, mine = false }) {
         <button type="button" className={`post-act__btn${liked ? ' is-liked' : ''}`} aria-pressed={liked} aria-label={liked ? 'Unlike' : 'Like'} onClick={() => { if (!needSignIn()) state.like(post.id); }}>{I.heart(liked)}<span>{c.likes || ''}</span></button>
         <button type="button" className="post-act__btn" aria-expanded={open} aria-label="Comments" onClick={() => setOpen((o) => !o)}>{I.comment}<span>{c.comments || ''}</span></button>
         {!mine && <button type="button" className={`post-act__btn${reposted ? ' is-reposted' : ''}`} aria-pressed={reposted} aria-label={reposted ? 'Undo repost' : 'Repost'} onClick={doRepost}>{I.repost}<span>{c.reposts || ''}</span></button>}
-        <button type="button" className="post-act__btn" aria-label="Share" onClick={share}>{I.share}</button>
+        <button type="button" className="post-act__btn" aria-label="Share" onClick={() => setShareOpen(true)}>{I.share}</button>
         {msg && <span className="post-act__msg" role="status">{msg}</span>}
       </div>
       {open && <Comments postId={post.id} postAuthor={post.author_id} onCount={(d) => state.bump(post.id, 'comments', d)} />}
+      {shareOpen && (
+        <div className="sheet" onClick={() => setShareOpen(false)}>
+          <div className="sheet__panel share-preview" role="dialog" aria-modal="true" aria-label="Share preview" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet__head">
+              <button type="button" className="sheet__x" aria-label="Close" onClick={() => setShareOpen(false)}>×</button>
+              <strong>Share this post</strong>
+              <span />
+            </div>
+            {shareCommunity?.cover && <img className="share-preview__img" src={shareCommunity.cover} alt={`${shareCommunity.name} — community cover`} />}
+            <p style={{ margin: '.75rem 0 0' }}><b>{shareCommunity?.name || 'ZaNiheza'}</b>{shareCommunity?.members ? ` · ${shareCommunity.members} ${shareCommunity.members === 1 ? 'member' : 'members'}` : ''}</p>
+            <p className="small muted" style={{ margin: '.25rem 0 0' }}>Shared posts preview with the {shareCommunity?.name || 'community'} cover image — never a photo from inside the post, never an avatar.</p>
+            {post.body && <p className="share-preview__body">{post.body.slice(0, 140)}{post.body.length > 140 ? '…' : ''}</p>}
+            <div style={{ display: 'flex', gap: '.5rem', marginTop: '1rem' }}>
+              <button type="button" className="btn btn--amber" onClick={doShare}>Share</button>
+              <button type="button" className="btn btn--outline" onClick={copyLink}>Copy link</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -12,6 +12,7 @@ import { groupsOf } from '../lib/categories';
 import { JOIN_AS_KEY } from '../components/JoinChooser';
 import { HOST_FORMATS, LANGUAGES, TOWNS } from '../lib/content';
 import { PROVINCES, findDistrict, isLaunchDistrict } from '../lib/rwanda';
+import AvatarPicker from '../components/AvatarPicker';
 
 const VIBE_TILES = [
   ['Hiking', 'Hikers', <IconMountain key="i" />],
@@ -41,7 +42,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(chosen ? 1 : 0);
   const [role, setRole] = useState(chosen);
   const [v, setV] = useState({
-    full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', photo_hash: null, phone: profile?.phone || '', home_city: '', country: '',
+    full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', avatar_illustration: profile?.avatar_illustration || '', photo_hash: null, phone: profile?.phone || '', home_city: '', country: '',
     province: '', district: '', area: '', languages: profile?.languages?.length ? profile.languages : ['English'],
     interests: [], towns: [], formats: [],
   });
@@ -70,8 +71,10 @@ export default function Onboarding() {
     if (host && !v.formats.length) { setErr('Choose at least one way you’d host.'); return; }
     if (busy) return; // a double tap can't send twice
     setBusy(true);
-    // 1. Profile (the phone number is checked here: one account per number)
-    const base = { full_name: v.full_name.trim(), avatar_url: v.avatar_url || null, phone: normalizePhone(v.phone) || null, languages: v.languages, interests: v.interests };
+    // 1. Profile (the phone number is checked here: one account per number).
+    //    A real photo wins over an illustrated avatar: the avatar is fallback-only,
+    //    for members who prefer not to show a photo. Hosts always use a real photo.
+    const base = { full_name: v.full_name.trim(), avatar_url: v.avatar_url || null, avatar_illustration: !host && !v.avatar_url ? (v.avatar_illustration || null) : null, phone: normalizePhone(v.phone) || null, languages: v.languages, interests: v.interests };
     const profilePatch = host ? base : { ...base, home_city: v.home_city || null, country: v.country || null, towns: v.towns };
     const { error } = await supabase.from('profiles').update(profilePatch).eq('id', user.id);
     if (error) { setBusy(false); setErr(friendlyError(error)); return; }
@@ -109,6 +112,10 @@ export default function Onboarding() {
           <ol className="onboard-steps" aria-label="Setup steps">
             {STEPS.map((s, i) => <li key={s} className={i <= step ? 'is-done' : ''} aria-current={i === step ? 'step' : undefined}><span />{i + 1}. {s}</li>)}
           </ol>
+          <div className="progress onboard-progress" role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={STEPS.length} aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
+            <i style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+          </div>
+          <p className="small muted" style={{ margin: '.4rem 0 0' }}>Step {step + 1} of {STEPS.length} — {STEPS[step]}</p>
 
           {step === 0 && (
             <div className="role-pop">
@@ -149,7 +156,16 @@ export default function Onboarding() {
           {step === 1 && (
             <section className="card stack" style={{ maxWidth: 720 }}>
               <h1 style={{ fontSize: '2rem', margin: 0 }}>About you</h1>
-              <PhotoField label="Your photo" value={v.avatar_url} onChange={(url, m) => setV((x) => ({ ...x, avatar_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
+              <PhotoField label="Your photo — recommended" value={v.avatar_url} onChange={(url, m) => setV((x) => ({ ...x, avatar_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
+              {host ? (
+                <p className="small muted" style={{ margin: 0 }}>Hosts use a real photo — it’s part of verification, and travelers meet you in person.</p>
+              ) : (
+                <details className="avatar-fallback">
+                  <summary>Prefer not to show a photo?</summary>
+                  <p className="small muted">Your real photo comes first — people meet you in person, and photo profiles show first in People. But if you’d rather not show a photo, pick an illustrated avatar instead. It’s a fallback only, not a replacement for a photo.</p>
+                  <AvatarPicker value={v.avatar_illustration} onChange={set('avatar_illustration')} interests={v.interests} />
+                </details>
+              )}
               <div className="form-grid">
                 <label>Your name<input value={v.full_name} onChange={(e) => set('full_name')(e.target.value)} autoComplete="name" /></label>
                 <label>Phone (WhatsApp) {host ? '' : <span className="hint">(optional)</span>}
@@ -188,7 +204,7 @@ export default function Onboarding() {
             <section className="card stack" style={{ maxWidth: 720 }}>
               <div>
                 <h1 style={{ fontSize: '2rem', margin: 0 }}>Your vibe</h1>
-                <p className="muted" style={{ margin: '.3rem 0 0' }}>Tap all that fit. This is how the Community finds you.</p>
+                <p className="muted" style={{ margin: '.3rem 0 0' }}>Tap all that fit. This is how people find you.</p>
               </div>
               <div className="vibe-tiles" role="group" aria-label="Your vibe">
                 {VIBE_TILES.map(([key, label, icon]) => (
@@ -205,7 +221,7 @@ export default function Onboarding() {
             <section className="onboard-done">
               <span className="onboard-check"><Check /></span>
               <h1>{host ? 'Application sent!' : 'You’re in!'}</h1>
-              <p className="lead">{host ? 'Next, get verified online: your profile, the safety pledge and your ID. Your host dashboard walks you through it.' : 'Your matched Trips and hosts are ready in your dashboard.'}</p>
+              <p className="lead">{host ? 'Next, get verified online: your profile, your ID and the safety pledge. Your host dashboard walks you through it.' : 'Your matched Trips and hosts are ready in your dashboard.'}</p>
               <button type="button" className="btn btn--amber btn--big" onClick={async () => { await refresh(); navigate(host ? '/host?tab=verification' : '/me', { replace: true }); }}>{host ? 'Get verified' : 'See my matches'}</button>
             </section>
           )}

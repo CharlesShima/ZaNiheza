@@ -3,6 +3,7 @@ import BookControls from './BookControls';
 import { isConfigured } from '../lib/supabase';
 import { dayNum, hostName, initials, monthShort, priceText, seatsLeft, tripDateRange, formatDate } from '../lib/format';
 import { THEMES } from '../lib/content';
+import { avatarSrc } from '../lib/avatars';
 
 export function Loading({ label = 'Loading' }) {
   return <div className="loading" role="status"><span className="spinner" aria-hidden="true" />{label}…</div>;
@@ -23,8 +24,11 @@ export function Photo({ src, alt, label = 'Photo from our first Trip', className
   );
 }
 
-export function Avatar({ src, name, size = '' }) {
+export function Avatar({ src, illustration, name, size = '' }) {
   if (src) return <img className={`avatar ${size}`} src={src} alt="" loading="lazy" />;
+  // Illustrated avatar (a person doing an activity) for members who prefer no photo.
+  // Never a fake face, never a symbol.
+  if (illustration) return <img className={`avatar ${size}`} src={avatarSrc(illustration)} alt="" loading="lazy" />;
   return <span className={`avatar ${size}`} aria-hidden="true">{initials(name)}</span>;
 }
 

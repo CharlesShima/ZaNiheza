@@ -9,6 +9,7 @@ import { AlbumsEditor } from '../components/Albums';
 import Onboarding from './Onboarding';
 import { IconHome, IconSparkle, IconTicket, IconUser } from '../components/Icons';
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
+import AvatarPicker from '../components/AvatarPicker';
 import { useAuth } from '../lib/auth';
 import { setMode } from '../lib/mode';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
@@ -23,7 +24,7 @@ import { formatDate, formatPrice } from '../lib/format';
 export function ProfileForm({ onSaved }) {
   const { profile, user, refresh } = useAuth();
   const [v, setV] = useState(() => ({
-    full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', home_city: profile?.home_city || '',
+    full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', avatar_illustration: profile?.avatar_illustration || '', home_city: profile?.home_city || '',
     country: profile?.country || '', languages: profile?.languages || [], interests: profile?.interests || [],
     towns: profile?.towns || [], travel_style: profile?.travel_style || '', rwanda_from: profile?.rwanda_from || '',
     rwanda_to: profile?.rwanda_to || '', is_public: profile?.is_public ?? true, buddy_matching: profile?.buddy_matching ?? false, share_trips: profile?.share_trips ?? false,
@@ -42,7 +43,8 @@ export function ProfileForm({ onSaved }) {
     if (busy) return;
     setBusy(true); setMsg('');
     const { error } = await supabase.from('profiles').update({
-      ...v, cover_url: v.cover_url || null, tagline: v.tagline.trim() || null, phone: phone || null, rwanda_from: v.rwanda_from || null, rwanda_to: v.rwanda_to || null, profile_done: true,
+      ...v, avatar_illustration: v.avatar_url ? null : (v.avatar_illustration || null),
+      cover_url: v.cover_url || null, tagline: v.tagline.trim() || null, phone: phone || null, rwanda_from: v.rwanda_from || null, rwanda_to: v.rwanda_to || null, profile_done: true,
     }).eq('id', user.id);
     setBusy(false);
     if (error) { setMsg(friendlyError(error)); return; }
@@ -58,7 +60,14 @@ export function ProfileForm({ onSaved }) {
       <div className="form-grid">
         <label>1. Your name<input value={v.full_name} onChange={ev('full_name')} autoComplete="name" required /></label>
         <label>Phone (WhatsApp) <span className="hint">(optional, private)</span><input type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={ev('phone')} onBlur={() => set('phone')(normalizePhone(v.phone))} /></label>
-        <PhotoField label="2. Your photo (optional)" value={v.avatar_url} onChange={set('avatar_url')} userId={user.id} />
+        <PhotoField label="2. Your photo (recommended)" value={v.avatar_url} onChange={set('avatar_url')} userId={user.id} />
+        {!v.avatar_url && (
+          <details className="avatar-fallback">
+            <summary>Prefer not to show a photo?</summary>
+            <p className="small muted">Your real photo comes first — people meet you in person, and photo profiles show first in People. But if you’d rather not show a photo, pick an illustrated avatar instead. It’s a fallback only, not a replacement for a photo.</p>
+            <AvatarPicker value={v.avatar_illustration} onChange={set('avatar_illustration')} interests={v.interests} />
+          </details>
+        )}
         <PhotoField label="Cover photo for your page (optional)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
         <label className="span-2">One line about you <span className="hint">(optional, up to 120 characters)</span><input maxLength={120} value={v.tagline} onChange={ev('tagline')} placeholder="e.g. Here for the music, the markets and every street-food stall" /></label>
         <label>3. Home city<input value={v.home_city} onChange={ev('home_city')} autoComplete="address-level2" /></label>
@@ -80,7 +89,7 @@ export function ProfileForm({ onSaved }) {
           <label>Leaving<input type="date" value={v.rwanda_to} min={v.rwanda_from || undefined} onChange={ev('rwanda_to')} /></label>
         </div>
       </fieldset>
-      <label className="check"><input type="checkbox" checked={v.is_public} onChange={ev('is_public')} /> Show my profile on the Community (first name, photo, city, interests, followers)</label>
+      <label className="check"><input type="checkbox" checked={v.is_public} onChange={ev('is_public')} /> Show my profile in People (first name, photo, city, interests, followers)</label>
       <label className="check"><input type="checkbox" checked={v.buddy_matching} onChange={ev('buddy_matching')} /> Match me with a travel buddy for solo trips</label>
       <label className="check"><input type="checkbox" checked={v.share_trips} onChange={ev('share_trips')} /> Show the Trips I’ve booked on my public page, so others can join me</label>
       <label className="check"><input type="checkbox" checked={v.list_public} onChange={ev('list_public')} /> Show My List (the events I saved) on my public page</label>
@@ -237,9 +246,9 @@ function Overview({ matches, bookings, go, hostMatches, ai }) {
           <button className="btn btn--outline btn--small" onClick={() => go('profile')}>Edit my profile</button>
         </div>
         <div className="card">
-          <h2 style={{ fontSize: '1.3rem' }}>Community</h2>
+          <h2 style={{ fontSize: '1.3rem' }}>People</h2>
           <p className="muted">Meet members, follow hosts, and see what’s on in the Feed.</p>
-          <Link className="btn btn--outline btn--small" to="/community">Open the Community</Link>
+          <Link className="btn btn--outline btn--small" to="/community">See the people</Link>
         </div>
       </div>
       <div>

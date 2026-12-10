@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getFollowers } from '../lib/api';
 import { initials } from '../lib/format';
+import { avatarSrc } from '../lib/avatars';
 
 // The people who follow someone. Private profiles are never shown, only counted.
 export function FollowersList({ userId, empty = 'No followers yet.' }) {
@@ -13,7 +14,7 @@ export function FollowersList({ userId, empty = 'No followers yet.' }) {
     <div className="stack" style={{ gap: '.5rem' }}>
       <ul className="followers">
         {data.people.map((p) => {
-          const face = p.photo ? <img src={p.photo} alt="" width="44" height="44" /> : <span className="followers__blank">{initials(p.name || '?')}</span>;
+          const face = p.photo ? <img src={p.photo} alt="" width="44" height="44" /> : p.illustration ? <img src={avatarSrc(p.illustration)} alt="Illustrated avatar — not a photo" width="44" height="44" /> : <span className="followers__blank">{initials(p.name || '?')}</span>;
           const body = <>{face}<span><b>{p.name}</b>{p.host && <span className="ev-badge ev-badge--host">Host</span>}<span className="small muted">{p.place}</span></span></>;
           return <li key={p.id}>{p.href ? <Link to={p.href}>{body}</Link> : <span className="followers__row">{body}</span>}</li>;
         })}

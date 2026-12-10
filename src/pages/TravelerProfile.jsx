@@ -46,6 +46,7 @@ export default function TravelerProfile() {
         userId={m.id}
         cover={m.cover_url || m.featured_photo || albums.data?.[0]?.photos?.[0]?.url}
         photo={m.avatar_url}
+        illustration={m.avatar_illustration || null}
         name={m.first_name}
         badge={<span className="ev-badge">Traveler</span>}
         place={[from, dates && `In Rwanda ${dates}`].filter(Boolean).join(' · ')}
