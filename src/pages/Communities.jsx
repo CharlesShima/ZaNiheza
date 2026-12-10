@@ -3,20 +3,26 @@ import Seo from '../components/Seo';
 import { Avatar } from '../components/Common';
 import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMountain } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
-import { getHosts, getMembers } from '../lib/api';
+import { getGroupMemberIds, getGroups, getHosts, getMembers } from '../lib/api';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 
 // The Communities index: one card per community.
-// Phones: a swipe slider, one card at a time with the next peeking — the same
-// pattern as the homepage video row (78% card, snap-scroll, hidden scrollbar).
-// Computers: the same six cards as a grid, for comparing all six at a glance.
+// Phones: a swipe slider, ONE full card at a time, Tinder-style — swipe to
+// the next, no partial card peeking. Computers: the same six cards as a grid,
+// for comparing all six at a glance.
 // Cards reuse the Home grid's look: the community's own cover photo, icon badge
 // top-left inside the picture, name, member count, interest-only About.
+// The member count is the joined-member count from getGroups — the same
+// number the community page header, its People tab and the Home grid show.
 const VIBE_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera /> };
 
 export default function Communities() {
   const hosts = useAsync(getHosts, []);
   const members = useAsync(() => getMembers(200), []);
+  const groups = useAsync(getGroups, []);
+  // Joined member ids per community, in CATEGORIES order (null per community
+  // until the group_member_ids function is deployed — see api.js).
+  const joined = useAsync(() => Promise.all(CATEGORIES.map((c) => getGroupMemberIds(c.group))), []);
   const all = [...(hosts.data || []), ...(members.data || [])];
 
   return (
@@ -36,6 +42,10 @@ export default function Communities() {
           <div className="comm-index">
             {CATEGORIES.map((cat, i) => {
               const people = all.filter((x) => categoriesOf(x).includes(cat.key));
+              const groupRow = (groups.data || []).find((g) => g.slug === cat.group);
+              const count = groupRow?.members ?? null;
+              const ids = joined.data?.[i];
+              const faces = ids ? all.filter((x) => ids.includes(x.user_id || x.id)) : people;
               return (
                 <Link key={cat.key} to={`/communities/${cat.group}`} className="vibe-card">
                   {cat.cover ? (
@@ -47,10 +57,10 @@ export default function Communities() {
                     <span className={`vibe-card__icon${i % 2 ? ' vibe-card__icon--amber' : ''}`}>{VIBE_ICONS[cat.key]}</span>
                   )}
                   <strong>{cat.label}</strong>
-                  {people.length > 0 && (
-                    <span className="vibe-card__faces" aria-label={`${people.length} ${people.length === 1 ? 'person' : 'people'}`}>
-                      {people.slice(0, 3).map((x) => <Avatar key={x.id} src={x.photo_url || x.avatar_url} illustration={x.avatar_illustration} name={x.name || x.first_name} size="sm" />)}
-                      <b>{people.length} {people.length === 1 ? 'member' : 'members'}</b>
+                  {count !== null && (
+                    <span className="vibe-card__faces" aria-label={`${count} ${count === 1 ? 'person' : 'people'}`}>
+                      {faces.slice(0, 3).map((x) => <Avatar key={x.id} src={x.photo_url || x.avatar_url} illustration={x.avatar_illustration} name={x.name || x.first_name} size="sm" />)}
+                      <b>{count} {count === 1 ? 'member' : 'members'}</b>
                     </span>
                   )}
                   <span className="vibe-card__line">{cat.about}</span>

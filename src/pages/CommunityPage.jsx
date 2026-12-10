@@ -5,7 +5,7 @@ import { Avatar, Loading, TripCard } from '../components/Common';
 import PeopleGrid from '../components/PeopleGrid';
 import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMountain } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
-import { getGoGroups, getGroups, getHosts, getMembers, getMyGroups, getPosts, getTrips, joinGroups, leaveGroup } from '../lib/api';
+import { getGoGroups, getGroupMemberIds, getGroups, getHosts, getMembers, getMyGroups, getPosts, getTrips, joinGroups, leaveGroup } from '../lib/api';
 import { usePostState } from '../components/PostActions';
 import { useReactions } from '../components/EventActions';
 import { useAuth } from '../lib/auth';
@@ -47,10 +47,28 @@ export default function CommunityPage() {
   const reactions = useReactions(eventIds);
   const goGroups = useAsync(() => getGoGroups(eventIds).catch(() => ({})), [eventIds.join()]);
 
-  const people = useMemo(
+  // Members of this community = the people who JOINED it (group_members).
+  // The old code listed everyone whose vibe interests matched — that is
+  // discovery, not membership, and it is why the counts disagreed (3 joined
+  // vs 17 interested). The joined list below is what the People tab shows.
+  const joinedIds = useAsync(() => getGroupMemberIds(cat?.group), [cat?.group]);
+  const interestPeople = useMemo(
     () => (cat ? buildPeople(hosts.data || [], members.data || [], trips.data || []).filter((p) => p.cats.includes(cat.key)) : []),
     [hosts.data, members.data, trips.data, cat],
   );
+  const joinedPeople = useMemo(() => {
+    if (!cat || !joinedIds.data) return null;
+    const ids = new Set(joinedIds.data);
+    return buildPeople(
+      (hosts.data || []).filter((h) => ids.has(h.user_id)),
+      (members.data || []).filter((m) => ids.has(m.id)),
+      trips.data || [],
+    );
+  }, [cat, joinedIds.data, hosts.data, members.data, trips.data]);
+  // Until the group_member_ids function is deployed (see api.js), joinedIds
+  // is null and the tab falls back to interest-matched people. The COUNT below
+  // is always the joined count, never the interest count.
+  const people = joinedPeople ?? interestPeople;
   const groupRow = (groups.data || []).find((g) => g.slug === cat?.group);
   // The community's moderator, picked from hosts in Admin > Communities.
   // Nothing is invented: no row, no moderator shown.
@@ -59,15 +77,17 @@ export default function CommunityPage() {
     return (hosts.data || []).find((h) => h.id === groupRow.moderator_host_id) || null;
   }, [groupRow, hosts.data]);
   const isModerator = !!user && !!moderator && moderator.user_id === user.id;
-  // Real member count: people in this community by interest (same count the
-  // Home grid shows), preferring the joined-group count when the view has one.
-  const memberCount = groupRow?.members || people.length;
+  // ONE true member count everywhere: the joined-member count from getGroups
+  // (the group_counts view over group_members). Never the interest-matched
+  // people length. `??` (not `||`) so a real 0 stays 0. Falls back to the
+  // joined list length once that has loaded; null (shown as …) while loading.
+  const memberCount = groupRow?.members ?? joinedPeople?.length ?? null;
   const groupName = (slug) => (groups.data || []).find((g) => g.slug === slug)?.name || slug;
   const communityOf = (post) => {
     const c = categoryByGroup((post.tags || [])[0]);
     if (!c) return null;
     const g = (groups.data || []).find((x) => x.slug === c.group);
-    return { name: c.label, cover: c.cover, members: g?.members || null };
+    return { name: c.label, cover: c.cover, members: g?.members ?? null };
   };
 
   // Plans: Trips whose interests match this community, upcoming first, then
@@ -111,7 +131,7 @@ export default function CommunityPage() {
   const tabs = [
     ['activity', 'Activity'],
     ['plans', `Plans${plans.upcoming.length ? ` (${plans.upcoming.length})` : ''}`],
-    ['people', `People${people.length ? ` (${people.length})` : ''}`],
+    ['people', `People${memberCount === null ? '' : ` (${memberCount})`}`],
   ];
   return (
     <>
@@ -121,15 +141,18 @@ export default function CommunityPage() {
         image={categoryCoverUrl(cat) || undefined}
       />
       <article className="comm-page">
+        <div className="container">
+          <Link to="/communities" className="comm-back">&larr; All communities</Link>
+        </div>
         <div className="comm-cover" style={cat.cover ? { backgroundImage: `url(${cat.cover})` } : undefined}>
           {cat.cover ? <img src={cat.cover} alt={`${cat.label} — community cover`} /> : <span className="comm-cover__icon">{CAT_ICONS[cat.key]}</span>}
+          {cat.cover && <span className="comm-cover__badge" aria-hidden="true">{CAT_ICONS[cat.key]}</span>}
         </div>
         <div className="container">
           <header className="comm-head">
-            <span className={`comm-head__icon${cat.cover ? ' comm-head__icon--in-photo' : ''}`}>{CAT_ICONS[cat.key]}</span>
             <div>
               <h1>{cat.label}</h1>
-              <p className="comm-head__meta">{memberCount} {memberCount === 1 ? 'member' : 'members'} · {cat.line}</p>
+              <p className="comm-head__meta">{memberCount === null ? '…' : memberCount} {memberCount === 1 ? 'member' : 'members'} · {cat.line}</p>
             </div>
             <div className="comm-head__actions">
               <button type="button" className={joined ? 'btn btn--outline' : 'btn btn--amber'} aria-pressed={joined} onClick={toggleJoin}>{joined ? 'Joined' : 'Join'}</button>
@@ -245,7 +268,7 @@ export default function CommunityPage() {
               <span />
             </div>
             {cat.cover && <img className="share-preview__img" src={cat.cover} alt={`${cat.label} — community cover`} />}
-            <p style={{ margin: '.75rem 0 0' }}><b>{cat.label}</b>{` · ${memberCount} ${memberCount === 1 ? 'member' : 'members'}`}</p>
+            <p style={{ margin: '.75rem 0 0' }}><b>{cat.label}</b>{` · ${memberCount === null ? '…' : memberCount} ${memberCount === 1 ? 'member' : 'members'}`}</p>
             <p className="small muted" style={{ margin: '.25rem 0 0' }}>Shared communities preview with the {cat.label} cover image — never an avatar, never a screenshot.</p>
             <div style={{ display: 'flex', gap: '.5rem', marginTop: '1rem' }}>
               <button type="button" className="btn btn--amber" onClick={doShare}>Share</button>

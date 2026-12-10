@@ -8,7 +8,7 @@ import { Faq, HomepageVideos, HostRule, HostSteps, TravelerSteps } from '../comp
 import { useSettings, useContent } from '../lib/settings';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
-import { getEvents, getHosts, getMembers, getTrips } from '../lib/api';
+import { getEvents, getGroupMemberIds, getGroups, getHosts, getMembers, getTrips } from '../lib/api';
 import { dayNum, formatDate, formatTime } from '../lib/format';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { hostPlace } from '../lib/rwanda';
@@ -90,6 +90,10 @@ export default function Home() {
   }, [authLoading, params]);
   const members = useAsync(() => getMembers(200), []);
   const hosts = useAsync(getHosts, []);
+  const groups = useAsync(getGroups, []);
+  // Joined member ids per community, in CATEGORIES order (null per community
+  // until the group_member_ids function is deployed — see api.js).
+  const joined = useAsync(() => Promise.all(CATEGORIES.map((c) => getGroupMemberIds(c.group))), []);
   // Newest people with a photo: hosts first, then travelers (a host who also travels shows once)
   const hostUsers = new Set((hosts.data || []).map((h) => h.user_id));
   const monthPeople = [
@@ -172,6 +176,14 @@ export default function Home() {
             <div className="vibe-grid">
               {CATEGORIES.map((cat, i) => {
                 const people = [...(hosts.data || []), ...(members.data || [])].filter((x) => categoriesOf(x).includes(cat.key));
+                // One true count: the joined-member count from getGroups — the
+                // same number the community page, its People tab and the
+                // Communities slider show. Faces are the joined members too
+                // (interest-matched faces until group_member_ids is deployed).
+                const groupRow = (groups.data || []).find((g) => g.slug === cat.group);
+                const count = groupRow?.members ?? null;
+                const ids = joined.data?.[i];
+                const faces = ids ? [...(hosts.data || []), ...(members.data || [])].filter((x) => ids.includes(x.user_id || x.id)) : people;
                 return (
                   <Link key={cat.key} to={user ? `/communities/${cat.group}` : `/join?next=${encodeURIComponent(`/communities/${cat.group}`)}`} className={`vibe-card reveal${communityInView ? ' is-in' : ''}`} style={{ '--i': i }}>
                     {cat.cover ? (
@@ -184,10 +196,10 @@ export default function Home() {
                     )}
                     <strong>{cat.label}</strong>
                     <span className="vibe-card__line">{cat.line}</span>
-                    {people.length > 0 && (
-                      <span className="vibe-card__faces" aria-label={`${people.length} ${people.length === 1 ? 'person' : 'people'}`}>
-                        {people.slice(0, 3).map((x) => <Avatar key={x.id} src={x.photo_url || x.avatar_url} illustration={x.avatar_illustration} name={x.name || x.first_name} size="sm" />)}
-                        <CountUp value={people.length} start={communityInView} />
+                    {count !== null && (
+                      <span className="vibe-card__faces" aria-label={`${count} ${count === 1 ? 'person' : 'people'}`}>
+                        {faces.slice(0, 3).map((x) => <Avatar key={x.id} src={x.photo_url || x.avatar_url} illustration={x.avatar_illustration} name={x.name || x.first_name} size="sm" />)}
+                        <CountUp value={count} start={communityInView} />
                       </span>
                     )}
                     <span className="vibe-card__go">Join {cat.label.split(' ')[0]} →</span>

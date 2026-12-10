@@ -34,10 +34,10 @@ export default function PeopleGrid({ people }) {
   return (
     <div className="people">
       <article className="people-hero">
-        <div className="people-hero__photo">
+        <Link to={first.href} className="people-hero__photo" aria-label={`${first.name} — view profile`}>
           <PersonPhoto p={first} className="people-hero__img" />
           <span className="people-hero__shade" aria-hidden="true" />
-        </div>
+        </Link>
         <div className="people-hero__body">
           <span className="people-hero__flag">Featured today</span>
           <h2>{first.name}</h2>
@@ -46,7 +46,7 @@ export default function PeopleGrid({ people }) {
           {first.extra && <p className="people-hero__extra">{first.extra}</p>}
           <div className="people-hero__actions">
             <FollowButton userId={first.userId} className="follow-btn--big" />
-            <Link to={first.href} className="btn btn--amber">{first.cta}</Link>
+            {first.cta !== 'View profile' && <Link to={first.href} className="btn btn--amber">{first.cta}</Link>}
           </div>
         </div>
       </article>
@@ -69,7 +69,6 @@ export default function PeopleGrid({ people }) {
                 {p.extra && <span className="person-photo-card__extra">{p.extra}</span>}
                 <div className="person-photo-card__actions">
                   <FollowButton userId={p.userId} />
-                  <Link to={p.href} className="link-arrow">View profile</Link>
                 </div>
               </div>
             </article>

@@ -124,6 +124,22 @@ export async function getGroups() {
   const n = Object.fromEntries(counts.map((c) => [c.slug, c.members]));
   return groups.map((g) => ({ ...g, members: n[g.slug] || 0 }));
 }
+// Who joined a group (user ids only). The group_members table's RLS only lets
+// a member see their own rows, so the public site cannot list joiners from the
+// table directly — the group_member_ids function (supabase/
+// migration-2026-12-group-member-ids.sql) returns ids only, and profiles are
+// then read from the already-public public_members/hosts. Returns null when
+// the function isn't deployed yet; callers fall back to interest-matched
+// people until Charles runs the migration.
+export async function getGroupMemberIds(slug) {
+  if (!isConfigured || !slug) return null;
+  try {
+    const { data, error } = await supabase.rpc('group_member_ids', { p_slug: slug });
+    if (error) throw error;
+    return (data || []).map((r) => (typeof r === 'string' ? r : r.user_id)).filter(Boolean);
+  } catch { return null; }
+}
+
 export async function getMyGroups(userId) {
   if (!isConfigured || !userId) return [];
   const rows = await run(supabase.from('group_members').select('group_slug').eq('user_id', userId)).catch(() => []);
