@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import FollowButton from './FollowButton';
 import { avatarSrc } from '../lib/avatars';
@@ -6,12 +6,13 @@ import { CATEGORIES } from '../lib/categories';
 import { initials } from '../lib/format';
 
 // People, redesigned: photo-led, as slides.
-// Everyone is a swipeable slide — one person card at a time on phones
-// (Tinder-style, like the Communities slider), a swipeable row with arrows on
-// computers. No featured hero for now (removed at Charles's request). The
-// order is whatever the caller passed in: callers run orderPeople (real
-// photo, then illustrated avatar, then initials) before rendering, so good
-// pictures always lead.
+// One person at a time, on phones and on computers — no grid, no sliding
+// track. Moving to the next person swaps the card in place with a quick
+// fade; the card never glides across the screen or in from the other side.
+// Swipe, arrow buttons or keyboard arrows move between people. The order is
+// whatever the caller passed in: callers run orderPeople (real photo, then
+// illustrated avatar, then initials) before rendering, so good pictures
+// always lead.
 function PersonPhoto({ p, className }) {
   if (p.photo) return <img className={className} src={p.photo} alt="" loading="lazy" />;
   if (p.illustration) return <img className={`${className} ${className}--illustration`} src={avatarSrc(p.illustration)} alt="Illustrated avatar — not a photo" loading="lazy" />;
@@ -29,48 +30,51 @@ function RolePill({ p }) {
 }
 
 export default function PeopleGrid({ people }) {
+  const [index, setIndex] = useState(0);
+  const touchX = useRef(null);
   if (!people?.length) return null;
-  const trackRef = useRef(null);
-  const slide = (dir) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const card = track.querySelector('.person-photo-card');
-    const step = card ? card.offsetWidth + 16 : track.clientWidth;
-    track.scrollBy({ left: dir * step, behavior: 'smooth' });
+  const current = people[index % people.length];
+  const go = (dir) => setIndex((i) => (i + dir + people.length) % people.length);
+  const onTouchStart = (e) => { touchX.current = e.touches[0].clientX; };
+  const onTouchEnd = (e) => {
+    if (touchX.current == null) return;
+    const dx = e.changedTouches[0].clientX - touchX.current;
+    touchX.current = null;
+    if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+  };
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowRight') go(1);
+    if (e.key === 'ArrowLeft') go(-1);
   };
   return (
     <div className="people">
-      {people.length > 0 && (
-        <div className="people-slider">
-          <p className="people-slider__hint" aria-hidden="true">Swipe to meet everyone &rarr;</p>
-          <div className="people-cards" ref={trackRef}>
-            {people.map((p) => (
-              <article className="person-photo-card" key={p.key}>
-                <Link to={p.href} className="person-photo-card__media" aria-label={`${p.name} — view profile`}>
-                  <PersonPhoto p={p} className="person-photo-card__img" />
-                  <span className="person-photo-card__shade" aria-hidden="true" />
-                  <span className="person-photo-card__over">
-                    <b>{p.name}</b>
-                    <RolePill p={p} />
-                  </span>
-                </Link>
-                <div className="person-photo-card__body">
-                  <span className="person-photo-card__place">{p.place}</span>
-                  <VibeChips cats={p.cats} max={2} />
-                  {p.extra && <span className="person-photo-card__extra">{p.extra}</span>}
-                  <div className="person-photo-card__actions">
-                    <FollowButton userId={p.userId} />
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-          <div className="people-slider__nav">
-            <button type="button" aria-label="Previous people" onClick={() => slide(-1)}>&larr;</button>
-            <button type="button" aria-label="Next people" onClick={() => slide(1)}>&rarr;</button>
-          </div>
+      <div className="people-slider" tabIndex={0} onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <p className="people-slider__hint" aria-hidden="true">Swipe to meet everyone &rarr;</p>
+        <div className="people-single">
+          <article className="person-photo-card person-photo-card--fade" key={current.key}>
+            <Link to={current.href} className="person-photo-card__media" aria-label={`${current.name} — view profile`}>
+              <PersonPhoto p={current} className="person-photo-card__img" />
+              <span className="person-photo-card__shade" aria-hidden="true" />
+              <span className="person-photo-card__over">
+                <b>{current.name}</b>
+                <RolePill p={current} />
+              </span>
+            </Link>
+            <div className="person-photo-card__body">
+              <span className="person-photo-card__place">{current.place}</span>
+              <VibeChips cats={current.cats} max={2} />
+              {current.extra && <span className="person-photo-card__extra">{current.extra}</span>}
+              <div className="person-photo-card__actions">
+                <FollowButton userId={current.userId} />
+              </div>
+            </div>
+          </article>
         </div>
-      )}
+        <div className="people-slider__nav">
+          <button type="button" aria-label="Previous people" onClick={() => go(-1)}>&larr;</button>
+          <button type="button" aria-label="Next people" onClick={() => go(1)}>&rarr;</button>
+        </div>
+      </div>
     </div>
   );
 }
