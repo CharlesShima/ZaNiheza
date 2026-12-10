@@ -50,7 +50,7 @@ export function KigaliVideo() {
 // rows, the page keeps showing the Kigali Sunday video as before.
 function mediaUrl(path) {
   if (!path) return null;
-  if (/^https?:\/\//i.test(path)) return path;
+  if (/^https?:\/\//i.test(path) || path.startsWith('/')) return path;
   return supabase.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
 
