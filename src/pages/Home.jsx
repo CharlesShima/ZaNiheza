@@ -217,9 +217,8 @@ export default function Home() {
                 );
               })}
             </div>
-            <div className="circle-center">
-              <Link to="/communities" className="btn btn--amber">Find your vibe</Link>
-            </div>
+            <div className="circle-center" aria-hidden="true" />
+            <Link to="/communities" className="btn btn--amber circle-cta">Find your vibe</Link>
           </div>
           <p className="circle-cap">Your people are in the circle</p>
           <div

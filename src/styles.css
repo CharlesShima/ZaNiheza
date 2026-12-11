@@ -1883,12 +1883,16 @@ a.stack-card--0 { cursor: pointer; }
 .ineza-demo__card > .small { flex-basis: 100%; margin: 0; }
 
 /* Communities circle: seven tiles orbit a center disc. The ring rotates slowly;
-   each tile counter-rotates so its label stays upright, with a gentle bob. */
+   each tile counter-rotates so its label stays upright, with a gentle bob.
+   Stacking is structural, not spacing: the tiles (z-index 2) always paint above
+   the center disc (z-index 1), so a name label or photo can never hide behind
+   the disc; the Find your vibe button is a sibling of the disc (.circle-cta,
+   z-index 3) so it always paints above the tiles and can never be covered. */
 .circle-showcase { position: relative; width: min(560px, 94vw); aspect-ratio: 1; margin: 0 auto; --r: min(200px, 34vw); }
 .circle-orbit { position: absolute; border-radius: 50%; border: 1.5px dashed rgba(3, 47, 96, .18); }
 .circle-orbit--outer { inset: 14%; }
 .circle-orbit--inner { inset: 30%; }
-.circle-tiles { position: absolute; inset: 0; animation: circle-spin 160s linear infinite; }
+.circle-tiles { position: absolute; inset: 0; animation: circle-spin 160s linear infinite; z-index: 2; }
 .circle-tile { position: absolute; top: 50%; left: 50%; transform: rotate(var(--a)) translate(var(--r)) translate(-50%, -50%); }
 .circle-tile__spin { display: block; animation: circle-spin-rev 160s linear infinite; }
 .circle-tile__drift { display: block; animation: circle-drift 7s ease-in-out infinite alternate; animation-delay: calc(var(--i, 0) * -0.9s); }
@@ -1898,34 +1902,45 @@ a.stack-card--0 { cursor: pointer; }
 .circle-tile__icon { position: absolute; top: -2px; right: -2px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
 .circle-tile__icon svg { width: 16px; height: 16px; }
 .circle-tile__name { display: block; margin-top: .35rem; text-align: center; font-size: .72rem; font-weight: 700; color: var(--ink); background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: .15rem .5rem; white-space: nowrap; }
-.circle-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: clamp(150px, 38vw, 200px); aspect-ratio: 1; border-radius: 50%; background: var(--navy-deep); display: grid; place-items: center; }
+.circle-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: clamp(150px, 38vw, 200px); aspect-ratio: 1; border-radius: 50%; background: var(--navy-deep); z-index: 1; }
+/* The CTA is a sibling of the disc (not inside it): the disc creates its own
+   stacking context, so a button inside it could never paint above the tiles.
+   As a sibling with z-index 3 it is always on top, at any rotation angle. */
+.circle-cta { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 3; }
 .circle-cap { text-align: center; color: var(--muted); margin: .5rem 0 2rem; }
 @keyframes circle-spin { to { transform: rotate(360deg); } }
 @keyframes circle-spin-rev { from { transform: rotate(var(--a-neg)); } to { transform: rotate(calc(var(--a-neg) - 360deg)); } }
 @keyframes circle-drift { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
 @media (prefers-reduced-motion: reduce) { .circle-tiles, .circle-tile__spin, .circle-tile__drift { animation: none; } }
-/* Narrow screens (the overlap starts below ~440px, and the desktop geometry has a
-   cliff at the 521px boundary, so this now runs to 640px): smaller center disc
-   and a one-line CTA so the button fits inside the disc, a wider orbit and
-   slightly smaller tiles so no tile photo or name label is covered by the disc
-   or button. Round 2 (Dec 10): round 1 only checked the static top tile — the
-   real worst case is the upper-diagonal angles (~232°/308°), where a label's
-   corner swings toward the disc (round-1 worst clearance was -19px at 320px).
-   Round-2 values were validated against a numeric model over ALL rotation
-   angles with drift at the extreme, viewports 300–520: label-to-disc clearance
-   +6px at 320, +14px at 340, +20px at 360, +28px at 390, +44px at 520. The
-   "Coffee mates" label is shortened to "Coffee" in Home.jsx (same as "Culture")
-   because it was the widest pill and caused side overflow. Drift is gentler
-   (±3px) and the caption gets a bigger top margin so bottom labels (Posh)
-   don't sit on it. Desktop untouched above 640px. */
+/* Narrow screens (runs to 640px; the desktop geometry has a cliff at the 521px
+   boundary). Round 3 (Dec 10) — structural, not arithmetic: rounds 1–2 "fixed"
+   the circle with clearance numbers (round 2 predicted +28px at 390px) and the
+   live phone check STILL failed (labels hidden, photos clipped, Posh on the
+   caption, tiles off the right edge), so the geometry model is no longer
+   trusted. What changed and why it cannot fail the same way:
+   - Stacking (see the base rules above): tiles above the disc, CTA above the
+     tiles. A label can overlap the disc and still be fully readable; the
+     button can never be covered by a label or photo at any rotation angle.
+   - The showcase was 94vw inside a .container that is 100% - 2.5rem wide, so
+     below ~600px it overflowed its parent and the whole circle sat shifted to
+     the right — that is what pushed tiles off the viewport edge. On narrow
+     screens the showcase is now min(560px, 100%) of the container, so it
+     always fits and the orbit stays centered on the viewport.
+   - Name pills are slightly smaller on narrow screens, so the widest pill
+     stays inside the viewport at the easternmost point of the rotation.
+   - The caption gets 2.5rem of top margin so the bottom tile's label clears
+     "Your people are in the circle" at every rotation angle (Posh at exact
+     bottom-center is the observed worst case).
+   Desktop untouched above 640px. The phone eyeball after the push is still the
+   real verification — see the branch notes. */
 @media (max-width: 640px) {
-  .circle-showcase { --r: min(200px, 38vw); }
+  .circle-showcase { width: min(560px, 100%); --r: min(200px, 38vw); }
   .circle-orbit--outer { inset: 10%; }
   .circle-tile__link { width: clamp(52px, 15vw, 92px); }
-  .circle-tile__name { line-height: 1.25; }
+  .circle-tile__name { line-height: 1.25; font-size: .68rem; padding: .12rem .4rem; }
   .circle-center { width: clamp(120px, 33vw, 180px); }
-  .circle-center .btn { font-size: .72rem; padding: .6rem .9rem; white-space: nowrap; }
-  .circle-cap { margin-top: 1.5rem; }
+  .circle-cta { font-size: .72rem; padding: .6rem .9rem; white-space: nowrap; }
+  .circle-cap { margin-top: 2.5rem; }
   @keyframes circle-drift { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
 }
 
