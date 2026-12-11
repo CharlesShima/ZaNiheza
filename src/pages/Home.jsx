@@ -163,7 +163,7 @@ export default function Home() {
               </span>
             </Link>
             <Link to="/feed" className="card product-card">
-              <img src="/media/community-foodies.jpg" alt="Travelers sharing a meal together" loading="lazy" />
+              <img src="/media/meetups-jennifer.jpg" alt="Jennifer, a traveler, relaxing outdoors at a meetup" loading="lazy" />
               <span className="product-card__body">
                 <span className="kicker">Meetups</span>
                 <h3>Meet your people.</h3>
@@ -172,7 +172,7 @@ export default function Home() {
               </span>
             </Link>
             <Link to="/hosts" className="card product-card">
-              <img src="/media/hosts-art.webp" alt="A local host showing travelers around" loading="lazy" />
+              <img src="/media/hosts-art.webp" className="product-card__img--top" alt="A local host showing travelers around" loading="lazy" />
               <span className="product-card__body">
                 <span className="kicker">Book a host</span>
                 <h3>A local, by the hour.</h3>

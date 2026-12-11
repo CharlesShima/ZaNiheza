@@ -1843,6 +1843,7 @@ a.stack-card--0 { cursor: pointer; }
 @media (max-width: 760px) { .product-grid { grid-template-columns: 1fr; } }
 .product-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; text-decoration: none; color: inherit; }
 .product-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+.product-card__img--top { object-position: top; }
 .product-card__body { display: grid; gap: .45rem; padding: 1.1rem 1.25rem 1.25rem; align-content: start; }
 .product-card__body .kicker { margin-bottom: 0; }
 .product-card__body h3 { margin: 0; color: var(--navy); font-size: 1.3rem; }
@@ -1888,6 +1889,22 @@ a.stack-card--0 { cursor: pointer; }
 @keyframes circle-spin-rev { from { transform: rotate(var(--a-neg)); } to { transform: rotate(calc(var(--a-neg) - 360deg)); } }
 @keyframes circle-drift { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
 @media (prefers-reduced-motion: reduce) { .circle-tiles, .circle-tile__spin, .circle-tile__drift { animation: none; } }
+/* Narrow screens (the overlap starts below ~440px): smaller center disc and a
+   one-line CTA so the button fits inside the disc, a wider orbit and slightly
+   smaller tiles so no tile photo or name label is covered by the disc or button.
+   At 390px: orbit 144px, tile 58px, disc 137px — the top tile's label clears the
+   disc by ~18px (13px even at the drift extreme) and the one-line button
+   (~130px) fits the disc, so the Nightlife label clears it too. The bottom
+   tiles' labels hang ~5px below the showcase box, so the caption gets a bigger
+   top margin on narrow screens. Desktop untouched. */
+@media (max-width: 520px) {
+  .circle-showcase { --r: min(200px, 37vw); }
+  .circle-orbit--outer { inset: 10%; }
+  .circle-tile__link { width: clamp(56px, 15vw, 92px); }
+  .circle-center { width: clamp(136px, 35vw, 200px); }
+  .circle-center .btn { font-size: .85rem; padding: .6rem .9rem; white-space: nowrap; }
+  .circle-cap { margin-top: .8rem; }
+}
 
 .month-card--center { max-width: 640px; margin-inline: auto; }
 
