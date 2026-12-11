@@ -49,6 +49,14 @@ export const getMyEventBooking = (eventId, userId) =>
     .in('status', ['going', 'requested', 'confirmed', 'paid']).maybeSingle());
 export const joinEvent = (eventId, people = 1, token = null) =>
   run(supabase.rpc('join_event', { p_event: eventId, p_people: people, p_token: token }));
+// Flutterwave — DESIGN ONLY (P0 live, Dec 11, 2026). Charles has not signed
+// up for Flutterwave yet, so there is no live checkout. This stub throws so
+// no code path can accidentally mark a booking paid. Real integration needs
+// Flutterwave keys, a server-side create/verify, and a webhook.
+export function startFlutterwaveCheckout() {
+  throw new Error('Not connected — design only');
+}
+
 export const requestTrip = (tripId, seats, note = null) =>
   run(supabase.rpc('request_trip', { p_trip: tripId, p_seats: seats, p_note: note }));
 export const cancelMyBooking = (bookingId) => run(supabase.rpc('cancel_my_booking', { p_booking: bookingId }));

@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { getMyFollowees, setFollow } from '../lib/api';
 
 // Follow a person (one account), whether they host, travel, or both
-export default function FollowButton({ userId, className = '', onChange }) {
+export default function FollowButton({ userId, className = '', onChange, label }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -26,7 +26,7 @@ export default function FollowButton({ userId, className = '', onChange }) {
   }
   return (
     <button type="button" className={`follow-btn ${on ? 'is-on' : ''} ${className}`} aria-pressed={on} onClick={toggle} disabled={busy}>
-      {on ? 'Following' : '+ Follow'}
+      {on ? 'Following' : (label || '+ Follow')}
     </button>
   );
 }

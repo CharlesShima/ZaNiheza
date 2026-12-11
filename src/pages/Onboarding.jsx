@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import PhotoField from '../components/PhotoField';
+import PlaceField from '../components/PlaceField';
 import { Pick } from '../components/Common';
 import { IconCamera, IconCup, IconFork, IconGem, IconHome, IconLandmark, IconMountain, IconPlane, IconSparkle, IconTicket, IconUser, IconUsers } from '../components/Icons';
 import { useAuth } from '../lib/auth';
@@ -10,7 +11,7 @@ import { joinGroups, requestAiMatches } from '../lib/api';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { groupsOf } from '../lib/categories';
 import { JOIN_AS_KEY } from '../components/JoinChooser';
-import { HOST_FORMATS, LANGUAGES, TOWNS } from '../lib/content';
+import { HOST_FORMATS, LANGUAGES, TRAVEL_STYLES } from '../lib/content';
 import { PROVINCES, findDistrict, isLaunchDistrict } from '../lib/rwanda';
 import AvatarPicker from '../components/AvatarPicker';
 
@@ -45,18 +46,25 @@ export default function Onboarding() {
     full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', avatar_illustration: profile?.avatar_illustration || '', photo_hash: null, phone: profile?.phone || '', home_city: '', country: '',
     province: '', district: '', area: '', languages: profile?.languages?.length ? profile.languages : ['English'],
     interests: [], towns: [], formats: [],
+    tagline: profile?.tagline || '', travel_style: profile?.travel_style || '', rwanda_from: profile?.rwanda_from || '', rwanda_to: profile?.rwanda_to || '',
   });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const host = role === 'host';
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
-  const toggleVibe = (k) => set('interests')(v.interests.includes(k) ? v.interests.filter((x) => x !== k) : [...v.interests, k]);
+  // Vibe is personal for matching, up to 3 (Dec 11 decision). Picking a vibe
+  // never auto-joins a community — communities are joined explicitly.
+  const toggleVibe = (k) => {
+    if (v.interests.includes(k)) set('interests')(v.interests.filter((x) => x !== k));
+    else if (v.interests.length < 3) set('interests')([...v.interests, k]);
+  };
 
   function next() {
     setErr('');
     if (step === 0 && !role) return;
     if (step === 1) {
       if (!v.full_name.trim()) { setErr('Please add your name.'); return; }
+      if (!v.tagline.trim()) { setErr('Add one line about you — it is how people meet you.'); return; }
       const phone = normalizePhone(v.phone);
       if (host && !phone) { setErr('Add your phone (WhatsApp) number. Hosts need one so we and your guests can reach you.'); return; }
       if (phone && !phoneLooksRight(phone)) { setErr('That phone number doesn’t look right. Include the country code, e.g. +250 788 123 456.'); return; }
@@ -68,13 +76,14 @@ export default function Onboarding() {
   }
 
   async function save() {
+    if (!v.interests.length) { setErr('Pick at least one vibe — it is how Ineza matches you.'); return; }
     if (host && !v.formats.length) { setErr('Choose at least one way you’d host.'); return; }
     if (busy) return; // a double tap can't send twice
     setBusy(true);
     // 1. Profile (the phone number is checked here: one account per number).
     //    A real photo wins over an illustrated avatar: the avatar is fallback-only,
     //    for members who prefer not to show a photo. Hosts always use a real photo.
-    const base = { full_name: v.full_name.trim(), avatar_url: v.avatar_url || null, avatar_illustration: !host && !v.avatar_url ? (v.avatar_illustration || null) : null, phone: normalizePhone(v.phone) || null, languages: v.languages, interests: v.interests };
+    const base = { full_name: v.full_name.trim(), avatar_url: v.avatar_url || null, avatar_illustration: !host && !v.avatar_url ? (v.avatar_illustration || null) : null, phone: normalizePhone(v.phone) || null, languages: v.languages, interests: v.interests, tagline: v.tagline.trim() || null, travel_style: v.travel_style || null, rwanda_from: v.rwanda_from || null, rwanda_to: v.rwanda_to || null };
     const profilePatch = host ? base : { ...base, home_city: v.home_city || null, country: v.country || null, towns: v.towns };
     const { error } = await supabase.from('profiles').update(profilePatch).eq('id', user.id);
     if (error) { setBusy(false); setErr(friendlyError(error)); return; }
@@ -157,6 +166,7 @@ export default function Onboarding() {
             <section className="card stack" style={{ maxWidth: 720 }}>
               <h1 style={{ fontSize: '2rem', margin: 0 }}>About you</h1>
               <PhotoField label="Your photo — recommended" value={v.avatar_url} onChange={(url, m) => setV((x) => ({ ...x, avatar_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
+              <p className="small muted" style={{ margin: 0 }}>Add your most amazing travel photo — the one that says who you are.</p>
               {host ? (
                 <p className="small muted" style={{ margin: 0 }}>Hosts use a real photo — it’s part of verification, and travelers meet you in person.</p>
               ) : (
@@ -168,9 +178,12 @@ export default function Onboarding() {
               )}
               <div className="form-grid">
                 <label>Your name<input value={v.full_name} onChange={(e) => set('full_name')(e.target.value)} autoComplete="name" /></label>
+                <label>One line about you <span className="hint">(required — {v.tagline.length}/90)</span>
+                  <input maxLength={90} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. Market hunter, coffee first, always up for a sunrise walk." />
+                </label>
                 <label>Phone (WhatsApp) {host ? '' : <span className="hint">(optional)</span>}
                   <input type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={(e) => set('phone')(e.target.value)} onBlur={() => set('phone')(normalizePhone(v.phone))} />
-                  <span className="hint">Private: never shown on your profile.{host ? ' Hosts need one so we and your guests can reach you.' : ''}</span>
+                  <span className="hint">Private: never shown on your profile. So your host can reach you on WhatsApp.{host ? ' Hosts need one so we and your guests can reach you.' : ''}</span>
                 </label>
                 {!host && <label>Home city<input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>}
                 {!host && <label>Country<input value={v.country} placeholder="e.g. Nigeria" onChange={(e) => set('country')(e.target.value)} autoComplete="country-name" /></label>}
@@ -204,7 +217,7 @@ export default function Onboarding() {
             <section className="card stack" style={{ maxWidth: 720 }}>
               <div>
                 <h1 style={{ fontSize: '2rem', margin: 0 }}>Your vibe</h1>
-                <p className="muted" style={{ margin: '.3rem 0 0' }}>Tap all that fit. This is how people find you.</p>
+                <p className="muted" style={{ margin: '.3rem 0 0' }}>Tap up to 3 that fit. This is how people find you. Picking a vibe never joins a community — you join those yourself.</p>
               </div>
               <div className="vibe-tiles" role="group" aria-label="Your vibe">
                 {VIBE_TILES.map(([key, label, icon]) => (
@@ -213,7 +226,25 @@ export default function Onboarding() {
               </div>
               {host
                 ? <Pick legend="How you’d host" options={HOST_FORMATS} value={v.formats} onChange={set('formats')} />
-                : <Pick legend="Towns you’d love to see" options={TOWNS} value={v.towns} onChange={set('towns')} />}
+                : (
+                  <>
+                    <PlaceField label="Towns you’d love to see" value={v.towns} onChange={set('towns')} placeholder="Type a town or city…" />
+                    <div className="form-grid">
+                      <label>Travel style <span className="hint">(optional)</span>
+                        <select value={v.travel_style} onChange={(e) => set('travel_style')(e.target.value)}>
+                          <option value="">Choose a travel style</option>
+                          {TRAVEL_STYLES.map((s) => <option key={s}>{s}</option>)}
+                        </select>
+                      </label>
+                      <span />
+                    </div>
+                    <div className="form-grid">
+                      <label>Arriving in Rwanda <span className="hint">(optional)</span><input type="date" value={v.rwanda_from} onChange={(e) => set('rwanda_from')(e.target.value)} /></label>
+                      <label>Leaving Rwanda <span className="hint">(optional)</span><input type="date" value={v.rwanda_to} min={v.rwanda_from || undefined} onChange={(e) => set('rwanda_to')(e.target.value)} /></label>
+                    </div>
+                    <p className="small muted" style={{ margin: 0 }}>Rwanda is live now — Uganda and Kenya are coming soon. Dates never block signup.</p>
+                  </>
+                )}
             </section>
           )}
 
@@ -222,6 +253,19 @@ export default function Onboarding() {
               <span className="onboard-check"><Check /></span>
               <h1>{host ? 'Application sent!' : 'You’re in!'}</h1>
               <p className="lead">{host ? 'Next, get verified online: your profile, your ID and the safety pledge. Your host dashboard walks you through it.' : 'Your matched Trips and hosts are ready in your dashboard.'}</p>
+              {!host && (
+                <div className="card" style={{ maxWidth: 720, textAlign: 'left', width: '100%' }}>
+                  <strong>Your first plan</strong>
+                  <p className="small muted" style={{ margin: '.4rem 0 0' }}>
+                    Vibe: {v.interests.join(', ') || '—'} · Towns: {v.towns.join(', ') || '—'}
+                    {v.rwanda_from ? ` · In Rwanda ${v.rwanda_from}${v.rwanda_to ? ` – ${v.rwanda_to}` : ''}` : ''}
+                  </p>
+                  <p className="small" style={{ margin: '.6rem 0 0' }}>
+                    <Link to="/people">People in Kigali this week</Link> · <Link to="/feed">Plans you can join</Link> · <Link to="/communities">Communities</Link>
+                  </p>
+                  <p className="small muted" style={{ margin: '.4rem 0 0' }}>Your first AI match is built from your vibe, towns, and dates.</p>
+                </div>
+              )}
               <button type="button" className="btn btn--amber btn--big" onClick={async () => { await refresh(); navigate(host ? '/host?tab=verification' : '/me', { replace: true }); }}>{host ? 'Get verified' : 'See my matches'}</button>
             </section>
           )}

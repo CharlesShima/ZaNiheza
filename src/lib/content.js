@@ -46,6 +46,11 @@ export const THEMES = {
 export const TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
 export const INTERESTS = ['Food', 'Coffee', 'Hiking', 'Walking', 'Biking', 'Photography & content', 'History', 'Culture', 'Music', 'Nature', 'Language exchange', 'Posh'];
 export const LANGUAGES = ['English', 'French', 'Kinyarwanda', 'Swahili', 'Arabic', 'Amharic', 'Yoruba', 'Igbo', 'Hausa', 'Somali', 'Portuguese', 'German', 'Spanish', 'Other'];
+
+// Cancellation rule — DESIGN PLACEHOLDER, NOT confirmed (P0 live, Dec 11, 2026).
+// Do not present it as the live rule until Charles confirms it. The checkout
+// UI shows it labeled as a design proposal until then.
+export const CANCELLATION_PLACEHOLDER = 'Free cancellation until 48 hours before the Trip starts, full refund to your original payment method. Inside 48 hours, no refund — your seat was held for you.';
 export const HOST_TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
 // Online verification: no call or meeting needed. Step 2 and 4 are worked out by the database.
 // Order: profile, then ID, then the live selfie check, then the safety pledge LAST.

@@ -118,11 +118,14 @@ sup { font-size: .45em; vertical-align: super; font-weight: 500; }
 }
 
 /* ===== Hero ===== */
-.hero { position: relative; min-height: min(calc(100svh - 70px), 860px); display: flex; align-items: flex-end; color: #fff; overflow: hidden; background: var(--navy-deep); }
-.hero picture, .hero .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hero .hero-bg { object-fit: cover; }
-.hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2, 28, 58, .25) 0%, rgba(2, 28, 58, 0) 28%, rgba(2, 28, 58, .3) 55%, rgba(2, 20, 42, .92) 100%); }
-.hero-inner { position: relative; z-index: 2; width: min(100% - 2.5rem, var(--container)); margin-inline: auto; padding: 5rem 0 2rem; }
+/* P0 live (Dec 11): two-column hero — text left, animated community ring
+   right. No background picture: the ring is the visual. Tech-first: the
+   platform (ring, Ineza matching, communities, people) leads, not trips. */
+.hero { position: relative; color: #fff; overflow: hidden; background: var(--navy-deep); }
+.hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; grid-template-areas: "copy ring" "faces ring"; gap: .5rem 2.5rem; align-items: center; width: min(100% - 2.5rem, var(--container)); margin-inline: auto; padding: clamp(2.5rem, 6vw, 4.5rem) 0; }
+.hero-copy { grid-area: copy; }
+.hero-ring { grid-area: ring; }
+.hero-faces-block { grid-area: faces; }
 .badge-pill { display: inline-flex; align-items: center; gap: .5rem; background: #fff; color: var(--navy); border-radius: 999px; padding: .4rem .85rem; font-weight: 700; font-size: .88rem; margin-bottom: 1.1rem; }
 .badge-pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
 .hero h1 { color: #fff; max-width: 15ch; margin-bottom: .35em; }
@@ -133,7 +136,42 @@ sup { font-size: .45em; vertical-align: super; font-weight: 500; }
 .hero-stats div { display: flex; align-items: baseline; gap: .45rem; }
 .hero-stats strong { font: 800 1.7rem/1 var(--font-display); color: var(--amber); }
 .hero-stats span { font-weight: 600; color: rgba(255, 255, 255, .92); }
-@media (max-width: 600px) { .hero-ctas .btn { flex: 1 1 100%; } .hero-inner { padding-top: 10rem; } }
+@media (max-width: 600px) { .hero-ctas .btn { flex: 1 1 100%; } }
+
+/* Hero ring (P0 live, Dec 11): the seven communities orbit in the hero,
+   bigger and animated — the hero visual, replacing the background picture.
+   No center button, no connecting lines. The ring turns once every 40s;
+   each tile counter-rotates so its label stays upright. A spotlight travels
+   around the ring: each tile in turn zooms forward with a halo in its own
+   color, then settles as the next one comes forth. Hover/focus pauses it. */
+.hero-ring { position: relative; width: min(520px, 100%); aspect-ratio: 1; margin: 0 auto; --r: min(198px, 36vw); }
+.hero-ring__tiles { position: absolute; inset: 0; animation: hero-ring-spin 40s linear infinite; }
+.hero-ring__tile { position: absolute; top: 50%; left: 50%; transform: rotate(var(--a)) translate(var(--r)) translate(-50%, -50%); }
+.hero-ring__spin { display: block; animation: hero-ring-spin-rev 40s linear infinite; }
+.hero-ring__spot { display: block; animation: hero-ring-spot 21s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -3s); }
+.hero-ring__link { display: block; width: clamp(88px, 12vw, 124px); text-decoration: none; color: inherit; }
+.hero-ring__photo { position: relative; display: block; border-radius: 50%; border: 3px solid; animation: hero-ring-halo 21s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -3s); }
+.hero-ring__photo img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; display: block; }
+.hero-ring__icon { position: absolute; top: -2px; right: -2px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+.hero-ring__icon svg { width: 16px; height: 16px; }
+.hero-ring__name { display: block; margin-top: .35rem; text-align: center; font-size: .72rem; font-weight: 700; color: var(--ink); background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: .15rem .5rem; white-space: nowrap; }
+@keyframes hero-ring-spin { to { transform: rotate(360deg); } }
+@keyframes hero-ring-spin-rev { from { transform: rotate(var(--a-neg)); } to { transform: rotate(calc(var(--a-neg) - 360deg)); } }
+@keyframes hero-ring-spot { 0%, 100% { transform: scale(1); } 5% { transform: scale(1.27); } 14% { transform: scale(1.27); } 19% { transform: scale(1); } }
+@keyframes hero-ring-halo { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 5% { box-shadow: 0 0 0 4px var(--accent), 0 0 26px var(--accent); } 14% { box-shadow: 0 0 0 4px var(--accent), 0 0 26px var(--accent); } 19% { box-shadow: 0 0 0 0 transparent; } }
+.hero-ring:hover .hero-ring__tiles, .hero-ring:hover .hero-ring__spin, .hero-ring:hover .hero-ring__spot, .hero-ring:hover .hero-ring__photo,
+.hero-ring:focus-within .hero-ring__tiles, .hero-ring:focus-within .hero-ring__spin, .hero-ring:focus-within .hero-ring__spot, .hero-ring:focus-within .hero-ring__photo { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .hero-ring__tiles, .hero-ring__spin, .hero-ring__spot, .hero-ring__photo { animation: none; } }
+@media (max-width: 760px) {
+  .hero-grid { grid-template-columns: 1fr; grid-template-areas: "copy" "ring" "faces"; gap: 1.5rem; }
+  .hero-copy { text-align: center; }
+  .hero-ctas { justify-content: center; }
+  .hero-faces { justify-content: center; }
+  .hero-faces-block { text-align: center; }
+  .hero-ring { --r: min(198px, 36vw); }
+  .hero-ring__link { position: relative; width: clamp(52px, 15vw, 92px); }
+  .hero-ring__name { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); margin-top: 0; line-height: 1.25; font-size: .6rem; padding: .12rem .3rem; }
+}
 
 /* ===== Cards & grids ===== */
 .card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(1.25rem, 3vw, 1.75rem); box-shadow: var(--shadow); min-width: 0; }
@@ -170,6 +208,14 @@ sup { font-size: .45em; vertical-align: super; font-weight: 500; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .75rem; border-radius: 999px; background: var(--sand); font-size: .86rem; font-weight: 600; color: var(--ink); border: 1px solid var(--line); }
 .chip b { color: var(--amber-ink); }
+.chip button { border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; padding: 0; line-height: 1; }
+
+/* Place autocomplete (Photon, P0 live Dec 11) */
+.place-field { display: grid; gap: .35rem; }
+.place-field input { width: 100%; }
+.place-sugs { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--white); }
+.place-sugs button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: .6rem .8rem; font: inherit; color: inherit; cursor: pointer; }
+.place-sugs button:hover { background: var(--sand); }
 .empty { border: 2px dashed var(--line); border-radius: var(--radius-sm); padding: 1.5rem; text-align: center; color: var(--muted); background: rgba(255, 255, 255, .6); }
 .empty strong { display: block; color: var(--navy); font-family: var(--font-display); font-size: 1.15rem; margin-bottom: .25rem; }
 .wa-box { background: var(--navy); color: #d6e0ee; border-radius: var(--radius); padding: 1.5rem; display: grid; gap: .8rem; }
@@ -288,6 +334,20 @@ legend { font-weight: 600; margin-bottom: .45rem; padding: 0; }
 .total-row b { font: 800 1.4rem var(--font-display); color: var(--navy); }
 .secure { font-size: .88rem; color: var(--muted); text-align: center; margin: 0; }
 
+/* Checkout design UI (P0 live, Dec 11): itemized total + payment-method sheet.
+   No real payment is wired — Flutterwave is not signed up yet. */
+.book-total { display: grid; }
+.book-total .total-row { border-top: 0; border-bottom: 0; padding: .3rem 0; font-weight: 600; }
+.book-total .total-row b { font-size: 1.05rem; }
+.book-total .total-row--grand { border-top: 1px solid var(--line); padding-top: .6rem; margin-top: .3rem; font-weight: 800; }
+.book-total .total-row--grand b { font-size: 1.4rem; }
+.checkout__demo { margin: 0; background: var(--amber-soft); color: #8a5300; font-weight: 700; font-size: .9rem; border-radius: 12px; padding: .6rem .9rem; }
+.checkout__methods { display: grid; gap: .6rem; }
+.checkout__method { display: flex; gap: .7rem; align-items: flex-start; border: 2px solid var(--line); border-radius: 14px; padding: .8rem 1rem; cursor: pointer; font: inherit; color: inherit; }
+.checkout__method.is-on { border-color: var(--navy); background: var(--cream); }
+.checkout__method input { margin-top: .2rem; accent-color: var(--navy); }
+.checkout__method strong { color: var(--navy); }
+
 /* Detail pages */
 .page-head { background: var(--sand); padding: clamp(2.5rem, 6vw, 4rem) 0 clamp(2rem, 4vw, 3rem); }
 .page-head p { color: var(--muted); font-size: 1.15rem; max-width: 60ch; margin: 0; }
@@ -351,10 +411,6 @@ legend { font-weight: 600; margin-bottom: .45rem; padding: 0; }
 .formats span { color: #c6d2e3; font-size: .93rem; }
 
 .theme-tag { font-size: .8rem; font-weight: 700; color: var(--amber-ink); text-transform: uppercase; letter-spacing: .05em; }
-@media (max-width: 760px) {
-  .hero::after { background: linear-gradient(180deg, rgba(2, 28, 58, .2) 0%, rgba(2, 28, 58, .15) 20%, rgba(2, 20, 42, .78) 45%, rgba(2, 20, 42, .95) 100%); }
-  .hero-inner { padding-top: 14rem; }
-}
 .seat-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .seat-picker--sm button { width: 44px; height: 44px; }
 .seat-picker--sm output { font-size: 1.3rem; }
@@ -1844,6 +1900,10 @@ a.stack-card--0 { cursor: pointer; }
 .hero-faces__cap { margin: .7rem 0 0; font-size: .88rem; color: rgba(255, 255, 255, .85); }
 
 .product-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+/* Product links off (P0 live, Dec 11): the "Find your trip / people / host"
+   lines are hidden until those pages are ready — flip data-product-links
+   to "on" on .product-grid to bring them back. */
+.product-grid[data-product-links="off"] .link-arrow { display: none; }
 @media (max-width: 760px) { .product-grid { grid-template-columns: 1fr; } }
 .product-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; text-decoration: none; color: inherit; }
 .product-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
@@ -1874,13 +1934,39 @@ a.stack-card--0 { cursor: pointer; }
 @keyframes ineza-glow { from { box-shadow: 0 0 0 4px rgba(254, 172, 44, .18), 0 0 12px rgba(254, 172, 44, .25); } to { box-shadow: 0 0 0 4px rgba(254, 172, 44, .3), 0 0 28px rgba(254, 172, 44, .45); } }
 @media (prefers-reduced-motion: reduce) { .ineza-avatar { animation: none; } }
 
-.ineza-demo { display: grid; gap: .8rem; }
-.ineza-demo > p { text-align: center; }
-.ineza-demo__sample { justify-self: center; display: inline-block; font-size: .75rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--navy-deep); background: var(--amber); border-radius: 999px; padding: .3rem .75rem; }
-.ineza-demo__card { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; width: 100%; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.25rem; box-shadow: var(--shadow); color: inherit; text-decoration: none; }
-.ineza-demo__who { display: grid; gap: .1rem; flex: 1; min-width: 140px; text-align: left; }
-.ineza-demo__who strong { font-size: 1.1rem; color: var(--navy); }
-.ineza-demo__card > .small { flex-basis: 100%; margin: 0; }
+/* Ineza showcase (P0 live, Dec 11): navy section, copy left with the 7 vibe
+   pills, the sample match card right. The card is a labeled sample — live AI
+   matching needs trips to match and the ai-match function switched on. */
+.ai-showcase__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; align-items: center; }
+.ai-showcase__copy .ineza-avatar { margin-inline: 0; }
+.ai-showcase__copy .ineza-label { margin: 0 0 .6rem; font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--amber); }
+.ai-showcase__copy > p { color: #c6d2e3; }
+.ai-showcase__vibes { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1.25rem; }
+.ai-vibe { display: inline-flex; padding: .35rem .8rem; border-radius: 999px; font-size: .85rem; font-weight: 700; }
+.match-card { background: var(--white); color: var(--ink); border-radius: var(--radius); padding: 1.4rem 1.5rem; box-shadow: var(--shadow); display: grid; gap: 1.1rem; }
+.match-card__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.match-card__title { font-weight: 800; color: var(--navy); display: inline-flex; gap: .4rem; align-items: center; }
+.match-card__score { background: #e6f4ea; color: #1e7d32; font-weight: 800; border-radius: 999px; padding: .3rem .8rem; font-size: .85rem; white-space: nowrap; }
+.match-card__pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: .75rem; align-items: center; }
+.match-person { display: grid; gap: .15rem; justify-items: center; text-align: center; min-width: 0; }
+.match-person b { color: var(--navy); font-size: 1.05rem; }
+.match-person > span:last-child { font-size: .85rem; color: var(--muted); white-space: nowrap; }
+.match-person__photo { width: 88px; height: 88px; border-radius: 50%; display: block; overflow: hidden; text-decoration: none; }
+.match-person__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.match-person__photo--you { background: var(--navy); color: rgba(255, 255, 255, .75); display: grid; place-items: center; font-weight: 700; }
+.match-card__connector { display: grid; gap: .35rem; justify-items: center; color: var(--amber-ink); font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-align: center; max-width: 110px; }
+.match-card__connector i { display: block; width: 100%; border-top: 2px dashed var(--amber); }
+.match-card__loves p { margin: 0 0 .45rem; font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.match-card__trip { background: var(--sand); border-radius: 12px; padding: .9rem 1rem; display: grid; gap: .25rem; }
+.match-card__trip p { margin: 0; }
+.match-card__trip strong { color: var(--navy); }
+.match-card__actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.match-card__actions .btn, .match-card__actions .follow-btn { flex: 1 1 auto; }
+.match-card__foot { margin: 0; font-size: .85rem; color: var(--muted); text-align: center; }
+@media (max-width: 760px) {
+  .ai-showcase__grid { grid-template-columns: 1fr; gap: 1.75rem; }
+  .match-person__photo { width: 72px; height: 72px; }
+}
 
 /* Communities circle: seven tiles orbit the centered Find your vibe button.
    No rings, no center disc (removed Dec 11, round 7 — the lines made any
