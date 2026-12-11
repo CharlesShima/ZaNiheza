@@ -199,7 +199,7 @@ export default function Home() {
             <div className="circle-tiles">
               {CATEGORIES.map((cat, i) => {
                 const angle = -90 + (i * 360) / CATEGORIES.length;
-                const label = cat.label === 'Cultural enthusiasts' ? 'Culture' : cat.label;
+                const label = cat.label === 'Cultural enthusiasts' ? 'Culture' : cat.label === 'Coffee mates' ? 'Coffee' : cat.label;
                 return (
                   <span key={cat.key} className="circle-tile" style={{ '--a': `${angle}deg`, '--a-neg': `${-angle}deg` }}>
                     <span className="circle-tile__spin">
