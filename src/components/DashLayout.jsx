@@ -58,7 +58,7 @@ export default function DashLayout({ role, kicker, subtitle, items, current, onS
         </nav>
         <div className="dash-main">
           {back && <button type="button" className="dash-back" onClick={() => select(back)}><span aria-hidden="true">‹</span> Back</button>}
-          {onHub && (
+          {onHub && menuItems.length > 0 && (
             <nav className={`dash-menu${menuOnPhonesOnly ? ' dash-menu--phones' : ''}`} aria-label="Everything in your dashboard">
               {menuItems.map((i) => (i.to
                 ? <Link key={i.key} to={i.to}>{i.icon}<span>{i.label}</span><Chev /></Link>

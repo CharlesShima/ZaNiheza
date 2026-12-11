@@ -431,6 +431,29 @@ export async function getFollowers(userId) {
   return { people, hidden: rows.length - people.length };
 }
 
+// ---------- Following: who this person follows (public profiles only, newest first) ----------
+export async function getFollowing(userId) {
+  if (!isConfigured || !userId) return { people: [], hidden: 0 };
+  const rows = await run(supabase.from('follows').select('followee_id, created_at').eq('follower_id', userId).order('created_at', { ascending: false }));
+  if (!rows.length) return { people: [], hidden: 0 };
+  const ids = rows.map((r) => r.followee_id);
+  const [members, hosts, illus] = await Promise.all([
+    run(supabase.from('public_members').select('id, slug, first_name, avatar_url, home_city, country').in('id', ids)).catch(() => []),
+    run(supabase.from('hosts').select('user_id, slug, name, photo_url, town').eq('status', 'approved').in('user_id', ids)).catch(() => []),
+    getIllustrations(ids),
+  ]);
+  const illusById = Object.fromEntries((illus || []).map((x) => [x.id, x.avatar_illustration]));
+  const m = Object.fromEntries(members.map((x) => [x.id, { ...x, avatar_illustration: illusById[x.id] || null }]));
+  const h = Object.fromEntries(hosts.map((x) => [x.user_id, x]));
+  const people = rows.map((r) => {
+    const host = h[r.followee_id]; const mem = m[r.followee_id];
+    if (host) return { id: r.followee_id, name: host.name, photo: host.photo_url, place: host.town, href: `/hosts/${host.slug}`, host: true };
+    if (mem) return { id: r.followee_id, name: mem.first_name, photo: mem.avatar_url, illustration: mem.avatar_illustration || null, place: [mem.home_city, mem.country].filter(Boolean).join(', '), href: mem.slug ? `/travelers/${mem.slug}` : null };
+    return null;
+  }).filter(Boolean);
+  return { people, hidden: rows.length - people.length };
+}
+
 // ---------- Posts: likes, comments, reposts ----------
 export async function getPostCounts(postIds) {
   if (!isConfigured || !postIds?.length) return {};
