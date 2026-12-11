@@ -1949,8 +1949,13 @@ a.stack-card--0 { cursor: pointer; }
    dashed ring. Pull the orbit in (38vw -> 30vw) so the photos float inside,
    in the band between the outer dashed ring and the inner dashed ring, clear
    of both lines and closer to the outer one. Phones only; desktop untouched. */
+/* Round 8 (Dec 11) — Charles: the Find your vibe button must sit clearly in
+   the middle, not touching the tile circle. Rings and disc are gone (round 7),
+   so the orbit is now about space around the button: widen it (30vw -> 36vw)
+   so the photos orbit further out and the button has a clear ring of space
+   around it. Phones only; desktop untouched. */
 @media (max-width: 640px) {
-  .circle-showcase { width: min(560px, 100%); --r: min(200px, 30vw); }
+  .circle-showcase { width: min(560px, 100%); --r: min(200px, 36vw); }
   .circle-tile__link { position: relative; width: clamp(52px, 15vw, 92px); }
   .circle-tile__name { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); margin-top: 0; line-height: 1.25; font-size: .6rem; padding: .12rem .3rem; }
   .circle-cta { font-size: .65rem; padding: .5rem .65rem; white-space: nowrap; border-radius: 10px; }
