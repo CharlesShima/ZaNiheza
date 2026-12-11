@@ -4,10 +4,10 @@ import Seo from '../components/Seo';
 import PhotoField from '../components/PhotoField';
 import GalleryField from '../components/GalleryField';
 import DashLayout from '../components/DashLayout';
-import { FollowersList } from '../components/Followers';
+import { FollowersList, FollowingList } from '../components/Followers';
 import { AlbumsEditor } from '../components/Albums';
 import Onboarding from './Onboarding';
-import { IconHome, IconSparkle, IconTicket, IconUser } from '../components/Icons';
+import { IconFeed, IconHome, IconPlane, IconSparkle, IconTicket, IconUser, IconUsers } from '../components/Icons';
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
 import AvatarPicker from '../components/AvatarPicker';
 import { useAuth } from '../lib/auth';
@@ -15,7 +15,7 @@ import { setMode } from '../lib/mode';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { supabase, uploadImage } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
-import { cancelMyBooking, getAiMatches, getChatLink, getHosts, getMyBookings, getMyReviews, getTrips, requestAiMatches } from '../lib/api';
+import { cancelMyBooking, getAiMatches, getChatLink, getFollowCounts, getHosts, getMyBookings, getMyReviews, getTrips, getUnreadCount, getUnreadMessages, requestAiMatches } from '../lib/api';
 import { bestTripMatches } from '../lib/match';
 import { hostPlace } from '../lib/rwanda';
 import { INTERESTS, LANGUAGES, TOWNS, TRAVEL_STYLES } from '../lib/content';
@@ -219,102 +219,133 @@ const PROFILE_PARTS = [
 ];
 const filled = (v) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
 
-function Overview({ matches, bookings, go, hostMatches, ai }) {
+// Dashboard hub: profile card on top, then five collapsible sections.
+// "Become a host in Rwanda" is gone on purpose — the switch to hosting lives
+// in the dashboard header. Every other menu item maps to exactly one section.
+const GOING_TO_COUNTRIES = ['Rwanda', 'Kenya', 'Ghana', 'Nigeria', 'South Africa', 'Ivory Coast', 'Morocco'];
+const GOING_TO_KEY = 'zn-going-to-v1';
+function readGoingTo() {
+  try { const v = JSON.parse(localStorage.getItem(GOING_TO_KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}
+const DASH_SECTIONS_KEY = 'zn-dash-sections-v1';
+function readDashSections() {
+  try { const v = JSON.parse(localStorage.getItem(DASH_SECTIONS_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; }
+}
+
+function DashRow({ title, sub, badge, to, onClick }) {
+  const inner = (
+    <>
+      <span className="dash-item__text"><b>{title}</b>{sub && <span>{sub}</span>}</span>
+      {badge ? <span className="dash-badge">{badge}</span> : null}
+      <span className="dash-item__chev" aria-hidden="true">›</span>
+    </>
+  );
+  if (to) return <Link to={to} className="dash-item">{inner}</Link>;
+  return <button type="button" className="dash-item" onClick={onClick}>{inner}</button>;
+}
+
+function DashSection({ icon, title, badge, open, onToggle, children }) {
+  return (
+    <section className={`dash-sec${open ? ' is-open' : ''}`}>
+      <button type="button" className="dash-sec__head" aria-expanded={open} onClick={onToggle}>
+        <span className="dash-sec__icon">{icon}</span>
+        <span className="dash-sec__title">{title}</span>
+        {badge ? <span className="dash-badge">{badge}</span> : null}
+        <span className="dash-sec__chev" aria-hidden="true">›</span>
+      </button>
+      {open && <div className="dash-sec__body">{children}</div>}
+    </section>
+  );
+}
+
+// Going To: an optional destination + dates picker inside Upcoming trips.
+// Stored on this device only (localStorage) — there is no profile field for it
+// yet, so it does not feed the matcher. Picking nothing is always fine.
+function GoingTo() {
+  const [sel, setSel] = useState(readGoingTo);
+  const save = (next) => { setSel(next); try { localStorage.setItem(GOING_TO_KEY, JSON.stringify(next)); } catch { /* private mode */ } };
+  const pick = (country) => save(sel.country === country ? { ...sel, country: null } : { ...sel, country });
+  const setDates = (from, to) => save({ ...sel, from, to });
+  return (
+    <div className="goingto">
+      <h3 style={{ margin: '0 0 .25rem' }}>Going To <span className="hint">(optional — pick a destination)</span></h3>
+      <div className="goingto__chips">
+        {GOING_TO_COUNTRIES.map((c) => (
+          <button key={c} type="button" aria-pressed={sel.country === c} className={sel.country === c ? 'is-on' : ''} onClick={() => pick(c)}>{c}</button>
+        ))}
+      </div>
+      <div className="goingto__dates">
+        <label>From<input type="date" value={sel.from || ''} onChange={(e) => setDates(e.target.value, sel.to || '')} /></label>
+        <label>To<input type="date" value={sel.to || ''} min={sel.from || undefined} onChange={(e) => setDates(sel.from || '', e.target.value)} /></label>
+      </div>
+      {sel.country === 'Rwanda' && <p className="small" style={{ margin: '.4rem 0 0' }}>Rwanda · local hosts available</p>}
+      {sel.country && sel.country !== 'Rwanda' && <p className="small" style={{ margin: '.4rem 0 0' }}>Hosts coming soon — for now, local hosts are in Rwanda.</p>}
+      <p className="small muted" style={{ margin: '.4rem 0 0' }}>Pick nothing and your dashboard is still complete — this only helps us match you with local hosts and travelers there.</p>
+    </div>
+  );
+}
+
+function ProfileCard({ go }) {
   const { profile } = useAuth();
   const missing = PROFILE_PARTS.filter(([k]) => !filled(profile?.[k])).map(([, l]) => l);
   const pct = Math.round(((PROFILE_PARTS.length - missing.length) / PROFILE_PARTS.length) * 100);
+  return (
+    <div className="card">
+      <h2 style={{ fontSize: '1.3rem' }}>Your profile</h2>
+      <div style={{ display: 'flex', gap: '.7rem', alignItems: 'center', margin: '.6rem 0' }}>
+        {profile?.avatar_url ? (
+          <img src={profile.avatar_url} alt="" style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover' }} />
+        ) : (
+          <span style={{ width: 48, height: 48, borderRadius: '50%', background: '#032F60', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: '1.2rem' }}>{(profile?.full_name || '?').trim().charAt(0).toUpperCase()}</span>
+        )}
+        <div style={{ minWidth: 0 }}>
+          <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile?.full_name || 'Your name'}</strong>
+          <span className="small muted">{[profile?.home_city, profile?.country].filter(Boolean).join(', ') || 'Add your home city'}</span>
+        </div>
+      </div>
+      {(profile?.interests || []).length > 0 ? (
+        <div className="chips" style={{ margin: '0 0 .6rem' }}>{profile.interests.slice(0, 4).map((x) => <span key={x} className="chip">{x}</span>)}</div>
+      ) : (
+        <p className="small muted" style={{ margin: '0 0 .6rem' }}>No interests picked yet.</p>
+      )}
+      <div className="progress" aria-label={`Profile ${pct}% complete`}><i style={{ width: `${pct}%` }} /></div>
+      <p className="small" style={{ margin: '.6rem 0' }}>{pct === 100 ? 'Complete — this is what people see on your page.' : `${pct}% complete. People see your page as it is — add the missing pieces so it shows who you are.`}</p>
+      {pct < 100 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', margin: '.4rem 0 .6rem' }}>
+          {missing.slice(0, 4).map((label) => (
+            <button key={label} type="button" className="btn btn--outline btn--small" style={{ justifyContent: 'flex-start' }} onClick={() => go('profile')}>+ Add your {label}</button>
+          ))}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <button className="btn btn--outline btn--small" onClick={() => go('profile')}>Edit my profile</button>
+        {profile?.slug && <Link className="btn btn--text btn--small" to={`/travelers/${profile.slug}`}>See my public profile</Link>}
+      </div>
+    </div>
+  );
+}
+
+function UpcomingTrip({ bookings, go }) {
   const next = (bookings || []).filter((b) => b.status === 'paid' && b.trip?.starts_at && new Date(b.trip.starts_at) > new Date())
     .sort((a, b) => new Date(a.trip.starts_at) - new Date(b.trip.starts_at))[0];
   return (
-    <div className="stack" style={{ gap: '1.5rem' }}>
-      <div className="dash-grid">
-        <div className="card">
-          <h2 style={{ fontSize: '1.3rem' }}>Your next Trip</h2>
-          {next ? (
-            <>
-              <p style={{ margin: 0 }}><strong>{next.trip.title}</strong><br /><span className="small">{next.trip.town}, {formatDate(next.trip.starts_at)}. {next.seats} seat{next.seats > 1 ? 's' : ''}.</span></p>
-              <button className="btn btn--navy btn--small" style={{ marginTop: '.8rem' }} onClick={() => go('bookings')}>Trip details and chat</button>
-            </>
-          ) : (
-            <><p className="muted">No Trip booked yet.</p><Link className="btn btn--amber btn--small" to="/trips">Browse Trips</Link></>
-          )}
-        </div>
-        <div className="card">
-          <h2 style={{ fontSize: '1.3rem' }}>Your profile</h2>
-          <div style={{ display: 'flex', gap: '.7rem', alignItems: 'center', margin: '.6rem 0' }}>
-            {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt="" style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover' }} />
-            ) : (
-              <span style={{ width: 48, height: 48, borderRadius: '50%', background: '#032F60', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: '1.2rem' }}>{(profile?.full_name || '?').trim().charAt(0).toUpperCase()}</span>
-            )}
-            <div style={{ minWidth: 0 }}>
-              <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile?.full_name || 'Your name'}</strong>
-              <span className="small muted">{[profile?.home_city, profile?.country].filter(Boolean).join(', ') || 'Add your home city'}</span>
-            </div>
-          </div>
-          {(profile?.interests || []).length > 0 ? (
-            <div className="chips" style={{ margin: '0 0 .6rem' }}>{profile.interests.slice(0, 4).map((x) => <span key={x} className="chip">{x}</span>)}</div>
-          ) : (
-            <p className="small muted" style={{ margin: '0 0 .6rem' }}>No interests picked yet.</p>
-          )}
-          <div className="progress" aria-label={`Profile ${pct}% complete`}><i style={{ width: `${pct}%` }} /></div>
-          <p className="small" style={{ margin: '.6rem 0' }}>{pct === 100 ? 'Complete — this is what people see on your page.' : `${pct}% complete. People see your page as it is — add the missing pieces so it shows who you are.`}</p>
-          {pct < 100 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', margin: '.4rem 0 .6rem' }}>
-              {missing.slice(0, 4).map((label) => (
-                <button key={label} type="button" className="btn btn--outline btn--small" style={{ justifyContent: 'flex-start' }} onClick={() => go('profile')}>+ Add your {label}</button>
-              ))}
-            </div>
-          )}
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <button className="btn btn--outline btn--small" onClick={() => go('profile')}>Edit my profile</button>
-            {profile?.slug && <Link className="btn btn--text btn--small" to={`/travelers/${profile.slug}`}>See my public profile</Link>}
-          </div>
-        </div>
-        <div className="card">
-          <h2 style={{ fontSize: '1.3rem' }}>People</h2>
-          <p className="muted">Meet members, follow hosts, and see what’s on in the Feed.</p>
-          <Link className="btn btn--outline btn--small" to="/people">See the people</Link>
-        </div>
-      </div>
-      <div>
-        <div className="section-head section-head--row" style={{ marginBottom: '1rem' }}>
-          <div>
-            <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Matched for you</h2>
-            <p className="small" style={{ margin: '.2rem 0 0' }}>{ai.on ? '✦ AI-matched to your profile, with the reasons why.' : 'Matched by your towns, dates, interests and languages.'}</p>
-          </div>
-          <span style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            {ai.available && <button className="btn btn--outline btn--small" onClick={ai.run} disabled={ai.busy}>{ai.busy ? 'Matching…' : ai.on ? 'Refresh AI matches' : '✦ Get AI matches'}</button>}
-            {matches.length > 3 && <button className="btn btn--text" onClick={() => go('matches')}>See all {matches.length}</button>}
-          </span>
-        </div>
-        {ai.msg && <p className="note" role="status">{ai.msg}</p>}
-        {matches.length ? <div className="grid-auto">{matches.slice(0, 3).map(({ trip, match }) => <TripCard key={trip.id} trip={trip} match={match} />)}</div>
-          : <div className="empty"><strong>No matches yet</strong>Add towns, interests or your dates in Rwanda, or <Link to="/trips">browse all Trips</Link>.</div>}
-      </div>
-      {hostMatches.length > 0 && (
-        <div>
-          <h2 style={{ fontSize: '1.6rem', marginBottom: '1rem' }}>Hosts matched for you</h2>
-          <div className="grid-auto">
-            {hostMatches.map(({ host, score, reasons }) => (
-              <Link key={host.id} to={`/hosts/${host.slug || host.id}`} className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'grid', gap: '.5rem' }}>
-                <div className="host-head">
-                  <Avatar src={host.photo_url} name={host.name} size="avatar--xl" />
-                  <span><strong style={{ color: 'var(--navy)', fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>{host.name}</strong><br /><span className="small">Hosts in {hostPlace(host)}{host.home_country ? `, from ${host.home_country}` : ''}</span></span>
-                </div>
-                <span className="match-badge"><span aria-hidden="true">✦</span><b>{score}%</b> AI match</span>
-                <ul className="reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-              </Link>
-            ))}
-          </div>
-        </div>
+    <div className="dash-upcoming">
+      <h3 style={{ margin: '0 0 .25rem' }}>Upcoming trips</h3>
+      <p className="small muted" style={{ margin: '0 0 .6rem' }}>What you are going on next</p>
+      {next ? (
+        <>
+          <p style={{ margin: 0 }}><strong>{next.trip.title}</strong><br /><span className="small">{next.trip.town}, {formatDate(next.trip.starts_at)}. {next.seats} seat{next.seats > 1 ? 's' : ''}.</span></p>
+          <button className="btn btn--navy btn--small" style={{ marginTop: '.8rem' }} onClick={() => go('bookings')}>Trip details and chat</button>
+        </>
+      ) : (
+        <><p className="muted" style={{ margin: 0 }}>No Trip booked yet.</p><Link className="btn btn--amber btn--small" style={{ marginTop: '.6rem' }} to="/trips">Browse Trips</Link></>
       )}
     </div>
   );
 }
 
 export default function Me() {
-  const { user, profile, host, loading } = useAuth();
+  const { user, profile, host, loading, signOut } = useAuth();
   // The screen lives in the address (?tab=bookings), so the phone's back button works
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab');
@@ -328,6 +359,21 @@ export default function Me() {
   const [aiAvailable, setAiAvailable] = useState(true);
   const aiRows = useAsync(() => (user ? getAiMatches(user.id).catch(() => []) : Promise.resolve([])), [user?.id, aiTick]);
   const hosts = useAsync(() => getHosts().catch(() => []), []);
+  const unreadMsgs = useAsync(() => getUnreadMessages().catch(() => 0), [user?.id]);
+  const unreadNotes = useAsync(() => (user ? getUnreadCount(user.id).catch(() => 0) : Promise.resolve(0)), [user?.id]);
+  const followCounts = useAsync(() => (user ? getFollowCounts(user.id).catch(() => ({ followers: 0, following: 0 })) : Promise.resolve({ followers: 0, following: 0 })), [user?.id]);
+  const unreadTotal = (unreadMsgs.data || 0) + (unreadNotes.data || 0);
+  // Sections remember open/closed state on this device. First visit: My trips
+  // opens, plus any section with something new (unread messages, matches).
+  const [openSecs, setOpenSecs] = useState(() => readDashSections());
+  useEffect(() => {
+    if (openSecs !== null) return;
+    if (unreadMsgs.loading || unreadNotes.loading || aiRows.loading || trips.loading) return;
+    const next = { trips: true };
+    if (unreadTotal > 0) next.messages = true;
+    if ((aiRows.data || []).length > 0) next.matched = true;
+    setOpenSecs(next);
+  }, [openSecs, unreadTotal, unreadMsgs.loading, unreadNotes.loading, aiRows.loading, trips.loading, aiRows.data]);
   async function runAi() {
     setAiBusy(true); setAiMsg('');
     try { await requestAiMatches(); setAiTick((t) => t + 1); }
@@ -347,6 +393,12 @@ export default function Me() {
     .map((r) => ({ host: hostById[r.target_id], score: r.score, reasons: r.reasons }));
   const ai = { on: (aiRows.data || []).some((r) => r.kind === 'trip'), available: aiAvailable, busy: aiBusy, msg: aiMsg, run: runAi };
   const go = (k) => { setTab(k); window.scrollTo(0, 0); };
+  const isOpen = (k) => (openSecs === null ? k === 'trips' : !!openSecs[k]);
+  const toggleSec = (k) => {
+    const next = { ...(openSecs || { trips: true }), [k]: !isOpen(k) };
+    setOpenSecs(next);
+    try { localStorage.setItem(DASH_SECTIONS_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+  };
 
   const where = [profile?.home_city, profile?.country].filter(Boolean).join(', ');
   const items = [
@@ -356,31 +408,74 @@ export default function Me() {
     { key: 'followers', label: 'Followers', icon: <IconUser /> },
     { key: 'profile', label: 'My profile', icon: <IconUser /> },
   ];
-  // Phones: the Me screen is the hub (like Airbnb's Profile), listing the other screens
-  const menuItems = [
-    { key: 'matches', label: 'Matched for you', icon: <IconSparkle /> },
-    { key: 'bookings', label: 'My bookings', icon: <IconTicket /> },
-    { key: 'mylist', label: 'My List', icon: <IconTicket />, to: '/feed?g=mylist' },
-    { key: 'messages', label: 'Messages', icon: <IconSparkle />, to: '/messages' },
-    { key: 'notifications', label: 'Notifications', icon: <IconSparkle />, to: '/notifications' },
-    { key: 'followers', label: 'Followers', icon: <IconUser /> },
-    { key: 'profile', label: 'Edit my profile', icon: <IconUser /> },
-    profile?.slug && { key: 'public', label: 'See my public profile', icon: <IconUser />, to: `/travelers/${profile.slug}` },
-    !host && { key: 'host', label: 'Become a host in Rwanda', icon: <IconHome />, to: '/host' },
-  ].filter(Boolean);
-
   return (
     <>
       <Seo title="Traveler dashboard" noindex />
       <DashLayout role="traveler" subtitle={where ? `Traveling from ${where}` : 'Your matches, bookings and profile.'} items={items} current={current} onSelect={setTab}
-        menuKey="overview" menuItems={menuItems} menuOnPhonesOnly backTo={(k) => (k === 'overview' ? null : 'overview')}
+        menuKey="overview" menuOnPhonesOnly backTo={(k) => (k === 'overview' ? null : 'overview')}
         switchTo={host ? { to: '/host', label: 'Switch to hosting' } : null}>
-        {current === 'overview' && <Overview matches={matches} bookings={bookings.data} go={go} hostMatches={hostMatches} ai={ai} />}
+        {current === 'overview' && (
+          <div className="stack" style={{ gap: '1rem' }}>
+            <ProfileCard go={go} />
+            <DashSection icon={<IconPlane />} title="My trips" open={isOpen('trips')} onToggle={() => toggleSec('trips')}>
+              <UpcomingTrip bookings={bookings.data} go={go} />
+              <GoingTo />
+              <DashRow title="My bookings" sub="Confirmed places and payments" onClick={() => go('bookings')} />
+              <DashRow title="My List" sub="Saved events you want to come back to" to="/feed?g=mylist" />
+            </DashSection>
+            <DashSection icon={<IconSparkle />} title="Matched for you" badge={matches.length || null} open={isOpen('matched')} onToggle={() => toggleSec('matched')}>
+              <DashRow title="See my matches" sub="Hosts and trips picked for you" onClick={() => go('matches')} />
+              {ai.available && (
+                <button type="button" className="dash-item" onClick={ai.run} disabled={ai.busy}>
+                  <span className="dash-item__text"><b>{ai.busy ? 'Matching…' : ai.on ? 'Refresh Ineza matches' : 'Get Ineza matches'}</b><span>Fresh picks based on your profile</span></span>
+                  <span className="dash-item__chev" aria-hidden="true">›</span>
+                </button>
+              )}
+              {ai.msg && <p className="note" role="status" style={{ margin: '.25rem .6rem' }}>{ai.msg}</p>}
+            </DashSection>
+            <DashSection icon={<IconUsers />} title="People" open={isOpen('people')} onToggle={() => toggleSec('people')}>
+              <DashRow title="Followers" sub="People who follow you" badge={followCounts.data?.followers || null} onClick={() => go('followers')} />
+              <DashRow title="Following" sub="People you follow" badge={followCounts.data?.following || null} onClick={() => go('following')} />
+              <DashRow title="See the people" sub="Browse hosts and travelers" to="/people" />
+            </DashSection>
+            <DashSection icon={<IconFeed />} title="Messages & notifications" badge={unreadTotal || null} open={isOpen('messages')} onToggle={() => toggleSec('messages')}>
+              <DashRow title="Messages" sub="Host chats and trip group chats" badge={unreadMsgs.data || null} to="/messages" />
+              <DashRow title="Notifications" sub="Matches, bookings and trip updates" badge={unreadNotes.data || null} to="/notifications" />
+            </DashSection>
+            <DashSection icon={<IconUser />} title="My profile" open={isOpen('profile')} onToggle={() => toggleSec('profile')}>
+              <DashRow title="Edit my profile" sub="Photo, About me, loves and towns" onClick={() => go('profile')} />
+              {profile?.slug && <DashRow title="See my public profile" sub="Exactly what visitors see" to={`/travelers/${profile.slug}`} />}
+              <DashRow title="Photo albums" sub="Your trip albums, in their own tab" onClick={() => go('profile')} />
+            </DashSection>
+            <button type="button" className="btn btn--outline dash-logout--bottom" onClick={signOut}>Log out</button>
+          </div>
+        )}
         {current === 'matches' && (
           !profile?.profile_done ? <p className="note">Finish your profile first so we can match you. <button className="btn--text btn" onClick={() => setTab('profile')}>Finish my profile</button></p>
             : trips.loading ? <Loading />
-            : matches.length ? <div className="grid-auto">{matches.map(({ trip, match }) => <TripCard key={trip.id} trip={trip} match={match} />)}</div>
-            : <div className="empty"><strong>No matches yet</strong>Add towns, interests or your dates in Rwanda to your profile, or <Link to="/trips">browse all Trips</Link>.</div>
+            : (
+              <div className="stack">
+                {matches.length ? <div className="grid-auto">{matches.map(({ trip, match }) => <TripCard key={trip.id} trip={trip} match={match} />)}</div>
+                  : <div className="empty"><strong>No matches yet</strong>Add towns, interests or your dates in Rwanda to your profile, or <Link to="/trips">browse all Trips</Link>.</div>}
+                {hostMatches.length > 0 && (
+                  <div>
+                    <h2 style={{ fontSize: '1.6rem', marginBottom: '1rem' }}>Hosts matched for you</h2>
+                    <div className="grid-auto">
+                      {hostMatches.map(({ host, score, reasons }) => (
+                        <Link key={host.id} to={`/hosts/${host.slug || host.id}`} className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'grid', gap: '.5rem' }}>
+                          <div className="host-head">
+                            <Avatar src={host.photo_url} name={host.name} size="avatar--xl" />
+                            <span><strong style={{ color: 'var(--navy)', fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>{host.name}</strong><br /><span className="small">Hosts in {hostPlace(host)}{host.home_country ? `, from ${host.home_country}` : ''}</span></span>
+                          </div>
+                          <span className="match-badge"><span aria-hidden="true">✦</span><b>{score}%</b> AI match</span>
+                          <ul className="reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
         )}
         {current === 'bookings' && <Bookings />}
         {current === 'followers' && (
@@ -389,11 +484,16 @@ export default function Me() {
             <FollowersList userId={user.id} empty="No followers yet. Share your profile, and new followers show up here and in your notifications." />
           </div>
         )}
+        {current === 'following' && (
+          <div className="stack" style={{ maxWidth: 640 }}>
+            <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Following</h2>
+            <FollowingList userId={user.id} empty="You are not following anyone yet. Follow hosts and travelers you want to go with." />
+          </div>
+        )}
         {current === 'profile' && (
           <div style={{ maxWidth: 820 }} className="stack">
             <ProfileForm onSaved={() => { go('overview'); runAi(); }} />
             <AlbumsEditor />
-            <Link className="btn btn--outline dash-wide-only" to="/host">{host ? 'Switch to hosting' : 'Become a host in Rwanda'}</Link>
           </div>
         )}
       </DashLayout>

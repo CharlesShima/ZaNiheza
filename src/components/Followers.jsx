@@ -36,7 +36,7 @@ export function FollowingList({ userId, empty = 'Not following anyone yet.' }) {
         {data.people.map((p) => {
           const face = p.photo ? <img src={p.photo} alt="" width="44" height="44" /> : p.illustration ? <img src={avatarSrc(p.illustration)} alt="Illustrated avatar — not a photo" width="44" height="44" /> : <span className="followers__blank">{initials(p.name || '?')}</span>;
           const body = <>{face}<span><b>{p.name}</b>{p.host && <span className="ev-badge ev-badge--host">Host</span>}<span className="small muted">{p.place}</span></span></>;
-          return <li key={p.id}>{p.href ? <Link to={p.href}>{body}</Link> : <span className="followers__row">{body}</span></li>};
+          return <li key={p.id}>{p.href ? <Link to={p.href}>{body}</Link> : <span className="followers__row">{body}</span>}</li>;
         })}
       </ul>
       {data.hidden > 0 && <p className="small muted" style={{ margin: 0 }}>+ {data.hidden} with a private profile</p>}
