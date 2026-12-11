@@ -65,7 +65,6 @@ function HeroRing({ user }) {
       <div className="hero-ring__tiles">
         {CATEGORIES.map((cat, i) => {
           const angle = -90 + (i * 360) / CATEGORIES.length;
-          const label = cat.label === 'Cultural enthusiasts' ? 'Culture' : cat.label === 'Coffee mates' ? 'Coffee' : cat.label;
           return (
             <span key={cat.key} className="hero-ring__tile" style={{ '--a': `${angle}deg`, '--a-neg': `${-angle}deg`, '--i': i, '--accent': cat.accent }}>
               <span className="hero-ring__spin">
@@ -75,7 +74,6 @@ function HeroRing({ user }) {
                       <img src={cat.cover} alt={`${cat.label} — community cover`} loading="lazy" />
                       <span className="hero-ring__icon" style={{ background: cat.accent, color: cat.accentInk }}>{VIBE_ICONS[cat.key]}</span>
                     </span>
-                    <span className="hero-ring__name">{label}</span>
                   </Link>
                 </span>
               </span>

@@ -154,7 +154,6 @@ sup { font-size: .45em; vertical-align: super; font-weight: 500; }
 .hero-ring__photo img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; display: block; }
 .hero-ring__icon { position: absolute; top: -2px; right: -2px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
 .hero-ring__icon svg { width: 16px; height: 16px; }
-.hero-ring__name { display: block; margin-top: .35rem; text-align: center; font-size: .72rem; font-weight: 700; color: var(--ink); background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: .15rem .5rem; white-space: nowrap; }
 @keyframes hero-ring-spin { to { transform: rotate(360deg); } }
 @keyframes hero-ring-spin-rev { from { transform: rotate(var(--a-neg)); } to { transform: rotate(calc(var(--a-neg) - 360deg)); } }
 @keyframes hero-ring-spot { 0%, 100% { transform: scale(1); } 5% { transform: scale(1.27); } 14% { transform: scale(1.27); } 19% { transform: scale(1); } }
@@ -170,7 +169,6 @@ sup { font-size: .45em; vertical-align: super; font-weight: 500; }
   .hero-faces-block { text-align: center; }
   .hero-ring { --r: min(198px, 36vw); }
   .hero-ring__link { position: relative; width: clamp(52px, 15vw, 92px); }
-  .hero-ring__name { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); margin-top: 0; line-height: 1.25; font-size: .6rem; padding: .12rem .3rem; }
 }
 
 /* ===== Cards & grids ===== */
