@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import Imigongo from '../components/Imigongo';
 import { Avatar } from '../components/Common';
 import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMoon, IconMountain } from '../components/Icons';
 import FollowButton from '../components/FollowButton';
-import { Faq, HomepageVideos } from '../components/Sections';
+import { Faq } from '../components/Sections';
 import { useSettings } from '../lib/settings';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
@@ -115,27 +115,6 @@ export default function Home() {
   const userCats = categoriesOf(profile || {}).map((k) => categoryByKey(k)?.label).filter(Boolean);
   const sharedCats = userCats.filter((l) => hostCats.includes(l));
   const loveChips = (sharedCats.length ? sharedCats : hostCats.length ? hostCats : userCats).slice(0, 3);
-  // Community section animation: reveal on scroll, rotating host spotlight
-  const communityRef = useRef(null);
-  const [communityInView, setCommunityInView] = useState(false);
-  useEffect(() => {
-    const el = communityRef.current;
-    if (!el) return;
-    if (!('IntersectionObserver' in window)) { setCommunityInView(true); return; }
-    const io = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setCommunityInView(true); io.disconnect(); }
-    }, { threshold: 0.15 });
-    io.observe(el);
-    const fallback = setTimeout(() => setCommunityInView(true), 2000);
-    return () => { io.disconnect(); clearTimeout(fallback); };
-  }, []);
-  const [spot, setSpot] = useState(0);
-  const [spotPaused, setSpotPaused] = useState(false);
-  useEffect(() => {
-    if (spotPaused || monthPeople.length < 2) return;
-    const id = setInterval(() => setSpot((s) => (s + 1) % monthPeople.length), 2600);
-    return () => clearInterval(id);
-  }, [spotPaused, monthPeople.length]);
 
   return (
     <>
@@ -222,42 +201,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 4. COMMUNITIES: the circle showcase, then real people */}
-      <section className="section section--sand" id="communities" ref={communityRef}>
-        <div className="container">
-          <div className="section-head section-head--center">
-            <span className="kicker">Communities</span>
-            <h2>Find your vibe</h2>
-            <p>Make New Friends In Our Communities</p>
-            <p>Seven communities, each with its own color, its own people, and plans that turn posts into trips, events, and meeting up.</p>
-          </div>
-          {/* The community ring moved into the hero (P0 live, Dec 11) — the
-              Communities section keeps the month card and videos below. */}
-          <div
-            className={`month-card month-card--center reveal${communityInView ? ' is-in' : ''}`}
-            style={{ '--i': 6 }}
-            onMouseEnter={() => setSpotPaused(true)}
-            onMouseLeave={() => setSpotPaused(false)}
-            onFocus={() => setSpotPaused(true)}
-            onBlur={() => setSpotPaused(false)}
-          >
-                <h3>Hosts and travelers this month</h3>
-                {monthPeople.length ? (
-                  <ul className="month-people">
-                    {monthPeople.map((x, idx) => (
-                      <li key={x.key} className={spot === idx && monthPeople.length > 1 ? 'is-spot' : ''}>
-                        <Link to={x.href}><Avatar src={x.photo} name={x.name} /><span><b>{x.name}</b><span>{x.role} · {x.place}</span></span></Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p>New hosts and travelers appear here as they join.</p>}
-                <Link to="/people" className="btn btn--amber btn--block btn--shine">Swipe through People</Link>
-              </div>
-          <HomepageVideos />
-        </div>
-      </section>
-
-      {/* 5. HOW IT WORKS */}
+      {/* 4. HOW IT WORKS */}
       <section className="section" id="how">
         <div className="container">
           <div className="section-head section-head--center">

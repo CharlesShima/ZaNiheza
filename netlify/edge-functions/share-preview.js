@@ -1,7 +1,9 @@
 // Link previews for WhatsApp, Instagram, Facebook, LinkedIn and X.
 // Those apps don't run the website's JavaScript, so without this every shared link shows the
-// main ZaNiheza picture. This swaps in the host's featured photo (or the event, Trip or venue's
-// own photo, name and description) before the page leaves Netlify.
+// main ZaNiheza picture. This swaps in the item's own photo, name and description before the
+// page leaves Netlify: the host's featured photo, the event, Trip or venue's own photo, a blog
+// article's cover image, or a member's own photo for traveler profiles. Post previews use the
+// post's community cover, never an avatar, in-post photo or screenshot.
 // Uses the public Supabase address and public key (the same VITE_ ones the site uses; not secret).
 
 const SITE = 'https://zaniheza.com';
@@ -48,6 +50,27 @@ const LOOKUPS = {
       type: 'website',
     }),
   },
+  blog: {
+    // Editorial blog articles, published only. The cover image is the article's own cover.
+    query: (slug) => `blog_posts?slug=eq.${slug}&status=eq.published&select=title,summary,cover_image,topic&limit=1`,
+    card: (r) => ({
+      title: `${r.title} | ZaNiheza Blog`,
+      description: r.summary || `${r.title}, ${r.topic} on the ZaNiheza blog.`,
+      image: r.cover_image,
+      type: 'article',
+    }),
+  },
+  travelers: {
+    // Public traveler profiles only (public_members is public and finished profiles).
+    // The image is the member's own photo.
+    query: (slug) => `public_members?slug=eq.${slug}&select=slug,first_name,avatar_url,home_city,country&limit=1`,
+    card: (r) => ({
+      title: `${r.first_name}${r.home_city ? `, traveler from ${r.home_city}` : ', traveler'} | ZaNiheza`,
+      description: `${r.first_name} is a ZaNiheza traveler${r.home_city ? ` from ${r.home_city}` : ''}. Meet travelers and young local hosts on ZaNiheza.`,
+      image: r.avatar_url,
+      type: 'profile',
+    }),
+  },
 };
 
 // Communities are static — no Supabase lookup needed. Keep in sync with
@@ -75,9 +98,12 @@ const PAGES = {
   '/trips': ['Trips | ZaNiheza', 'Small-group Trips hosted by young locals in Rwanda: Kigali, Nyanza, Musanze and more.'],
   '/hosts': ['Become a host | ZaNiheza', 'Show travelers the town you love. Earn on paid Trips, with your own page and reviews.'],
   '/community': ['Community | ZaNiheza', 'Meet the travelers and young local hosts of ZaNiheza.'],
+  '/people': ['People | ZaNiheza', 'Meet the travelers and young local hosts of ZaNiheza.'],
   '/communities': ['Communities | ZaNiheza', 'Seven communities — hiking, food, culture, posh, coffee, creators and nightlife — with plans that turn posts into trips, events and meeting up.'],
   '/feed': ['Feed | ZaNiheza', 'What’s on: events, hikes, food and plans from hosts and travelers in Rwanda.'],
+  '/events': ['What’s on | ZaNiheza', 'Events, hikes, food and plans from hosts and travelers in Rwanda.'],
   '/about': ['About us | ZaNiheza', 'An in-person social travel app where AI matches travelers with young local hosts and each other across Africa.'],
+  '/blog': ['Blog | ZaNiheza', 'Stories, tips and hidden gems only locals know, plus what is new at ZaNiheza.'],
   '/help': ['Help Center | ZaNiheza', 'Answers about joining, Trips, events, hosting, verification and payments.'],
   '/contact': ['Contact us | ZaNiheza', 'Get in touch with the ZaNiheza team.'],
 };
@@ -139,7 +165,7 @@ export default async (request, context) => {
       headers.delete('content-length');
       return new Response(html, { status: response.status, headers });
     }
-    const [, section, rawSlug] = url.pathname.match(/^\/(hosts|events|trips|venues)\/([^/]+)\/?$/) || [];
+    const [, section, rawSlug] = url.pathname.match(/^\/(hosts|events|trips|venues|blog|travelers)\/([^/]+)\/?$/) || [];
     const lookup = LOOKUPS[section];
     if (!lookup) return response;
     const slug = encodeURIComponent(decodeURIComponent(rawSlug));
@@ -179,4 +205,4 @@ export default async (request, context) => {
   }
 };
 
-export const config = { path: ['/', '/trips', '/hosts', '/community', '/communities', '/feed', '/about', '/help', '/contact', '/hosts/*', '/events/*', '/trips/*', '/venues/*', '/communities/*'] };
+export const config = { path: ['/', '/trips', '/hosts', '/community', '/people', '/communities', '/feed', '/events', '/about', '/blog', '/help', '/contact', '/hosts/*', '/events/*', '/trips/*', '/venues/*', '/blog/*', '/travelers/*', '/communities/*'] };

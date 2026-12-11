@@ -86,6 +86,7 @@ export default function Header() {
         <nav className="nav" aria-label="Top">
           <NavLink to="/feed" className="nav-feed">Feed</NavLink>
           <NavLink to="/people" className="nav-people">People</NavLink>
+          <NavLink to="/blog" className="nav-blog">Blog</NavLink>
           {user
             ? <NavLink to={dashTo} className={`nav-join${inDash ? ' active' : ''}`}>Dashboard</NavLink>
             : <><NavLink to="/login" className="nav-signin-link">Sign in</NavLink><NavLink to="/join" className="nav-login nav-signin">Join free</NavLink></>}
@@ -112,6 +113,7 @@ export default function Header() {
               <Link to="/events" className="menu-wide-only">What’s on</Link>
               <Link to="/hosts">Become a host</Link>
               <Link to="/about">About us</Link>
+              <Link to="/blog">Blog</Link>
               <OrgLink to="/">Organizers</OrgLink>
               <Link to="/help">Help Center</Link>
               <Link to="/contact">Contact us</Link>

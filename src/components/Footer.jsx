@@ -22,6 +22,7 @@ export default function Footer() {
           <Link to="/hosts">Become a host</Link>
           <Link to="/people">People</Link>
           <Link to="/about">About us</Link>
+          <Link to="/blog">Blog</Link>
           <OrgLink to="/">Organizers</OrgLink>
           <Link to="/help">Help Center</Link>
           <Link to="/contact">Contact us</Link>

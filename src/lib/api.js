@@ -165,6 +165,20 @@ export async function leaveGroup(userId, slug) {
 
 export const getFaqs = () => run(supabase.from('faqs').select('*').eq('is_published', true).order('sort_order'));
 export const getHomepageVideos = () => run(supabase.from('homepage_videos').select('*').eq('is_published', true).order('sort_order'));
+
+// ---------- Blog ----------
+// Editorial only: admin, internal and guest writers. Not for sharing meetups.
+// The table only exists once supabase/migration-2026-12-blog.sql is run, so a
+// missing table reads as "no posts yet" instead of breaking the page.
+export const BLOG_TOPICS = ["What's new", 'Stories', 'Tips', 'Hidden gems'];
+export async function getBlogPosts({ topic } = {}) {
+  if (!isConfigured) return [];
+  let q = supabase.from('blog_posts').select('*').eq('status', 'published').order('created_at', { ascending: false });
+  if (topic) q = q.eq('topic', topic);
+  return run(q).catch(() => []);
+}
+export const getBlogPost = (slug) =>
+  run(supabase.from('blog_posts').select('*').eq('slug', slug).eq('status', 'published').maybeSingle()).catch(() => null);
 export const getMembers = (limit) => {
   let q = supabase.from('public_members').select('*').order('created_at', { ascending: false });
   if (limit) q = q.limit(limit);

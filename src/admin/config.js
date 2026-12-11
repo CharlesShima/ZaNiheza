@@ -322,6 +322,28 @@ export const CONFIGS = {
       { key: 'photos', label: 'Photos', type: 'images' },
     ],
   },
+  blog_posts: {
+    table: 'blog_posts', title: 'Blog', singular: 'post', orderBy: 'created_at',
+    intro: 'Editorial only: admin, internal and guest writers publish here. Topics are What’s new, Stories, Tips and Hidden gems. Not for sharing meetups. Needs supabase/migration-2026-12-blog.sql run first, or saves will fail.',
+    columns: [
+      { key: 'title', label: 'Post' },
+      { key: 'topic', label: 'Topic' },
+      { key: 'status', label: 'Status' },
+      { key: 'created_at', label: 'Date', render: (r) => formatDate(r.created_at) },
+    ],
+    fields: [
+      { key: 'title', label: 'Title' },
+      { key: 'slug', label: 'Web address', type: 'slug', from: 'title' },
+      { key: 'status', label: 'Status', type: 'select', options: ['draft', 'published'], default: 'draft' },
+      { key: 'topic', label: 'Topic', type: 'select', options: ["What's new", 'Stories', 'Tips', 'Hidden gems'], default: 'Stories' },
+      { key: 'writer_type', label: 'Writer', type: 'select', options: ['admin', 'internal', 'guest'], default: 'admin' },
+      { key: 'author_name', label: 'Author name' },
+      { key: 'featured', label: 'Feature at the top of the blog', type: 'checkbox', default: false },
+      { key: 'summary', label: 'One-line summary', wide: true },
+      { key: 'body', label: 'Article', type: 'textarea', rows: 10, wide: true, help: 'Plain text. Blank lines make new paragraphs.' },
+      { key: 'cover_image', label: 'Cover photo', type: 'image' },
+    ],
+  },
   event_hosts: {
     table: 'event_hosts', title: 'Go together groups', singular: 'group', noAdd: true,
     select: '*, event:events!event_hosts_event_id_fkey(title, starts_at), host:hosts!event_hosts_host_id_fkey(name)',

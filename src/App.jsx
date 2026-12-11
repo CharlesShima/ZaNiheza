@@ -29,6 +29,8 @@ import OrgPricing from './pages/organizers/OrgPricing';
 import { OrgFooter, OrgHeader, ToMainSite, ToOrganizerSite } from './components/OrgChrome';
 import { ORGANIZER_SITE } from './lib/organizerSite';
 import About from './pages/About';
+import Blog from './pages/Blog';
+import BlogPost from './pages/BlogPost';
 import Contact from './pages/Contact';
 import Help from './pages/Help';
 import WhatsOn from './pages/WhatsOn';
@@ -119,6 +121,8 @@ export default function App() {
         <Route path="organizers/dashboard" element={<ToOrganizerSite path="/dashboard"><OrgDashboard /></ToOrganizerSite>} />
         <Route path="stories/*" element={<Navigate to="/feed" replace />} />
         <Route path="about" element={<About />} />
+        <Route path="blog" element={<Blog />} />
+        <Route path="blog/:slug" element={<BlogPost />} />
         <Route path="contact" element={<Contact />} />
         <Route path="help" element={<Help />} />
         <Route path="faq" element={<Navigate to="/help" replace />} />

@@ -1,0 +1,51 @@
+import { Link, useParams } from 'react-router-dom';
+import Seo from '../components/Seo';
+import { useAsync } from '../lib/useAsync';
+import { getBlogPost } from '../lib/api';
+import { formatDate } from '../lib/format';
+
+function readingTime(body) {
+  const words = String(body || '').split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
+}
+
+export default function BlogPost() {
+  const { slug } = useParams();
+  const { data: post, loading } = useAsync(() => getBlogPost(slug), [slug]);
+
+  if (loading) return <section className="section"><div className="container narrow"><p className="muted">Loading story…</p></div></section>;
+  if (!post) {
+    return (
+      <section className="section">
+        <div className="container narrow">
+          <h1>This story is not here.</h1>
+          <p>It may have been moved, or it is still a draft.</p>
+          <Link to="/blog" className="btn btn--amber">Back to the blog</Link>
+        </div>
+      </section>
+    );
+  }
+  const paras = String(post.body || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  return (
+    <>
+      <Seo title={post.title} description={post.summary || post.title} image={post.cover_image || undefined} />
+      <article className="section blog-article">
+        <div className="container narrow">
+          <Link to="/blog" className="link-arrow">← All stories</Link>
+          <p><span className="chip">{post.topic}</span></p>
+          <h1>{post.title}</h1>
+          <p className="muted">
+            {post.author_name ? `${post.author_name} · ` : ''}{formatDate(post.created_at)} · {readingTime(post.body)} min read
+          </p>
+          {post.cover_image && <img className="blog-article__cover" src={post.cover_image} alt="" />}
+          {post.summary && <p className="blog-article__summary">{post.summary}</p>}
+          {paras.map((p, i) => <p key={i}>{p}</p>)}
+          <div className="blog-article__foot">
+            <Link to="/join" className="btn btn--amber">Join free</Link>
+            <Link to="/blog" className="btn btn--outline">More stories</Link>
+          </div>
+        </div>
+      </article>
+    </>
+  );
+}
