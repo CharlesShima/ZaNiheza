@@ -1882,16 +1882,13 @@ a.stack-card--0 { cursor: pointer; }
 .ineza-demo__who strong { font-size: 1.1rem; color: var(--navy); }
 .ineza-demo__card > .small { flex-basis: 100%; margin: 0; }
 
-/* Communities circle: seven tiles orbit a center disc. The ring rotates slowly;
-   each tile counter-rotates so its label stays upright, with a gentle bob.
-   Stacking is structural, not spacing: the tiles (z-index 2) always paint above
-   the center disc (z-index 1), so a name label or photo can never hide behind
-   the disc; the Find your vibe button is a sibling of the disc (.circle-cta,
-   z-index 3) so it always paints above the tiles and can never be covered. */
+/* Communities circle: seven tiles orbit the centered Find your vibe button.
+   No rings, no center disc (removed Dec 11, round 7 — the lines made any
+   misalignment visible). The ring rotates slowly; each tile counter-rotates
+   so its label stays upright, with a gentle bob. Stacking is structural,
+   not spacing: the Find your vibe button (.circle-cta, z-index 3) always
+   paints above the tiles and can never be covered. */
 .circle-showcase { position: relative; width: min(560px, 94vw); aspect-ratio: 1; margin: 0 auto; --r: min(200px, 34vw); }
-.circle-orbit { position: absolute; border-radius: 50%; border: 1.5px dashed rgba(3, 47, 96, .18); }
-.circle-orbit--outer { inset: 14%; }
-.circle-orbit--inner { inset: 30%; }
 .circle-tiles { position: absolute; inset: 0; animation: circle-spin 160s linear infinite; z-index: 2; }
 .circle-tile { position: absolute; top: 50%; left: 50%; transform: rotate(var(--a)) translate(var(--r)) translate(-50%, -50%); }
 .circle-tile__spin { display: block; animation: circle-spin-rev 160s linear infinite; }
@@ -1902,10 +1899,8 @@ a.stack-card--0 { cursor: pointer; }
 .circle-tile__icon { position: absolute; top: -2px; right: -2px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
 .circle-tile__icon svg { width: 16px; height: 16px; }
 .circle-tile__name { display: block; margin-top: .35rem; text-align: center; font-size: .72rem; font-weight: 700; color: var(--ink); background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: .15rem .5rem; white-space: nowrap; }
-.circle-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: clamp(150px, 38vw, 200px); aspect-ratio: 1; border-radius: 50%; background: var(--navy-deep); z-index: 1; }
-/* The CTA is a sibling of the disc (not inside it): the disc creates its own
-   stacking context, so a button inside it could never paint above the tiles.
-   As a sibling with z-index 3 it is always on top, at any rotation angle. */
+/* The CTA sits centered over the orbit, z-index 3, so it is always on top
+   at any rotation angle and a label can never cover it. */
 .circle-cta { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 3; }
 /* Keep the centering on hover: .btn:hover sets transform: translateY(-1px),
    which would otherwise replace the centering translate and throw the button
@@ -1956,10 +1951,8 @@ a.stack-card--0 { cursor: pointer; }
    of both lines and closer to the outer one. Phones only; desktop untouched. */
 @media (max-width: 640px) {
   .circle-showcase { width: min(560px, 100%); --r: min(200px, 30vw); }
-  .circle-orbit--outer { inset: 5%; }
   .circle-tile__link { position: relative; width: clamp(52px, 15vw, 92px); }
   .circle-tile__name { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); margin-top: 0; line-height: 1.25; font-size: .6rem; padding: .12rem .3rem; }
-  .circle-center { display: none; }
   .circle-cta { font-size: .65rem; padding: .5rem .65rem; white-space: nowrap; border-radius: 10px; }
   .circle-cap { margin-top: 2.5rem; }
   @keyframes circle-drift { from { transform: translateY(-3px); } to { transform: translateY(3px); } }

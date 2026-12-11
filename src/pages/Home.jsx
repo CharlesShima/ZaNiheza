@@ -194,8 +194,6 @@ export default function Home() {
             <p>Seven communities, each with its own color, its own people, and plans that turn posts into trips, events, and meeting up.</p>
           </div>
           <div className="circle-showcase" role="group" aria-label="Our seven communities">
-            <span className="circle-orbit circle-orbit--outer" aria-hidden="true" />
-            <span className="circle-orbit circle-orbit--inner" aria-hidden="true" />
             <div className="circle-tiles">
               {CATEGORIES.map((cat, i) => {
                 const angle = -90 + (i * 360) / CATEGORIES.length;
@@ -217,7 +215,6 @@ export default function Home() {
                 );
               })}
             </div>
-            <div className="circle-center" aria-hidden="true" />
             <Link to="/communities" className="btn btn--amber circle-cta">Find your vibe</Link>
           </div>
           <p className="circle-cap">Your people are in the circle</p>
