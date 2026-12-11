@@ -1938,30 +1938,25 @@ a.stack-card--0 { cursor: pointer; }
      bottom-center is the observed worst case).
    Desktop untouched above 640px. The phone eyeball after the push is still the
    real verification — see the branch notes. */
-/* Round 4 (Dec 10) — Charles's own screen recording (15s, 1080x2400) showed
-   what the checkers missed: the labels are READABLE but they COLLIDE — the
-   Hikers pill slides under the orange button at the right in every frame, the
-   Nightlife pill sits on the disc's top edge, and the left-side labels graze
-   the viewport edge. The photos themselves are fine. Root cause: the name
-   pill hangs BELOW the photo, so its orbit is shifted ~40px down from the
-   photo's orbit — at the top it reaches into the disc, at the right it
-   reaches into the button, at the bottom it crowds the caption, at the left
-   it overhangs the viewport. At this phone's width (~300-350 CSS px) no
-   orbit radius can clear all four at once with the label below the photo,
-   so the fix is structural, not another radius tweak:
-   - The name pill now straddles the photo's bottom edge (absolute, centered
-     on it) instead of hanging below it — 16px up, out of the collision zone.
-   - The orbit is smaller (34vw with a 100px floor) and the disc is smaller
-     (28vw, 96px floor), so the photos and pills stay inside the viewport.
-   - The button is narrower on phones, so a passing label clears its corner.
-   Desktop untouched above 640px. */
+/* Round 5 (Dec 10) — Charles's direction: the tiles must NOT rotate near the
+   center; keep them on the orbit, outside, and keep the button a simple box.
+   The phone check on round 4 confirmed the edges and the caption were fixed
+   but the labels STILL slid under the button and onto the disc at several
+   moments — so the center itself is the problem, not the orbit size. What
+   changed on phones: the center disc is gone (display: none) — the center is
+   just the button inside the dashed inner ring, so there is no disc for a
+   label to land on; the orbit is out at 38vw so the tiles ride the outer
+   dashed ring (outer ring inset 5% so it tracks the orbit); the button is a
+   plain box (10px radius, smaller) instead of a pill. Labels keep the
+   round-4 straddle on the photo's bottom edge. Desktop untouched above
+   640px (disc and pill button stay). */
 @media (max-width: 640px) {
-  .circle-showcase { width: min(560px, 100%); --r: clamp(100px, 34vw, 200px); }
-  .circle-orbit--outer { inset: 10%; }
+  .circle-showcase { width: min(560px, 100%); --r: min(200px, 38vw); }
+  .circle-orbit--outer { inset: 5%; }
   .circle-tile__link { position: relative; width: clamp(52px, 15vw, 92px); }
-  .circle-tile__name { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); margin-top: 0; line-height: 1.25; font-size: .62rem; padding: .12rem .35rem; }
-  .circle-center { width: clamp(96px, 28vw, 180px); }
-  .circle-cta { font-size: .68rem; padding: .55rem .75rem; white-space: nowrap; }
+  .circle-tile__name { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); margin-top: 0; line-height: 1.25; font-size: .6rem; padding: .12rem .3rem; }
+  .circle-center { display: none; }
+  .circle-cta { font-size: .65rem; padding: .5rem .65rem; white-space: nowrap; border-radius: 10px; }
   .circle-cap { margin-top: 2.5rem; }
   @keyframes circle-drift { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
 }
