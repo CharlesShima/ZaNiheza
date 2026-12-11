@@ -50,6 +50,19 @@ const LOOKUPS = {
   },
 };
 
+// Communities are static — no Supabase lookup needed. Keep in sync with
+// src/lib/categories.js (same label, about line and MAIN cover image: the share
+// rule is every preview uses the community's main cover image).
+const COMMUNITIES = {
+  hikes: { label: 'Hikers', about: 'Hiking, nature and walking — trails, viewpoints and fresh air with people who love being outside.', cover: '/media/community-hikers.jpg' },
+  food: { label: 'Foodies', about: 'Food — cooking, markets, street food and shared meals.', cover: '/media/community-foodies.jpg' },
+  culture: { label: 'Cultural enthusiasts', about: 'Culture — history, music, language exchange and art.', cover: '/media/hosts-art.webp' },
+  posh: { label: 'Posh', about: 'Posh — rooftops, design hotels and slow evenings, done well.', cover: '/media/community-posh.jpg' },
+  coffee: { label: 'Coffee mates', about: 'Coffee — farm to cup, slow mornings and good conversation.', cover: '/media/community-coffee.jpg' },
+  creators: { label: 'Creators', about: 'Photography, video & reels to iconic spots', cover: '/media/community-creators.jpg' },
+  nightlife: { label: 'Nightlife', about: 'Nightlife — clubs, live music and late nights out with people who love the night.', cover: '/media/community-nightlife.jpg' },
+};
+
 function setMeta(html, attr, key, value) {
   const re = new RegExp(`<meta\\s+${attr}="${key}"\\s+content="[^"]*"\\s*/?>`, 'i');
   const tag = `<meta ${attr}="${key}" content="${esc(value)}" />`;
@@ -58,10 +71,11 @@ function setMeta(html, attr, key, value) {
 
 // Main pages get their own title and address too (search engines and link previews read the raw page)
 const PAGES = {
-  '/': ['ZaNiheza | Africa’s Friendliest Travel Community', null],
+  '/': ['ZaNiheza | Travel with people, not crowds.', null],
   '/trips': ['Trips | ZaNiheza', 'Small-group Trips hosted by young locals in Rwanda: Kigali, Nyanza, Musanze and more.'],
   '/hosts': ['Become a host | ZaNiheza', 'Show travelers the town you love. Earn on paid Trips, with your own page and reviews.'],
   '/community': ['Community | ZaNiheza', 'Meet the travelers and young local hosts of ZaNiheza.'],
+  '/communities': ['Communities | ZaNiheza', 'Seven communities — hiking, food, culture, posh, coffee, creators and nightlife — with plans that turn posts into trips, events and meeting up.'],
   '/feed': ['Feed | ZaNiheza', 'What’s on: events, hikes, food and plans from hosts and travelers in Rwanda.'],
   '/about': ['About us | ZaNiheza', 'An in-person social travel app where AI matches travelers with young local hosts and each other across Africa.'],
   '/help': ['Help Center | ZaNiheza', 'Answers about joining, Trips, events, hosting, verification and payments.'],
@@ -95,6 +109,36 @@ export default async (request, context) => {
     if (url.hostname.startsWith('organizer.')) return response;
     const path = url.pathname.replace(/\/+$/, '') || '/';
     if (PAGES[path]) return await staticPage(response, path);
+    // Community pages: static data (no lookup), same title format as the
+    // site's own Seo component ("Nightlife — Communities | ZaNiheza") and the
+    // community's MAIN cover image. Unknown group slugs fall through to the
+    // SPA, which renders its NotFound page.
+    const commMatch = url.pathname.match(/^\/communities\/([^/]+)\/?$/);
+    if (commMatch) {
+      const cat = COMMUNITIES[decodeURIComponent(commMatch[1])];
+      if (!cat) return response;
+      const pageUrl = `${SITE}${url.pathname}`;
+      const title = `${cat.label} — Communities | ZaNiheza`;
+      const desc = cut(cat.about, 200);
+      const image = abs(cat.cover);
+      let html = await response.text();
+      html = html.replace(/<title>[^<]*<\/title>/i, `<title>${esc(title)}</title>`);
+      html = setCanonical(html, pageUrl);
+      html = setMeta(html, 'name', 'description', desc);
+      html = setMeta(html, 'property', 'og:type', 'website');
+      html = setMeta(html, 'property', 'og:url', pageUrl);
+      html = setMeta(html, 'property', 'og:title', title);
+      html = setMeta(html, 'property', 'og:description', desc);
+      html = setMeta(html, 'property', 'og:image', image);
+      html = setMeta(html, 'name', 'twitter:image', image);
+      html = setMeta(html, 'property', 'og:image:alt', cat.label);
+      // Covers differ in size per community; leaving the home image's
+      // 1920x1080 would mislead apps, so drop width/height like the lookup path.
+      html = html.replace(/\s*<meta\s+property="og:image:(width|height)"\s+content="[^"]*"\s*\/?>/gi, '');
+      const headers = new Headers(response.headers);
+      headers.delete('content-length');
+      return new Response(html, { status: response.status, headers });
+    }
     const [, section, rawSlug] = url.pathname.match(/^\/(hosts|events|trips|venues)\/([^/]+)\/?$/) || [];
     const lookup = LOOKUPS[section];
     if (!lookup) return response;
@@ -135,4 +179,4 @@ export default async (request, context) => {
   }
 };
 
-export const config = { path: ['/', '/trips', '/hosts', '/community', '/feed', '/about', '/help', '/contact', '/hosts/*', '/events/*', '/trips/*', '/venues/*'] };
+export const config = { path: ['/', '/trips', '/hosts', '/community', '/communities', '/feed', '/about', '/help', '/contact', '/hosts/*', '/events/*', '/trips/*', '/venues/*', '/communities/*'] };
