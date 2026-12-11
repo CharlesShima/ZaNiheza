@@ -189,7 +189,7 @@ export default function Home() {
         <div className="container">
           <div className="section-head section-head--center">
             <span className="kicker">Communities</span>
-            <h2>Vibe Your Vibes</h2>
+            <h2>Find your vibe</h2>
             <p>Make New Friends In Our Communities</p>
             <p>Seven communities, each with its own color, its own people, and plans that turn posts into trips, events, and meeting up.</p>
           </div>
