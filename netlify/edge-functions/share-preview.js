@@ -120,7 +120,8 @@ async function staticPage(response, path) {
   html = setCanonical(html, `${SITE}${path === '/' ? '/' : path}`);
   html = setMeta(html, 'property', 'og:url', `${SITE}${path}`);
   html = setMeta(html, 'property', 'og:title', title);
-  if (description) { html = setMeta(html, 'name', 'description', description); html = setMeta(html, 'property', 'og:description', description); }
+  html = setMeta(html, 'name', 'twitter:title', title);
+  if (description) { html = setMeta(html, 'name', 'description', description); html = setMeta(html, 'property', 'og:description', description); html = setMeta(html, 'name', 'twitter:description', description); }
   const headers = new Headers(response.headers);
   headers.delete('content-length');
   return new Response(html, { status: response.status, headers });
@@ -155,6 +156,8 @@ export default async (request, context) => {
       html = setMeta(html, 'property', 'og:url', pageUrl);
       html = setMeta(html, 'property', 'og:title', title);
       html = setMeta(html, 'property', 'og:description', desc);
+      html = setMeta(html, 'name', 'twitter:title', title);
+      html = setMeta(html, 'name', 'twitter:description', desc);
       html = setMeta(html, 'property', 'og:image', image);
       html = setMeta(html, 'name', 'twitter:image', image);
       html = setMeta(html, 'property', 'og:image:alt', cat.label);
@@ -190,6 +193,8 @@ export default async (request, context) => {
     html = setMeta(html, 'property', 'og:url', pageUrl);
     html = setMeta(html, 'property', 'og:title', card.title);
     html = setMeta(html, 'property', 'og:description', desc);
+    html = setMeta(html, 'name', 'twitter:title', card.title);
+    html = setMeta(html, 'name', 'twitter:description', desc);
     if (card.image) {
       html = setMeta(html, 'property', 'og:image', card.image);
       html = setMeta(html, 'name', 'twitter:image', card.image);

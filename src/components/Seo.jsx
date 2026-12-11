@@ -25,6 +25,8 @@ export default function Seo({ title, description, image, noindex = false, jsonLd
       <meta property="og:url" content={`${SITE}${pathname}`} />
       <meta property="og:image" content={img} />
       <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={fullTitle} />
+      <meta name="twitter:description" content={desc} />
       <meta name="twitter:image" content={img} />
       {noindex && <meta name="robots" content="noindex" />}
       {jsonLd && <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>}
