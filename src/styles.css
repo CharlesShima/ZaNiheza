@@ -2130,6 +2130,8 @@ a.stack-card--0 { cursor: pointer; }
 /* Fast facts: the cards are white, so the numbers and text must be dark. */
 .fast-facts .fact strong { color: var(--navy-deep); }
 .fast-facts .fact span { color: var(--muted); }
+/* Dark mode: the cards turn dark navy, so the numbers must be white there. */
+[data-theme="dark"] .fast-facts .fact strong { color: #fff; }
 .facts-src { color: #8fa3bd; font-size: 13.5px; margin: 28px 0 0; border-top: 1px solid rgba(255, 255, 255, .16); padding-top: 18px; }
 .facts-src a { color: #fff; font-weight: 700; }
 .timeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; position: relative; margin-top: 8px; }

@@ -66,7 +66,44 @@ export default function About() {
           </div>
         </div>
 
-        {/* 2. WHAT ZANIHEZA IS: three product pillars */}
+        {/* 2. WHY NOW: gig economy + fast facts */}
+        <section className="about-block" aria-labelledby="why-now">
+          <div className="container">
+            <div className="about-head">
+              <span className="about-eyebrow">Why now</span>
+              <h2 id="why-now">The gig economy changed how we travel. <em>Hosts are next.</em></h2>
+            </div>
+            <div className="why-now-copy">
+              <p>The gig economy transformed how we <b>buy food, find accommodation, and get around.</b> We believe that same model can be applied to locally led experiences, especially in Africa.</p>
+              <p>In doing so, our platform will <b>create jobs</b> and contribute to economies around the world, starting with the youngest continent on Earth.</p>
+            </div>
+            <div className="fast-facts">
+              <h3>Fast facts</h3>
+              <div className="facts-grid">
+                {STATS.map(([n, t]) => <div key={n} className="fact"><strong>{n}</strong><span>{t}</span></div>)}
+              </div>
+              <p className="facts-src">
+                Figures as reported by <a href={NYT} target="_blank" rel="noreferrer">The New York Times</a> (October 28, 2023), based on United Nations population projections.
+                See also <a href={PEW} target="_blank" rel="noreferrer">Pew Research Center</a> (May 2026).
+              </p>
+            </div>
+          </div>
+        </section>
+
+{/* 3. AS FEATURED IN: press logos and links only */}
+        <section className="press-block" aria-labelledby="press-label">
+          <div className="container">
+            <p className="press-label" id="press-label">As featured in</p>
+            <div className="press-belt">
+              <div className="press-track">
+                <PressGroup />
+                <PressGroup hidden />
+              </div>
+            </div>
+          </div>
+        </section>
+
+{/* 4. WHAT ZANIHEZA IS: three product pillars */}
         <section className="about-block tint" aria-labelledby="what-is">
           <div className="container">
             <div className="about-head">
@@ -109,31 +146,7 @@ export default function About() {
           </div>
         </section>
 
-        {/* 3. WHY NOW: gig economy + fast facts */}
-        <section className="about-block" aria-labelledby="why-now">
-          <div className="container">
-            <div className="about-head">
-              <span className="about-eyebrow">Why now</span>
-              <h2 id="why-now">The gig economy changed how we travel. <em>Hosts are next.</em></h2>
-            </div>
-            <div className="why-now-copy">
-              <p>The gig economy transformed how we <b>buy food, find accommodation, and get around.</b> We believe that same model can be applied to locally led experiences, especially in Africa.</p>
-              <p>In doing so, our platform will <b>create jobs</b> and contribute to economies around the world, starting with the youngest continent on Earth.</p>
-            </div>
-            <div className="fast-facts">
-              <h3>Fast facts</h3>
-              <div className="facts-grid">
-                {STATS.map(([n, t]) => <div key={n} className="fact"><strong>{n}</strong><span>{t}</span></div>)}
-              </div>
-              <p className="facts-src">
-                Figures as reported by <a href={NYT} target="_blank" rel="noreferrer">The New York Times</a> (October 28, 2023), based on United Nations population projections.
-                See also <a href={PEW} target="_blank" rel="noreferrer">Pew Research Center</a> (May 2026).
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. OUR STORY: timeline */}
+{/* 5. OUR STORY: timeline */}
         <section className="about-block tint" id="about-story" aria-labelledby="our-story">
           <div className="container">
             <div className="about-head">
@@ -153,7 +166,7 @@ export default function About() {
           </div>
         </section>
 
-        {/* 5. WHO IT'S FOR: diaspora + young locals */}
+{/* 6. WHO IT'S FOR: diaspora + young locals */}
         <section className="about-block" aria-labelledby="who-for">
           <div className="container">
             <div className="about-head center">
@@ -180,7 +193,7 @@ export default function About() {
           </div>
         </section>
 
-        {/* 6. TRUST */}
+{/* 7. TRUST */}
         <section className="about-block tint" aria-labelledby="trust">
           <div className="container">
             <div className="about-head">
@@ -204,20 +217,7 @@ export default function About() {
           </div>
         </section>
 
-        {/* 7. AS FEATURED IN: press logos and links only */}
-        <section className="press-block" aria-labelledby="press-label">
-          <div className="container">
-            <p className="press-label" id="press-label">As featured in</p>
-            <div className="press-belt">
-              <div className="press-track">
-                <PressGroup />
-                <PressGroup hidden />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 8. CLOSING */}
+{/* 8. CLOSING */}
         <section className="about-block" aria-labelledby="about-close">
           <div className="container">
             <div className="about-close">
@@ -231,6 +231,7 @@ export default function About() {
             </div>
           </div>
         </section>
+
       </div>
     </>
   );
