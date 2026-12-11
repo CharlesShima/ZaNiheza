@@ -1950,8 +1950,12 @@ a.stack-card--0 { cursor: pointer; }
    plain box (10px radius, smaller) instead of a pill. Labels keep the
    round-4 straddle on the photo's bottom edge. Desktop untouched above
    640px (disc and pill button stay). */
+/* Round 6 (Dec 11) — Charles's direction: the tiles must NOT sit on the outer
+   dashed ring. Pull the orbit in (38vw -> 30vw) so the photos float inside,
+   in the band between the outer dashed ring and the inner dashed ring, clear
+   of both lines and closer to the outer one. Phones only; desktop untouched. */
 @media (max-width: 640px) {
-  .circle-showcase { width: min(560px, 100%); --r: min(200px, 38vw); }
+  .circle-showcase { width: min(560px, 100%); --r: min(200px, 30vw); }
   .circle-orbit--outer { inset: 5%; }
   .circle-tile__link { position: relative; width: clamp(52px, 15vw, 92px); }
   .circle-tile__name { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); margin-top: 0; line-height: 1.25; font-size: .6rem; padding: .12rem .3rem; }
