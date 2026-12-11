@@ -53,11 +53,11 @@ export async function uploadImage(original, folder = 'uploads') {
   return supabase.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
 
-// Public URL for a file in the site-media bucket (About page photos, press logos).
+// Public URL for a file in the media bucket (About page photos, press logos).
 // The URL is built from the configured Supabase project at runtime, so no
 // project URL is hardcoded here.
 export function siteMediaUrl(path) {
-  return supabase.storage.from('site-media').getPublicUrl(path).data.publicUrl;
+  return supabase.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
 
 // Host ID photos: a PRIVATE folder (host-ids/<user id>/...) only the host and the ZaNiheza team can open
