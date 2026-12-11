@@ -4,7 +4,7 @@ import Seo from '../components/Seo';
 import ConfirmButton from '../components/ConfirmButton';
 import { Loading } from '../components/Common';
 import { EventCard, eventHref } from '../components/Events';
-import { IconPin } from '../components/Icons';
+import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMoon, IconMountain, IconPin } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
 import { createPost, deletePost, getEvents, getGoGroups, getGroups, getMyGroups, getMyList, getPosts, hidePost, joinGroups, leaveGroup } from '../lib/api';
 import { useReactions } from '../components/EventActions';
@@ -27,6 +27,11 @@ const ago = (iso) => {
 const PREVIEW = 4;
 const Plus = () => <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
 const Close = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
+
+// Community icons, same as the Communities page (Communities.jsx) and the
+// community pages (CommunityPage.jsx), keyed by community key.
+const COMMUNITY_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera />, nightlife: <IconMoon /> };
+const communityIcon = (slug) => { const cat = categoryByGroup(slug); return cat ? COMMUNITY_ICONS[cat.key] : null; };
 
 // The post sheet, opened from the + button. Hosts and the team add photos and group tags;
 // everyone can share a thought or where they're going.
@@ -121,8 +126,8 @@ export function Composer({ groups, defaultTag, onPosted, onClose, lockedTag }) {
             </div>
             {!lockedTag && (
               <fieldset className="feed-compose__tags">
-                <legend>Groups <span className="hint">(up to 3)</span></legend>
-                <div>{groups.map((g) => <button key={g.slug} type="button" aria-pressed={tags.includes(g.slug)} className={tags.includes(g.slug) ? 'is-on' : ''} onClick={() => toggleTag(g.slug)}>#{g.name}</button>)}</div>
+                <legend>Communities <span className="hint">(up to 3)</span></legend>
+                <div>{groups.map((g) => <button key={g.slug} type="button" aria-pressed={tags.includes(g.slug)} className={tags.includes(g.slug) ? 'is-on' : ''} onClick={() => toggleTag(g.slug)}>{communityIcon(g.slug)}#{g.name}</button>)}</div>
               </fieldset>
             )}
             <div className="feed-compose__row">
@@ -207,7 +212,7 @@ export function PostCard({ post, mine, canRemove, canHide, groupName, onTag, onD
       {ev && <EventCard event={ev} reactions={reactions} groups={goGroups?.[ev.id] || []} source="feed" variant="feed" post={post} postState={postState} />}
       {post.kind === 'trip_share' && post.trip && <Link className="chip" to={`/trips/${post.trip.slug}`}>Trip: {post.trip.title}</Link>}
       {(post.tags || []).length > 0 && (
-        <div className="feed-tags">{post.tags.map((t) => <button key={t} type="button" onClick={() => onTag(t)}>#{groupName(t)}</button>)}</div>
+        <div className="feed-tags">{post.tags.map((t) => <button key={t} type="button" onClick={() => onTag(t)}>{communityIcon(t)}#{groupName(t)}</button>)}</div>
       )}
       {!ev && <PostActions post={post} state={postState} mine={mine} shareCommunity={shareCommunity} />}
     </article>
@@ -266,7 +271,7 @@ export default function Feed() {
     setComposing(true);
   }
 
-  const chips = [['all', 'For you'], ...(user ? [['mylist', 'My List']] : []), ...(myGroups.length ? [['mine', 'My groups']] : []), ['events', 'Events'], ...list.map((g) => [g.slug, g.name])];
+  const chips = [['all', 'For you'], ...(user ? [['mylist', 'My List']] : []), ...(myGroups.length ? [['mine', 'My communities']] : []), ['events', 'Events'], ...list.map((g) => [g.slug, g.name])];
 
   return (
     <>

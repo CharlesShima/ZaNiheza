@@ -1143,6 +1143,8 @@ a.op-plan__cta--outline { display: inline-flex; align-items: center; justify-con
 .feed-compose__tags > div { display: flex; gap: .4rem; flex-wrap: wrap; }
 .feed-compose__tags button { min-height: 38px; padding: 0 .85rem; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; font: 700 .88rem var(--font-body); color: var(--ink); cursor: pointer; }
 .feed-compose__tags button.is-on { background: var(--amber); border-color: var(--amber); color: var(--navy-deep); }
+.feed-compose__tags button, .feed-tags button { display: inline-flex; align-items: center; gap: .35rem; }
+.feed-compose__tags button svg, .feed-tags button svg { width: 16px; height: 16px; flex: none; }
 .feed-compose__row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; }
 .feed-compose__row > label:first-child { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; font-weight: 700; flex: 1 1 180px; }
 .feed-author__name { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
