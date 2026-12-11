@@ -9,6 +9,10 @@ function readingTime(body) {
   return Math.max(1, Math.round(words / 200));
 }
 
+function isImageUrl(text) {
+  return /^https?:\/\/\S+\.(?:jpg|jpeg|png|webp)$/i.test(text);
+}
+
 export default function BlogPost() {
   const { slug } = useParams();
   const { data: post, loading } = useAsync(() => getBlogPost(slug), [slug]);
@@ -39,7 +43,13 @@ export default function BlogPost() {
           </p>
           {post.cover_image && <img className="blog-article__cover" src={post.cover_image} alt="" />}
           {post.summary && <p className="blog-article__summary">{post.summary}</p>}
-          {paras.map((p, i) => <p key={i}>{p}</p>)}
+          {paras.map((p, i) => {
+            if (isImageUrl(p)) return <img key={i} className="blog-article__inline-image" src={p} alt="" loading="lazy" />;
+            if (i > 0 && isImageUrl(paras[i - 1]) && p.startsWith('Photo: ')) {
+              return <p key={i} className="blog-article__caption">{p}</p>;
+            }
+            return <p key={i}>{p}</p>;
+          })}
           <div className="blog-article__foot">
             <Link to="/join" className="btn btn--amber">Join free</Link>
             <Link to="/blog" className="btn btn--outline">More stories</Link>
