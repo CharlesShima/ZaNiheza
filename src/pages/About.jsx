@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
+import { siteMediaUrl } from '../lib/supabase';
 
 const NYT = 'https://www.nytimes.com/interactive/2023/10/28/world/africa/africa-youth-population.html';
 const PEW = 'https://www.pewresearch.org/short-reads/2026/05/19/5-facts-about-africas-population-growth/';
@@ -12,10 +13,10 @@ const STATS = [
 ];
 
 const PRESS = [
-  { key: 'tn', cls: 'pl-tn', name: 'Travel Noire', logo: '/media/press-travel-noire.png', url: 'https://travelnoire.com/how-zaniheza-is-digitizing-african-travel' },
-  { key: 'pw', cls: 'pl-pw', name: 'PhocusWire', logo: '/media/press-phocuswire.png', url: 'https://www.phocuswire.com/chasing-dream-digitalize-immersive-travel-in-Africa' },
-  { key: 'vtj', cls: 'pl-vtj', name: 'Vancouver Tech Journal', logo: '/media/press-vancouver-tech-journal.png', url: 'https://vantechjournal.com/p/charles-kishi-zaniheza' },
-  { key: 'rc', cls: 'pl-rc', name: 'CBC Radio Canada', logo: '/media/press-radio-canada.png', url: 'https://ici.radio-canada.ca/article/info/recit/5429/genocide-rwanda-voyages-internet-entrepreneur-cb' },
+  { key: 'tn', cls: 'pl-tn', name: 'Travel Noire', logo: siteMediaUrl('press/press-travel-noire.png'), url: 'https://travelnoire.com/how-zaniheza-is-digitizing-african-travel' },
+  { key: 'pw', cls: 'pl-pw', name: 'PhocusWire', logo: siteMediaUrl('press/press-phocuswire.png'), url: 'https://www.phocuswire.com/chasing-dream-digitalize-immersive-travel-in-Africa' },
+  { key: 'vtj', cls: 'pl-vtj', name: 'Vancouver Tech Journal', logo: siteMediaUrl('press/press-vancouver-tech-journal.png'), url: 'https://vantechjournal.com/p/charles-kishi-zaniheza' },
+  { key: 'rc', cls: 'pl-rc', name: 'CBC Radio Canada', logo: siteMediaUrl('press/press-radio-canada.png'), url: 'https://ici.radio-canada.ca/article/info/recit/5429/genocide-rwanda-voyages-internet-entrepreneur-cb' },
 ];
 
 const TIMELINE = [
@@ -130,8 +131,8 @@ export default function About() {
                 <p>Young locals lead the way to the cafés, markets, studios, and music their towns never advertise. Hosting is real work, and hosts earn from what they host.</p>
                 {/* Fit, never crop: the whole photo shows, with a blurred blend of the same photo behind it. */}
                 <div className="media media--fit">
-                  <img className="media--fit__back" src="/media/roche-host.jpg" alt="" aria-hidden="true" />
-                  <img src="/media/roche-host.jpg" alt="Roche, a young local host, pouring milk into an iced coffee" loading="lazy" />
+                  <img className="media--fit__back" src={siteMediaUrl('about/roche-host.jpg')} alt="" aria-hidden="true" />
+                  <img src={siteMediaUrl('about/roche-host.jpg')} alt="Roche, a young local host, pouring milk into an iced coffee" loading="lazy" />
                 </div>
               </article>
               <article className="pillar">
@@ -176,7 +177,7 @@ export default function About() {
             </div>
             <div className="who-grid">
               <article className="who-card dark">
-                <img src="/media/global-african-diaspora.jpg" alt="A joyful crowd of young Africans at a festival, celebrating together" loading="lazy" />
+                <img src={siteMediaUrl('about/global-african-diaspora.jpg')} alt="A joyful crowd of young Africans at a festival, celebrating together" loading="lazy" />
                 <div className="body">
                   <h3>For the Global African <em>Diaspora</em>, and every traveler</h3>
                   <p>Arriving somewhere new shouldn’t mean being alone in it. Meet young locals who know the town, join small groups that share your vibe, and find the places no guidebook lists.</p>
