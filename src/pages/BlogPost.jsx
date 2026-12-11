@@ -13,6 +13,15 @@ function isImageUrl(text) {
   return /^https?:\/\/\S+\.(?:jpg|jpeg|png|webp)$/i.test(text);
 }
 
+function renderInline(text) {
+  const parts = String(text).split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, j) => {
+    const m = /^\*\*([^*]+)\*\*$/.exec(part);
+    if (m) return <strong key={j}>{m[1]}</strong>;
+    return part;
+  });
+}
+
 export default function BlogPost() {
   const { slug } = useParams();
   const { data: post, loading } = useAsync(() => getBlogPost(slug), [slug]);
@@ -48,7 +57,9 @@ export default function BlogPost() {
             if (i > 0 && isImageUrl(paras[i - 1]) && p.startsWith('Photo: ')) {
               return <p key={i} className="blog-article__caption">{p}</p>;
             }
-            return <p key={i}>{p}</p>;
+            if (p.startsWith('## ')) return <h2 key={i} className="blog-article__h2">{renderInline(p.slice(3))}</h2>;
+            if (p.startsWith('### ')) return <h3 key={i} className="blog-article__h3">{renderInline(p.slice(4))}</h3>;
+            return <p key={i}>{renderInline(p)}</p>;
           })}
           <div className="blog-article__foot">
             <Link to="/join" className="btn btn--amber">Join free</Link>
