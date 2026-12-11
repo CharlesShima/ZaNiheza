@@ -1863,6 +1863,17 @@ a.stack-card--0 { cursor: pointer; }
 .why-strip span { color: var(--muted); }
 .why-strip b { color: var(--ink); }
 
+/* Ineza avatar: cropped circular profile image of the AI agent, so she looks
+   personable. She is labeled as the AI everywhere she appears — never a host,
+   never in People. Only the cropped avatar is used, never the full portrait. */
+.ineza-avatar { display: block; margin-inline: auto; margin-bottom: .5rem; border-radius: 50%; object-fit: cover; border: 3px solid var(--amber); animation: ineza-float 5s ease-in-out infinite alternate, ineza-glow 5s ease-in-out infinite alternate; }
+.ineza-avatar--sm { width: 56px; height: 56px; margin-inline: 0; }
+.ineza-avatar--lg { width: 72px; height: 72px; }
+.section-head .ineza-label { margin: 0 0 .6rem; font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--navy); }
+@keyframes ineza-float { from { transform: translateY(-4px); } to { transform: translateY(4px); } }
+@keyframes ineza-glow { from { box-shadow: 0 0 0 4px rgba(254, 172, 44, .18), 0 0 12px rgba(254, 172, 44, .25); } to { box-shadow: 0 0 0 4px rgba(254, 172, 44, .3), 0 0 28px rgba(254, 172, 44, .45); } }
+@media (prefers-reduced-motion: reduce) { .ineza-avatar { animation: none; } }
+
 .ineza-demo { display: grid; gap: .8rem; }
 .ineza-demo > p { text-align: center; }
 .ineza-demo__sample { justify-self: center; display: inline-block; font-size: .75rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--navy-deep); background: var(--amber); border-radius: 999px; padding: .3rem .75rem; }

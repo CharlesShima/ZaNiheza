@@ -261,7 +261,8 @@ export default function Home() {
             </li>
             <li className="card">
               <span className="how-steps__num" aria-hidden="true">2</span>
-              <h3>Ineza matches you</h3>
+              <img className="ineza-avatar ineza-avatar--sm" src="/media/ineza-avatar.jpg" alt="Ineza, ZaNiheza's AI agent" loading="lazy" />
+              <h3>Our AI agent Ineza matches you</h3>
               <p>Ineza matches you with verified hosts and fellow travelers who share it — by interests, towns, and dates.</p>
               <p className="small muted">Ineza means goodness in Kinyarwanda.</p>
             </li>
@@ -283,7 +284,9 @@ export default function Home() {
       <section className="section section--sand" id="ineza-demo" aria-labelledby="ineza-demo-title">
         <div className="container narrow">
           <div className="section-head section-head--center">
-            <h2 id="ineza-demo-title">Ineza matches you with hosts who share your interests.</h2>
+            <img className="ineza-avatar ineza-avatar--lg" src="/media/ineza-avatar.jpg" alt="Ineza, ZaNiheza's AI agent" loading="lazy" />
+            <p className="ineza-label">Ineza · AI agent</p>
+            <h2 id="ineza-demo-title">Our AI agent Ineza matches you with hosts who share your interests.</h2>
             <p>Pick your vibe and Ineza matches you with hosts and fellow travelers who love the same things. Follow them, then go together.</p>
           </div>
           {demoHost && (
