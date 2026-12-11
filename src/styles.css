@@ -2230,6 +2230,11 @@ a.stack-card--0 { cursor: pointer; }
 .blog-article__caption { font-size: .9rem; color: var(--muted); margin: 0 0 1.5rem; }
 .blog-article__summary { font-size: 1.25rem; color: var(--muted); line-height: 1.5; }
 .blog-article__foot { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2.5rem; }
+.blog-article__table-wrap { overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--white); }
+.blog-article__table { width: 100%; border-collapse: collapse; font-size: .95rem; line-height: 1.45; }
+.blog-article__table th { background: var(--navy); color: var(--white); text-align: left; font-weight: 700; padding: .75rem .9rem; white-space: nowrap; }
+.blog-article__table td { padding: .75rem .9rem; border-top: 1px solid var(--line); vertical-align: top; }
+.blog-article__table tbody tr:nth-child(even) td { background: var(--cream); }
 @media (max-width: 700px) {
   .blog-featured { grid-template-columns: 1fr; }
   .blog-featured img, .blog-featured .blog-card__noimg { min-height: 200px; }

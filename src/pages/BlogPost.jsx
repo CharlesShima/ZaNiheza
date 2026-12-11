@@ -22,6 +22,19 @@ function renderInline(text) {
   });
 }
 
+function parseTable(text) {
+  const lines = String(text).split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 3) return null;
+  if (!lines[0].startsWith('|') || !lines[1].startsWith('|')) return null;
+  if (!/^\|[\s:|-]+\|$/.test(lines[1]) || !lines[1].includes('-')) return null;
+  const cells = (line) => line.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+  const header = cells(lines[0]);
+  if (header.length < 2) return null;
+  const rows = lines.slice(2).map(cells).filter((r) => r.length === header.length);
+  if (!rows.length) return null;
+  return { header, rows };
+}
+
 export default function BlogPost() {
   const { slug } = useParams();
   const { data: post, loading } = useAsync(() => getBlogPost(slug), [slug]);
@@ -53,6 +66,23 @@ export default function BlogPost() {
           {post.cover_image && <img className="blog-article__cover" src={post.cover_image} alt="" />}
           {post.summary && <p className="blog-article__summary">{post.summary}</p>}
           {paras.map((p, i) => {
+            const table = parseTable(p);
+            if (table) {
+              return (
+                <div key={i} className="blog-article__table-wrap">
+                  <table className="blog-article__table">
+                    <thead>
+                      <tr>{table.header.map((h, j) => <th key={j}>{renderInline(h)}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      {table.rows.map((row, r) => (
+                        <tr key={r}>{row.map((cell, j) => <td key={j}>{renderInline(cell)}</td>)}</tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            }
             if (isImageUrl(p)) return <img key={i} className="blog-article__inline-image" src={p} alt="" loading="lazy" />;
             if (i > 0 && isImageUrl(paras[i - 1]) && p.startsWith('Photo: ')) {
               return <p key={i} className="blog-article__caption">{p}</p>;
