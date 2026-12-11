@@ -1907,6 +1907,11 @@ a.stack-card--0 { cursor: pointer; }
    stacking context, so a button inside it could never paint above the tiles.
    As a sibling with z-index 3 it is always on top, at any rotation angle. */
 .circle-cta { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 3; }
+/* Keep the centering on hover: .btn:hover sets transform: translateY(-1px),
+   which would otherwise replace the centering translate and throw the button
+   half its width to the right (desktop check, Dec 10). This rule ties that
+   specificity and comes later, so it wins. */
+.circle-cta:hover { transform: translate(-50%, -50%) translateY(-1px); }
 .circle-cap { text-align: center; color: var(--muted); margin: .5rem 0 2rem; }
 @keyframes circle-spin { to { transform: rotate(360deg); } }
 @keyframes circle-spin-rev { from { transform: rotate(var(--a-neg)); } to { transform: rotate(calc(var(--a-neg) - 360deg)); } }
