@@ -2,17 +2,15 @@ import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import Imigongo from '../components/Imigongo';
-import { Avatar } from '../components/Common';
 import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMoon, IconMountain } from '../components/Icons';
 import FollowButton from '../components/FollowButton';
 import { Faq } from '../components/Sections';
 import { useSettings } from '../lib/settings';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
-import { getEvents, getHosts, getMembers } from '../lib/api';
+import { getEvents, getHosts } from '../lib/api';
 import { dayNum, formatDate, formatTime } from '../lib/format';
 import { CATEGORIES, categoriesOf, categoryByKey } from '../lib/categories';
-import { hostPlace } from '../lib/rwanda';
 import { THEMES } from '../lib/content';
 import { SEO } from '../lib/content';
 
@@ -96,16 +94,7 @@ export default function Home() {
     const target = params.get('join') ? 'join' : params.get('host') ? 'host' : null;
     if (target) document.getElementById(target)?.scrollIntoView();
   }, [authLoading, params]);
-  const members = useAsync(() => getMembers(200), []);
   const hosts = useAsync(getHosts, []);
-  // Newest people with a photo: hosts first, then travelers (a host who also travels shows once)
-  const hostUsers = new Set((hosts.data || []).map((h) => h.user_id));
-  const monthPeople = [
-    ...[...(hosts.data || [])].reverse().filter((h) => h.photo_url).slice(0, 2)
-      .map((h) => ({ key: `h${h.id}`, name: h.name.split(' ')[0], photo: h.photo_url, role: 'Host', place: hostPlace(h), href: `/hosts/${h.slug || h.id}` })),
-    ...(members.data || []).filter((m) => m.avatar_url && !hostUsers.has(m.id)).slice(0, 2)
-      .map((m) => ({ key: `m${m.id}`, name: m.first_name, photo: m.avatar_url, role: 'Traveler', place: m.home_city || m.country || 'Traveler', href: m.slug ? `/travelers/${m.slug}` : '/people' })),
-  ];
   // Ineza demo: a labeled sample match. Rukundo is the mockup's example host;
   // fall back to the first approved host with a photo. Nothing here is live matching.
   const demoHost = (hosts.data || []).find((h) => (h.name || '').startsWith('Rukundo')) || (hosts.data || []).find((h) => h.photo_url) || null;
@@ -139,19 +128,6 @@ export default function Home() {
             </div>
           </div>
           <HeroRing user={user} />
-          {monthPeople.length > 0 && (
-            <div className="hero-faces-block">
-              <div className="hero-faces">
-                {monthPeople.map((x) => (
-                  <Link key={x.key} to={x.href} className="hero-face">
-                    <Avatar src={x.photo} name={x.name} />
-                    <span><b>{x.name}</b><span>{x.role} · {x.place}</span></span>
-                  </Link>
-                ))}
-              </div>
-              <p className="hero-faces__cap">Real faces first — hosts &amp; travelers you could meet this week.</p>
-            </div>
-          )}
         </div>
       </section>
       <Imigongo />
