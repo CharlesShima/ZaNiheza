@@ -18,6 +18,7 @@ import SignIn from './pages/SignIn';
 import Me from './pages/Me';
 import HostApply from './pages/HostApply';
 import Feed from './pages/Feed';
+import LinkUp from './pages/LinkUp';
 import Notifications from './pages/Notifications';
 import Messages from './pages/Messages';
 import EventDetail from './pages/EventDetail';
@@ -108,6 +109,7 @@ export default function App() {
         <Route path="host" element={<HostApply />} />
         <Route path="host/:slug" element={<HostRedirect />} />
         <Route path="feed" element={<Feed />} />
+        <Route path="link-up" element={<LinkUp />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="messages" element={<Messages />} />
         <Route path="messages/:id" element={<Messages />} />

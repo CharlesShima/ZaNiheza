@@ -27,3 +27,12 @@ export const IconFeed = () => <svg {...S}><rect x="3" y="4" width="18" height="1
 export const IconCalendar = () => <svg {...S}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>;
 export const IconCheck = () => <svg {...S}><path d="m5 12 5 5 9-10" /></svg>;
 export const IconGrid = () => <svg {...S}><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg>;
+
+// Airbnb-style pictograms for belonging: small, colorful, detailed illustrations
+// for the bottom menu, always labelled. Functional UI elsewhere stays thin-line.
+const P = { width: 30, height: 30, viewBox: '0 0 48 48', 'aria-hidden': 'true' };
+export const PictoFeed = () => <svg {...P}><rect x="7" y="8" width="34" height="32" rx="7" fill="#FEAC2C"/><rect x="13" y="15" width="22" height="5" rx="2.5" fill="#032F60"/><rect x="13" y="24" width="16" height="4" rx="2" fill="#fff"/><rect x="13" y="31" width="20" height="4" rx="2" fill="#D6336C"/></svg>;
+export const PictoPeople = () => <svg {...P}><circle cx="18" cy="17" r="8" fill="#D6336C"/><circle cx="32" cy="19" r="7" fill="#2E7D4F"/><path d="M6 40c2-8 7-12 13-12s11 4 13 12z" fill="#032F60"/><path d="M27 31c6-2 12 2 14 9H29z" fill="#FEAC2C"/></svg>;
+export const PictoLinkUp = () => <svg {...P}><circle cx="24" cy="24" r="20" fill="#032F60"/><circle cx="24" cy="24" r="13" fill="none" stroke="#FEAC2C" strokeWidth="3"/><circle cx="24" cy="24" r="5" fill="#D6336C"/><circle cx="35" cy="14" r="4" fill="#2E7D4F"/><circle cx="13" cy="35" r="3.5" fill="#FEAC2C"/></svg>;
+export const PictoCommunities = () => <svg {...P}><circle cx="15" cy="15" r="9" fill="#2E7D4F"/><circle cx="33" cy="15" r="9" fill="#D6336C"/><circle cx="15" cy="33" r="9" fill="#FEAC2C"/><circle cx="33" cy="33" r="9" fill="#6C4FD8"/><circle cx="24" cy="24" r="6" fill="#fff"/></svg>;
+export const PictoProfile = () => <svg {...P}><circle cx="24" cy="16" r="9" fill="#C65D3B"/><path d="M8 42c3-10 9-15 16-15s13 5 16 15z" fill="#032F60"/><circle cx="24" cy="34" r="4" fill="#FEAC2C"/></svg>;
