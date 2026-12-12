@@ -16,10 +16,10 @@ const SEED = [
 ];
 const POS = Object.fromEntries(SEED.map((v) => [v.slug, v]));
 const AVATARS = [
-  ['nightlife-woman', 'Nightlife', '♪', '#D6336C'], ['foodie-man', 'Foodies', '🍽', '#2E7D4F'],
+  ['nightlife-woman', 'Nightlife woman', '♪', '#D6336C'], ['foodie-man', 'Foodies', '🍽', '#2E7D4F'],
   ['culture-woman', 'Culture', '✦', '#C65D3B'], ['hiker-man', 'Hikers', '⛰', '#2E7D4F'],
   ['posh-woman', 'Posh', '◆', '#C9A227'], ['coffee-man', 'Coffee', '☕', '#7B4B2A'],
-  ['creator-woman', 'Creators', '◎', '#6C4FD8'], ['nightlife-man', 'Nightlife', '♫', '#D6336C'],
+  ['creator-woman', 'Creators', '◎', '#6C4FD8'], ['nightlife-man', 'Nightlife man', '♫', '#D6336C'],
 ];
 
 export default function LinkUp() {

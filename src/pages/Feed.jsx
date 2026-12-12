@@ -283,11 +283,11 @@ export default function Feed() {
         <h1 className="sr-only">Feed</h1>
         <div className="feed-chips" role="group" aria-label="Show">
           <div className="container feed-chips__row">
-            {chips.map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={filter === k} className={filter === k ? 'is-on' : ''} onClick={() => show(k)}>{['all', 'mine', 'events', 'mylist'].includes(k) ? label : `#${label}`}</button>
-            ))}
             {[['all', 'All locations'], ['Lagos', 'Lagos'], ['Kigali', 'Kigali']].map(([k, label]) => (
               <button key={k} type="button" aria-pressed={city === k} className={city === k ? 'is-on' : ''} onClick={() => showCity(k)}>{label}</button>
+            ))}
+            {chips.map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={filter === k} className={filter === k ? 'is-on' : ''} onClick={() => show(k)}>{['all', 'mine', 'events', 'mylist'].includes(k) ? label : `#${label}`}</button>
             ))}
           </div>
         </div>
