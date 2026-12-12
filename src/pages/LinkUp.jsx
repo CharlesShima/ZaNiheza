@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
+import AvatarSetup from '../components/AvatarSetup';
 
 const SEED = [
   { id: 'seed-detty', slug: 'detty-december-village-lagos', name: 'Detty December Village', city: 'Lagos', area: 'Lagos', category: 'Nightlife', x: 46, y: 42, color: '#D6336C' },
@@ -15,13 +16,16 @@ const SEED = [
   { id: 'seed-onomo', slug: 'onomo-hotel-kigali', name: 'ONOMO Hotel', city: 'Kigali', area: 'Kigali', category: 'Creators', x: 28, y: 70, color: '#6C4FD8' },
 ];
 const POS = Object.fromEntries(SEED.map((v) => [v.slug, v]));
-const AVATARS = [
-  ['nightlife-woman', 'Nightlife woman', '♪', '#D6336C'], ['foodie-man', 'Foodies', '🍽', '#2E7D4F'],
-  ['culture-woman', 'Culture', '✦', '#C65D3B'], ['hiker-man', 'Hikers', '⛰', '#2E7D4F'],
-  ['posh-woman', 'Posh', '◆', '#C9A227'], ['coffee-man', 'Coffee', '☕', '#7B4B2A'],
-  ['creator-woman', 'Creators', '◎', '#6C4FD8'], ['nightlife-man', 'Nightlife man', '♫', '#D6336C'],
-];
 
+
+const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08] };
+function tileUrl(lat, lng, z, dx, dy) {
+  const n = 2 ** z;
+  const x = Math.floor(((lng + 180) / 360) * n) + dx;
+  const latRad = (lat * Math.PI) / 180;
+  const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n) + dy;
+  return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+}
 export default function LinkUp() {
   const { user, profile } = useAuth();
   const [city, setCity] = useState(() => localStorage.getItem('zn-linkup-city') || 'Lagos');
@@ -98,7 +102,7 @@ export default function LinkUp() {
         </div>
         {view === 'map' ? (
           <div className="linkup-map" aria-label={`${city} venue map`}>
-            <div className="linkup-map__road" /><div className="linkup-map__road linkup-map__road--2" />
+            {[-1,0,1].map((dy) => [-1,0,1].map((dx) => <img key={`${dx}-${dy}`} className="linkup-map__tile" style={{ left: `${(dx+1)*33.333}%`, top: `${(dy+1)*33.333}%` }} src={tileUrl(CENTERS[city][0], CENTERS[city][1], 12, dx, dy)} alt="" loading="lazy" />))}
             {cityVenues.map((v) => (
               <button key={v.id} type="button" className="linkup-bubble" style={{ left: `${v.x}%`, top: `${v.y}%` }} onClick={() => setSelected(v)}>
                 <b style={{ background: v.color, width: 52 + Math.min(34, v.count * 2), height: 52 + Math.min(34, v.count * 2) }}>{v.count || '◎'}</b><span>{v.name}</span>
@@ -119,10 +123,7 @@ export default function LinkUp() {
           <div className="card"><h2>I am open to Link Up</h2><p>Auto shows {city} and dates only. Manual check-in joins a venue bubble tonight. Pause anytime.</p>
             <button type="button" className={`linkup-switch ${optIn ? 'is-on' : ''}`} aria-pressed={optIn} onClick={() => saveSettings(!optIn)}><span /></button>
             <p>{optIn ? 'Visible to signed-in members in your city.' : 'Invisible until you turn this on.'}</p></div>
-          <div className="card"><h2>Name your avatar</h2><div className="linkup-avatars">{AVATARS.map(([key, label, icon, color]) => (
-            <button key={key} type="button" className={avatarKey === key ? 'is-on' : ''} onClick={() => setAvatarKey(key)}><b style={{ background: color }}>{icon}</b><span>{label}</span></button>))}</div>
-            <label>Avatar name<input value={avatarName} onChange={(e) => setAvatarName(e.target.value)} placeholder="Lagos Ada" maxLength="32" /></label>
-            <button type="button" className="btn btn--navy" onClick={saveAvatar}>Save avatar</button></div>
+          {!(profile?.avatar_name || avatarName) ? <AvatarSetup /> : <div className="card"><h2>Your avatar</h2><p>{profile?.avatar_name || avatarName} is ready. Edit your miniature avatar and name in your profile.</p><Link className="btn btn--outline" to="/me">Edit in Profile</Link></div>}
           <div className="card"><h2>Add a venue</h2><p>Travelers create the map. Search and capture places, then check in. Venue data helps us onboard organizers and hosts by demand.</p>
             <label>Venue name<input value={newVenue} onChange={(e) => setNewVenue(e.target.value)} placeholder="Club or place name" /></label>
             <button type="button" className="btn btn--amber" onClick={addVenue}>Capture venue</button></div>

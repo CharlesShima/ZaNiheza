@@ -10,6 +10,7 @@ import Onboarding from './Onboarding';
 import { IconFeed, IconHome, IconPlane, IconSparkle, IconTicket, IconUser, IconUsers } from '../components/Icons';
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
 import AvatarPicker from '../components/AvatarPicker';
+import AvatarSetup from '../components/AvatarSetup';
 import { useAuth } from '../lib/auth';
 import { setMode } from '../lib/mode';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
@@ -446,6 +447,7 @@ export default function Me() {
               <DashRow title="Edit my profile" sub="Photo, About me, loves and towns" onClick={() => go('profile')} />
               {profile?.slug && <DashRow title="See my public profile" sub="Exactly what visitors see" to={`/travelers/${profile.slug}`} />}
               <DashRow title="Photo albums" sub="Your trip albums, in their own tab" onClick={() => go('profile')} />
+              <div style={{ padding: '.75rem' }}><AvatarSetup compact /></div>
             </DashSection>
             <button type="button" className="btn btn--outline dash-logout--bottom" onClick={signOut}>Log out</button>
           </div>

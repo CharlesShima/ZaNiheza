@@ -2273,3 +2273,6 @@ a.stack-card--0 { cursor: pointer; }
 .linkup__msg { background:#FFF3D6; border-radius:14px; padding:1rem; font-weight:700; }
 .linkup-venue .tag { display:inline-block; margin:.35rem 0 .2rem; }
 .linkup-venue .btn { display:block; clear:both; }
+.linkup-map__tile { position:absolute; width:33.4%; height:33.4%; object-fit:cover; opacity:.92; }
+.linkup-map { background:#dce8dd; }
+.linkup-avatars img { width:64px; height:64px; object-fit:cover; border-radius:50%; display:block; margin:auto; background:#fff; }
