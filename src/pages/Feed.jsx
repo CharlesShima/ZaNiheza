@@ -224,6 +224,7 @@ export default function Feed() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const filter = params.get('g') || 'all';
+  const city = params.get('city') || 'all';
   const [tick, setTick] = useState(0);
   const [mineTick, setMineTick] = useState(0);
   const [composing, setComposing] = useState(false);
@@ -256,7 +257,9 @@ export default function Feed() {
   };
   // The Feed's own share image: the focused post's community cover, else the open group's cover.
   const shareImage = categoryCoverUrl((focus.data && categoryByGroup((focus.data.tags || [])[0])) || (group && categoryByGroup(group.slug)));
-  const show = (k) => { setParams(k === 'all' ? {} : { g: k }); window.scrollTo(0, 0); };
+  const show = (k) => { const next = {}; if (k !== 'all') next.g = k; if (city !== 'all') next.city = city; setParams(next); window.scrollTo(0, 0); };
+  const showCity = (c) => { const next = {}; if (filter !== 'all') next.g = filter; if (c !== 'all') next.city = c; setParams(next); window.scrollTo(0, 0); };
+  const inCity = (p) => city === 'all' || [p.town, p.body, p.event?.town, p.event?.place, p.event?.title].filter(Boolean).join(' ').toLowerCase().includes(city.toLowerCase());
   const joined = group && myGroups.includes(group.slug);
 
   async function toggleJoin() {
@@ -283,6 +286,9 @@ export default function Feed() {
             {chips.map(([k, label]) => (
               <button key={k} type="button" aria-pressed={filter === k} className={filter === k ? 'is-on' : ''} onClick={() => show(k)}>{['all', 'mine', 'events', 'mylist'].includes(k) ? label : `#${label}`}</button>
             ))}
+            {[['all', 'All locations'], ['Lagos', 'Lagos'], ['Kigali', 'Kigali']].map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={city === k} className={city === k ? 'is-on' : ''} onClick={() => showCity(k)}>{label}</button>
+            ))}
           </div>
         </div>
         <div className="container feed-grid">
@@ -298,7 +304,7 @@ export default function Feed() {
               const past = new Date(e.ends_at || e.starts_at).getTime() < Date.now() - 86400000;
               return <div key={e.id} className={past || e.status === 'cancelled' ? 'feed-saved is-past' : 'feed-saved'}>{(past || e.status === 'cancelled') && <span className="feed-saved__tag">{e.status === 'cancelled' ? 'Cancelled' : 'Past'}</span>}<EventCard event={e} reactions={reactions} groups={goGroups.data?.[e.id] || []} source="my_list" /></div>;
             }) : <div className="empty"><strong>Your list is empty</strong>Tap My List on any event to keep it here. Only you can see your list.</div>) : posts.loading ? <Loading /> : (posts.data || []).length
-              ? (user ? posts.data : posts.data.slice(0, PREVIEW)).filter((p) => p.id !== focus.data?.id).map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} postState={postState} shareCommunity={communityOf(p)} />)
+              ? (user ? posts.data : posts.data.slice(0, PREVIEW)).filter(inCity).filter((p) => p.id !== focus.data?.id).map((p) => <PostCard key={p.id} post={p} mine={user?.id === p.author_id} canRemove={isAdmin} groupName={groupName} onTag={show} onDeleted={refresh} reactions={reactions} goGroups={goGroups.data} postState={postState} shareCommunity={communityOf(p)} />)
               : <div className="empty"><strong>{group ? `Nothing in #${group.name} yet` : 'Nothing here yet'}</strong></div>}
             {!user && !posts.loading && !myList && (
               <div className="feed-gate">

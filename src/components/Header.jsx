@@ -86,6 +86,7 @@ export default function Header() {
         <nav className="nav" aria-label="Top">
           <NavLink to="/feed" className="nav-feed">Feed</NavLink>
           <NavLink to="/people" className="nav-people">People</NavLink>
+          <NavLink to="/link-up" className="nav-linkup">Link Up</NavLink>
           <NavLink to="/blog" className="nav-blog">Blog</NavLink>
           {user
             ? <NavLink to={dashTo} className={`nav-join${inDash ? ' active' : ''}`}>Dashboard</NavLink>
@@ -109,6 +110,8 @@ export default function Header() {
               <button type="button" className="menu-sheet__theme" onClick={toggleTheme} aria-pressed={theme === 'dark'}>
                 {theme === 'dark' ? <SunIcon /> : <MoonIcon />} {theme === 'dark' ? 'Light mode' : 'Dark mode'}
               </button>
+              <Link to="/">Home</Link>
+              <Link to="/link-up">Link Up</Link>
               <Link to="/trips" className="menu-wide-only">Trips</Link>
               <Link to="/events" className="menu-wide-only">What’s on</Link>
               <Link to="/hosts">Become a host</Link>

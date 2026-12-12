@@ -1,14 +1,14 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useMode } from '../lib/mode';
-import { IconCalendar, IconFeed, IconGrid, IconHome, IconUser, IconUsers } from './Icons';
+import { IconCalendar, IconFeed, IconUser, IconUsers, PictoCommunities, PictoFeed, PictoLinkUp, PictoPeople, PictoProfile } from './Icons';
 
 const IconMenu = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
 const IconPlus = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 8v8M8 12h8" /></svg>;
 
-// Phones only: one app-style menu at the bottom, like Airbnb.
-// Traveling: Home, Feed, People, Communities, Profile. Events is hidden for now;
-// Trips and What's on stay reachable from Home and the menu.
+// Phones only: Feed, People, Link Up center, Communities, Profile.
+// Home lives in the hamburger menu and logo tap. Colorful pictograms,
+// Airbnb-style illustrations for belonging, always labelled.
 export default function BottomNav() {
   const { user, host } = useAuth();
   const mode = useMode();
@@ -31,16 +31,16 @@ export default function BottomNav() {
 
   const meActive = ['/me', '/host', '/join', '/login'].includes(pathname);
   const items = [
-    ['/', 'Home', <IconHome key="i" />, pathname === '/'],
-    ['/feed', 'Feed', <IconFeed key="i" />, pathname === '/feed'],
-    ['/people', 'People', <IconUsers key="i" />, pathname === '/people'],
-    ['/communities', 'Communities', <IconGrid key="i" />, pathname === '/communities' || pathname.startsWith('/communities/')],
-    [user ? '/me' : '/login', user ? 'Profile' : 'Sign in', <IconUser key="i" />, meActive],
+    ['/feed', 'Feed', <PictoFeed key="i" />, pathname === '/feed', ''],
+    ['/people', 'People', <PictoPeople key="i" />, pathname === '/people', ''],
+    ['/link-up', 'Link Up', <PictoLinkUp key="i" />, pathname === '/link-up', 'bottom-nav__center'],
+    ['/communities', 'Communities', <PictoCommunities key="i" />, pathname === '/communities' || pathname.startsWith('/communities/'), ''],
+    [user ? '/me' : '/login', user ? 'Profile' : 'Sign in', user ? <PictoProfile key="i" /> : <IconUser key="i" />, meActive, ''],
   ];
   return (
     <nav className="bottom-nav" aria-label="Main">
-      {items.map(([to, label, icon, on]) => (
-        <NavLink key={label} to={to} className={on ? 'is-on' : ''}>{icon}<span>{label}</span></NavLink>
+      {items.map(([to, label, icon, on, cls]) => (
+        <NavLink key={label} to={to} className={`${cls} ${on ? 'is-on' : ''}`.trim()}>{icon}<span>{label}</span></NavLink>
       ))}
     </nav>
   );
