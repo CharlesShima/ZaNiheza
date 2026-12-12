@@ -13,6 +13,7 @@ import PostActions, { usePostState } from '../components/PostActions';
 import { useAuth } from '../lib/auth';
 import { uploadImage } from '../lib/supabase';
 import { TOWNS } from '../lib/content';
+import SinglePlaceField from '../components/SinglePlaceField';
 import { categoryByGroup, categoryCoverUrl } from '../lib/categories';
 import { avatarSrc } from '../lib/avatars';
 import { dayNum, formatDate, initials } from '../lib/format';
@@ -131,7 +132,7 @@ export function Composer({ groups, defaultTag, onPosted, onClose, lockedTag }) {
               </fieldset>
             )}
             <div className="feed-compose__row">
-              <label>Town <span className="hint">(optional)</span><select value={town} onChange={(e) => setTown(e.target.value)}><option value="">Anywhere</option>{TOWNS.map((t) => <option key={t}>{t}</option>)}</select></label>
+              <SinglePlaceField label="Town (optional)" value={town} onChange={setTown} placeholder="Lagos, Kigali, Accra…" />
               {isStaff && <label className="check"><input type="checkbox" checked={asTeam} onChange={(e) => setAsTeam(e.target.checked)} /> Post as ZaNiheza</label>}
             </div>
           </>

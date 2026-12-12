@@ -43,7 +43,7 @@ export const THEMES = {
   umwimerere: { name: 'Umwimerere Experience™', label: 'Private & premium', line: 'Gorillas, the Big Five and a hot-air balloon. Private, bespoke price.' },
 };
 
-export const TOWNS = ['Kigali', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
+export const TOWNS = ['Kigali', 'Lagos', 'Accra', 'Nairobi', 'Nyanza', 'Musanze', 'Huye', 'Rubavu'];
 export const INTERESTS = ['Food', 'Coffee', 'Hiking', 'Walking', 'Biking', 'Photography & content', 'History', 'Culture', 'Music', 'Nature', 'Language exchange', 'Posh'];
 export const LANGUAGES = ['English', 'French', 'Kinyarwanda', 'Swahili', 'Arabic', 'Amharic', 'Yoruba', 'Igbo', 'Hausa', 'Somali', 'Portuguese', 'German', 'Spanish', 'Other'];
 

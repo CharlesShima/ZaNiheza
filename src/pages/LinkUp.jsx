@@ -4,6 +4,7 @@ import Seo from '../components/Seo';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import AvatarSetup from '../components/AvatarSetup';
+import SinglePlaceField from '../components/SinglePlaceField';
 
 const SEED = [
   { id: 'seed-detty', slug: 'detty-december-village-lagos', name: 'Detty December Village', city: 'Lagos', area: 'Lagos', category: 'Nightlife', x: 46, y: 42, color: '#D6336C' },
@@ -145,7 +146,7 @@ export default function LinkUp() {
             <p>{optIn ? 'Visible to signed-in members in your city.' : 'Invisible until you turn this on.'}</p></div>
           {!(profile?.avatar_name || avatarName) ? <AvatarSetup /> : <div className="card"><h2>Your avatar</h2><p>{profile?.avatar_name || avatarName} is ready. Edit your miniature avatar and name in your profile.</p><Link className="btn btn--outline" to="/me">Edit in Profile</Link></div>}
           <div className="card"><h2>Add a venue</h2><p>Travelers create the map. Search and capture places, then check in. Venue data helps us onboard organizers and hosts by demand.</p>
-            <label>Venue name<input value={newVenue} onChange={(e) => setNewVenue(e.target.value)} placeholder="Club or place name" /></label>
+            <SinglePlaceField label="Venue name" value={newVenue} onChange={setNewVenue} placeholder="Type venue, pick match…" />
             <button type="button" className="btn btn--amber" onClick={addVenue}>Capture venue</button></div>
         </div>}
         {msg && <p className="linkup__msg" role="status">{msg}</p>}
