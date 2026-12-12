@@ -53,7 +53,7 @@ export default function LinkUp() {
 
   const mapRef = useRef(null); const leafletRef = useRef(null);
   useEffect(() => {
-    if (view !== 'map') return undefined;
+    if (view !== 'map') { if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } return undefined; }
     let cancelled = false;
     async function init() {
       if (!document.querySelector('link[data-leaflet]')) {
@@ -67,12 +67,14 @@ export default function LinkUp() {
       window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
       cityVenues.forEach((v) => {
         const lat = v.lat || CENTERS[city][0]; const lng = v.lng || CENTERS[city][1];
-        const icon = window.L.divIcon({ className: 'linkup-leaflet-icon', html: `<b style="background:${v.color}">${v.count || '◎'}</b><span>${v.name}</span>`, iconSize: [110, 86], iconAnchor: [55, 43] });
+        const icon = window.L.divIcon({ className: 'linkup-leaflet-icon', html: `<b style="background:${v.color}">${v.count || '◎'}</b><span>${v.name}</span>`, iconSize: [92, 72], iconAnchor: [46, 36] });
         window.L.marker([lat, lng], { icon }).addTo(map).on('click', () => setSelected(v));
       });
+      const pts = cityVenues.map((v) => [v.lat || CENTERS[city][0], v.lng || CENTERS[city][1]]);
+      if (pts.length) map.fitBounds(pts, { padding: [55, 55], maxZoom: 13 });
     }
     init().catch(() => {});
-    return () => { cancelled = true; };
+    return () => { cancelled = true; if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } };
   }, [view, city, cityVenues]);
   async function saveSettings(nextOptIn) {
     setOptIn(nextOptIn); localStorage.setItem('zn-linkup-optin', nextOptIn ? '1' : '0');
