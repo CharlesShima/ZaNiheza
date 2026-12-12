@@ -18,7 +18,7 @@ const SEED = [
 const POS = Object.fromEntries(SEED.map((v) => [v.slug, v]));
 
 
-const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08] };
+const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08], Accra: [5.6, -0.19], Nairobi: [-1.29, 36.82] };
 export default function LinkUp() {
   const { user, profile } = useAuth();
   const [city, setCity] = useState(() => localStorage.getItem('zn-linkup-city') || 'Lagos');
@@ -76,6 +76,16 @@ export default function LinkUp() {
     init().catch(() => {});
     return () => { cancelled = true; if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } };
   }, [view, city, cityVenues]);
+  function useMyCity() {
+    if (!navigator.geolocation) { setMsg('Location is not available on this device. Choose your city.'); return; }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const { latitude, longitude } = pos.coords;
+      const ranked = Object.entries(CENTERS).map(([name, [lat, lng]]) => [name, Math.hypot(latitude - lat, longitude - lng)]).sort((a, b) => a[1] - b[1]);
+      const [nearest, distance] = ranked[0];
+      if (['Lagos', 'Kigali'].includes(nearest) && distance < 1.5) { setCity(nearest); setMsg(`You are in ${nearest}. Showing your city only, exact location never shared.`); }
+      else setMsg(`Nearest ZaNiheza city is ${nearest} soon. Choose Lagos or Kigali to preview, or join the ${nearest} waitlist.`);
+    }, () => setMsg('Location permission declined. Choose your city manually.'), { timeout: 8000 });
+  }
   async function saveSettings(nextOptIn) {
     setOptIn(nextOptIn); localStorage.setItem('zn-linkup-optin', nextOptIn ? '1' : '0');
     if (user && dbReady) await supabase.from('linkup_settings').upsert({ user_id: user.id, opted_in: nextOptIn, auto_city_visible: nextOptIn, city, paused: !nextOptIn });
@@ -116,7 +126,7 @@ export default function LinkUp() {
         {!user && <div className="card linkup__gate"><strong>Members only.</strong><p>Join free, become one of the People, name your avatar, then Link Up.</p><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
         <div className="linkup__controls" role="group" aria-label="City">
           {['Lagos', 'Kigali'].map((c) => <button key={c} type="button" className={city === c ? 'is-on' : ''} onClick={() => setCity(c)}>{c}</button>)}{['Accra', 'Nairobi'].map((c) => <button key={c} type="button" onClick={() => setMsg(`${c} is next. Join free and choose Going To ${c} so we activate it by demand.`)}>{c} soon</button>)}
-          <span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map view</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid view</button></span>
+          <button type="button" onClick={useMyCity}>Use my city</button><span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map view</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid view</button></span>
         </div>
         <div ref={mapRef} className="linkup-map" style={{ display: view === 'map' ? 'block' : 'none' }} aria-label={`${city} venue map`} />
         {view === 'grid' && (
