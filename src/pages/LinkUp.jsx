@@ -30,7 +30,7 @@ export default function LinkUp() {
   const [optIn, setOptIn] = useState(() => localStorage.getItem('zn-linkup-optin') === '1');
   const [avatarName, setAvatarName] = useState(() => localStorage.getItem('zn-avatar-name') || '');
   const [avatarKey, setAvatarKey] = useState(() => localStorage.getItem('zn-avatar-key') || 'nightlife-woman');
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState(''); const [setupOpen, setSetupOpen] = useState(false);
   const [newVenue, setNewVenue] = useState('');
 
   useEffect(() => { localStorage.setItem('zn-linkup-city', city); }, [city]);
@@ -115,7 +115,7 @@ export default function LinkUp() {
         <p>Public venues, small groups, same vibe. Never dating, never a crowd. Signed-in members only, exact location never shared.</p></div>
         {!user && <div className="card linkup__gate"><strong>Members only.</strong><p>Join free, become one of the People, name your avatar, then Link Up.</p><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
         <div className="linkup__controls" role="group" aria-label="City">
-          {['Lagos', 'Kigali'].map((c) => <button key={c} type="button" className={city === c ? 'is-on' : ''} onClick={() => setCity(c)}>{c}</button>)}
+          {['Lagos', 'Kigali'].map((c) => <button key={c} type="button" className={city === c ? 'is-on' : ''} onClick={() => setCity(c)}>{c}</button>)}{['Accra', 'Nairobi'].map((c) => <button key={c} type="button" onClick={() => setMsg(`${c} is next. Join free and choose Going To ${c} so we activate it by demand.`)}>{c} soon</button>)}
           <span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map view</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid view</button></span>
         </div>
         <div ref={mapRef} className="linkup-map" style={{ display: view === 'map' ? 'block' : 'none' }} aria-label={`${city} venue map`} />
@@ -129,7 +129,7 @@ export default function LinkUp() {
         {selected && <div className="card linkup-detail"><h2>{selected.name}</h2><p>{selected.area}, {selected.city} · {selected.category} · {counts[selected.id] || 0} checked in</p>
           <p>Miniature avatars inside appear here after check-in. Group connection in a public venue.</p>
           <button type="button" className="btn btn--amber" onClick={() => checkIn(selected)}>I am here</button></div>}
-        <div className="grid linkup__panels">
+        <button type="button" className="btn btn--outline linkup-setup-toggle" onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? 'Close setup layer' : 'Your Link Up setup'}</button>{setupOpen && <div className="grid linkup__panels linkup-setup-layer">
           <div className="card"><h2>I am open to Link Up</h2><p>Auto shows {city} and dates only. Manual check-in joins a venue bubble tonight. Pause anytime.</p>
             <button type="button" className={`linkup-switch ${optIn ? 'is-on' : ''}`} aria-pressed={optIn} onClick={() => saveSettings(!optIn)}><span /></button>
             <p>{optIn ? 'Visible to signed-in members in your city.' : 'Invisible until you turn this on.'}</p></div>
@@ -137,7 +137,7 @@ export default function LinkUp() {
           <div className="card"><h2>Add a venue</h2><p>Travelers create the map. Search and capture places, then check in. Venue data helps us onboard organizers and hosts by demand.</p>
             <label>Venue name<input value={newVenue} onChange={(e) => setNewVenue(e.target.value)} placeholder="Club or place name" /></label>
             <button type="button" className="btn btn--amber" onClick={addVenue}>Capture venue</button></div>
-        </div>
+        </div>}
         {msg && <p className="linkup__msg" role="status">{msg}</p>}
         {!dbReady && <p className="muted">Venue names are seeded for {city}. Live counts and check-ins switch on after the Link Up database migration runs.</p>}
       </div>
