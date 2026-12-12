@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import Imigongo from '../components/Imigongo';
+import { Avatar } from '../components/Common';
 import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMoon, IconMountain } from '../components/Icons';
 import FollowButton from '../components/FollowButton';
 import { Faq } from '../components/Sections';

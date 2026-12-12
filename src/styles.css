@@ -2271,3 +2271,5 @@ a.stack-card--0 { cursor: pointer; }
 .linkup-avatars span { display:block; font-size:.75rem; margin-top:.3rem; }
 .linkup label { display:block; font-weight:700; margin:.8rem 0; } .linkup input { display:block; width:100%; margin-top:.35rem; padding:.75rem; border:1px solid var(--line); border-radius:12px; }
 .linkup__msg { background:#FFF3D6; border-radius:14px; padding:1rem; font-weight:700; }
+.linkup-venue .tag { display:inline-block; margin:.35rem 0 .2rem; }
+.linkup-venue .btn { display:block; clear:both; }
