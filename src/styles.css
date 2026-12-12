@@ -2284,3 +2284,4 @@ a.stack-card--0 { cursor: pointer; }
 .linkup-leaflet-icon b { width:46px; height:46px; }
 .linkup-leaflet-icon span { background:rgba(255,255,255,.88); border-radius:999px; padding:.12rem .35rem; }
 .linkup-avatars img { object-position:center 18%; }
+.linkup-map .leaflet-tile { width:257px !important; height:257px !important; margin:-0.5px; }

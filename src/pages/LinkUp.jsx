@@ -71,7 +71,7 @@ export default function LinkUp() {
         window.L.marker([lat, lng], { icon }).addTo(map).on('click', () => setSelected(v));
       });
       const pts = cityVenues.map((v) => [v.lat || CENTERS[city][0], v.lng || CENTERS[city][1]]);
-      if (pts.length) map.fitBounds(pts, { padding: [55, 55], maxZoom: 13 });
+      if (pts.length) map.fitBounds(pts, { padding: [85, 85], maxZoom: 13 });
     }
     init().catch(() => {});
     return () => { cancelled = true; if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } };
@@ -118,9 +118,8 @@ export default function LinkUp() {
           {['Lagos', 'Kigali'].map((c) => <button key={c} type="button" className={city === c ? 'is-on' : ''} onClick={() => setCity(c)}>{c}</button>)}
           <span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map view</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid view</button></span>
         </div>
-        {view === 'map' ? (
-          <div ref={mapRef} className="linkup-map" aria-label={`${city} venue map`} />
-        ) : (
+        <div ref={mapRef} className="linkup-map" style={{ display: view === 'map' ? 'block' : 'none' }} aria-label={`${city} venue map`} />
+        {view === 'grid' && (
           <div className="linkup-grid">{cityVenues.map((v) => (
             <article key={v.id} className="card linkup-venue"><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
               <h3>{v.name}</h3><p>{v.area}, {v.city}<br />{v.count ? `${v.count} members here now` : 'Be the first to check in'}</p><span className="tag">{v.category}</span>
