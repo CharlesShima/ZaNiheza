@@ -2276,3 +2276,6 @@ a.stack-card--0 { cursor: pointer; }
 .linkup-map__tile { position:absolute; width:33.4%; height:33.4%; object-fit:cover; opacity:.92; }
 .linkup-map { background:#dce8dd; }
 .linkup-avatars img { width:64px; height:64px; object-fit:cover; border-radius:50%; display:block; margin:auto; background:#fff; }
+.linkup-leaflet-icon { background:none; border:0; text-align:center; color:#032F60; font-weight:800; text-shadow:0 1px 4px #fff; }
+.linkup-leaflet-icon b { width:58px; height:58px; margin:0 auto .25rem; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 8px rgba(255,255,255,.45); font-size:1.1rem; }
+.linkup-leaflet-icon span { display:block; font-size:.78rem; line-height:1.1; }

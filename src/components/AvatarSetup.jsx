@@ -7,10 +7,10 @@ export const LINKUP_AVATARS = [
   ['foodie-man', 'Foodies man', '/linkup-avatars/foodie-man.jpg'],
   ['culture-woman', 'Culture woman', '/linkup-avatars/culture-woman.jpg'],
   ['hiker-man', 'Hikers man', '/linkup-avatars/hiker-man.jpg'],
-  ['posh-woman', 'Posh woman', '/avatars/posh-woman.svg'],
-  ['coffee-man', 'Coffee man', '/avatars/coffee-man.svg'],
-  ['creator-woman', 'Creators woman', '/avatars/creator-woman.svg'],
-  ['explorer-man', 'Explorer man', '/avatars/explorer-man.svg'],
+  ['posh-woman', 'Posh woman', '/linkup-avatars/posh-woman.jpg'],
+  ['coffee-man', 'Coffee man', '/linkup-avatars/coffee-man.jpg'],
+  ['creator-woman', 'Creators woman', '/linkup-avatars/creator-woman.jpg'],
+  ['explorer-man', 'Explorer man', '/linkup-avatars/explorer-man.jpg'],
 ];
 
 export default function AvatarSetup({ compact = false }) {

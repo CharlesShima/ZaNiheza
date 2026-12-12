@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { useAuth } from '../lib/auth';
@@ -19,13 +19,6 @@ const POS = Object.fromEntries(SEED.map((v) => [v.slug, v]));
 
 
 const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08] };
-function tileUrl(lat, lng, z, dx, dy) {
-  const n = 2 ** z;
-  const x = Math.floor(((lng + 180) / 360) * n) + dx;
-  const latRad = (lat * Math.PI) / 180;
-  const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n) + dy;
-  return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
-}
 export default function LinkUp() {
   const { user, profile } = useAuth();
   const [city, setCity] = useState(() => localStorage.getItem('zn-linkup-city') || 'Lagos');
@@ -58,6 +51,29 @@ export default function LinkUp() {
   const cityVenues = useMemo(() => venues.filter((v) => v.city === city)
     .map((v) => ({ ...v, count: counts[v.id] || 0 })).sort((a, b) => b.count - a.count), [venues, city, counts]);
 
+  const mapRef = useRef(null); const leafletRef = useRef(null);
+  useEffect(() => {
+    if (view !== 'map') return undefined;
+    let cancelled = false;
+    async function init() {
+      if (!document.querySelector('link[data-leaflet]')) {
+        const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; link.dataset.leaflet = '1'; document.head.appendChild(link);
+      }
+      if (!window.L) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
+      if (cancelled || !mapRef.current || !window.L) return;
+      if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; }
+      const map = window.L.map(mapRef.current, { scrollWheelZoom: false }).setView(CENTERS[city], 12);
+      leafletRef.current = map;
+      window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
+      cityVenues.forEach((v) => {
+        const lat = v.lat || CENTERS[city][0]; const lng = v.lng || CENTERS[city][1];
+        const icon = window.L.divIcon({ className: 'linkup-leaflet-icon', html: `<b style="background:${v.color}">${v.count || '◎'}</b><span>${v.name}</span>`, iconSize: [110, 86], iconAnchor: [55, 43] });
+        window.L.marker([lat, lng], { icon }).addTo(map).on('click', () => setSelected(v));
+      });
+    }
+    init().catch(() => {});
+    return () => { cancelled = true; };
+  }, [view, city, cityVenues]);
   async function saveSettings(nextOptIn) {
     setOptIn(nextOptIn); localStorage.setItem('zn-linkup-optin', nextOptIn ? '1' : '0');
     if (user && dbReady) await supabase.from('linkup_settings').upsert({ user_id: user.id, opted_in: nextOptIn, auto_city_visible: nextOptIn, city, paused: !nextOptIn });
@@ -101,14 +117,7 @@ export default function LinkUp() {
           <span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map view</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid view</button></span>
         </div>
         {view === 'map' ? (
-          <div className="linkup-map" aria-label={`${city} venue map`}>
-            {[-1,0,1].map((dy) => [-1,0,1].map((dx) => <img key={`${dx}-${dy}`} className="linkup-map__tile" style={{ left: `${(dx+1)*33.333}%`, top: `${(dy+1)*33.333}%` }} src={tileUrl(CENTERS[city][0], CENTERS[city][1], 12, dx, dy)} alt="" loading="lazy" />))}
-            {cityVenues.map((v) => (
-              <button key={v.id} type="button" className="linkup-bubble" style={{ left: `${v.x}%`, top: `${v.y}%` }} onClick={() => setSelected(v)}>
-                <b style={{ background: v.color, width: 52 + Math.min(34, v.count * 2), height: 52 + Math.min(34, v.count * 2) }}>{v.count || '◎'}</b><span>{v.name}</span>
-              </button>))}
-            <span className="linkup-map__attr">Map data © OpenStreetMap contributors</span>
-          </div>
+          <div ref={mapRef} className="linkup-map" aria-label={`${city} venue map`} />
         ) : (
           <div className="linkup-grid">{cityVenues.map((v) => (
             <article key={v.id} className="card linkup-venue"><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
