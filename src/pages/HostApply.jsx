@@ -394,8 +394,9 @@ function IdUpload({ host, onSaved }) {
     try {
       const frontPath = await uploadPrivateId(front, user.id, 'id');
       const old = [host.id_front_path];
-      const { error } = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_status: 'submitted' }).eq('id', host.id);
+      const { data, error } = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_status: 'submitted' }).eq('id', host.id).select('id_status').single();
       if (error) throw error;
+      if (data?.id_status !== 'submitted') throw new Error('Your ID was uploaded but not recorded. Please try again or contact muraho@zaniheza.com.');
       deletePrivateIds(old).catch(() => {});
       onSaved();
     } catch (x) { setErr(`Not sent: ${x.message}`); }
@@ -407,8 +408,8 @@ function IdUpload({ host, onSaved }) {
       <label>Type of ID<select value={type} onChange={(e) => setType(e.target.value)}>{ID_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <div className="id-picks">
         <label className={`id-pick${front ? ' is-set' : ''}`}>
-          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick(setFront)} />
-          <b>Photo of your ID</b><span>{front ? front.name : 'The side with your photo and name. All four corners, no glare.'}</span>
+          <input type="file" accept="image/*,application/pdf,.pdf" className="sr-only" onChange={pick(setFront)} />
+          <b>Photo or PDF of your ID</b><span>{front ? front.name : 'The side with your photo and name. Image or PDF, all four corners, no glare.'}</span>
         </label>
       </div>
       <p className="small muted" style={{ margin: 0 }}>Private: only you and the ZaNiheza team can open this. We delete the photo once we’ve checked it and keep only “ID checked” and the date.</p>
