@@ -18,7 +18,7 @@ function Photos({ host }) {
   if (err) return <p className="danger">Couldn’t open the photos: {err}</p>;
   return (
     <div className="idc-photos">
-      {urls.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt={i === 0 ? 'ID' : 'Selfie with ID'} /><span>{i === 0 ? typeName(host.id_type) : 'Selfie holding the ID'}</span></a>)}
+      {urls.map((u, i) => { const path = i === 0 ? host.id_front_path : host.id_selfie_path; const pdf = /\.pdf$/i.test(path || ''); return <a key={u} href={u} target="_blank" rel="noreferrer">{pdf ? <iframe src={u} title="ID PDF" style={{ width: '100%', height: 420, border: 0 }} /> : <img src={u} alt={i === 0 ? 'ID' : 'Selfie with ID'} />}<span>{i === 0 ? typeName(host.id_type) : 'Selfie holding the ID'}{pdf ? ' (PDF, tap to open)' : ''}</span></a>; })}
     </div>
   );
 }
