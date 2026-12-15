@@ -116,6 +116,7 @@ function setCanonical(html, href) {
 
 async function staticPage(response, path) {
   const [title, description] = PAGES[path];
+  const pageImage = path === '/link-up' ? `${SITE}/media/linkup-og.jpg` : null;
   let html = await response.text();
   html = html.replace(/<title>[^<]*<\/title>/i, `<title>${esc(title)}</title>`);
   html = setCanonical(html, `${SITE}${path === '/' ? '/' : path}`);
@@ -123,6 +124,7 @@ async function staticPage(response, path) {
   html = setMeta(html, 'property', 'og:title', title);
   html = setMeta(html, 'name', 'twitter:title', title);
   if (description) { html = setMeta(html, 'name', 'description', description); html = setMeta(html, 'property', 'og:description', description); html = setMeta(html, 'name', 'twitter:description', description); }
+  if (pageImage) { html = setMeta(html, 'property', 'og:image', pageImage); html = setMeta(html, 'name', 'twitter:image', pageImage); html = setMeta(html, 'property', 'og:image:type', 'image/jpeg'); html = setMeta(html, 'property', 'og:image:width', '1200'); html = setMeta(html, 'property', 'og:image:height', '630'); html = setMeta(html, 'property', 'og:image:alt', 'Link up with your people on ZaNiheza'); }
   const headers = new Headers(response.headers);
   headers.delete('content-length');
   return new Response(html, { status: response.status, headers });
@@ -140,14 +142,21 @@ export async function onRequest(context) {
     // Distinctive venue Link Up share preview: /link-up?venue=slug&name=..&city=..&vibe=..
     // (linkup_venues is members-read only, so the invite link carries the
     // venue name/city/vibe; values are length-capped and escaped in meta.)
-    if (path === '/link-up' && url.searchParams.get('venue')) {
-      const name = cut(url.searchParams.get('name') || 'this venue', 60);
-      const city = cut(url.searchParams.get('city') || '', 40);
-      const vibe = cut(url.searchParams.get('vibe') || '', 30);
-      const covers = { nightlife: '/media/community-nightlife.jpg', foodies: '/media/community-foodies.jpg', culture: '/media/hosts-art.webp', posh: '/media/community-posh.jpg', coffee: '/media/community-coffee.jpg', creators: '/media/community-creators.jpg', hikers: '/media/community-hikers.jpg' };
+    const linkupSlug = (path.match(/^\/link-up\/([^/]+)$/) || [])[1] || url.searchParams.get('venue');
+    if (path.startsWith('/link-up') && linkupSlug) {
+      const city = cut(url.searchParams.get('city') || url.searchParams.get('c') || '', 40);
+      const vibe = cut(url.searchParams.get('vibe') || url.searchParams.get('v') || '', 30);
+      // Clean share URL carries no name: rebuild it from the slug, dropping
+      // the trailing city ("vancouver-public-library-vancouver" -> name).
+      const citySlug = city.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      let slugName = decodeURIComponent(linkupSlug);
+      if (citySlug && slugName.endsWith(`-${citySlug}`)) slugName = slugName.slice(0, -citySlug.length - 1);
+      const derived = slugName.split('-').filter(Boolean).map((w) => ({ bk: 'BK', onomo: 'ONOMO' }[w] || w[0].toUpperCase() + w.slice(1))).join(' ');
+      const name = cut(url.searchParams.get('name') || derived || 'this venue', 60);
+      const covers = { nightlife: '/media/linkup-nightlife-og.jpg', foodies: '/media/linkup-foodies-og.jpg', culture: '/media/linkup-culture-og.jpg', posh: '/media/linkup-posh-og.jpg', coffee: '/media/linkup-coffee-og.jpg', creators: '/media/linkup-creators-og.jpg', hikers: '/media/linkup-hikers-og.jpg' };
       const title = `Link up at ${name}${city ? `, ${city}` : ''} | ZaNiheza`;
       const desc = cut(`See who is at ${name}${city ? ` in ${city}` : ''} tonight${vibe ? ` · ${vibe}` : ''}. Check in, wave, and meet your people in a public venue. Exact location is never shared.`, 200);
-      const image = abs(covers[vibe.toLowerCase()] || '/media/community-nightlife.jpg');
+      const image = abs(covers[vibe.toLowerCase()] || '/media/linkup-og.jpg');
       const pageUrl = `${SITE}${url.pathname}${url.search}`;
       let html = await response.text();
       html = html.replace(/<title>[^<]*<\/title>/i, `<title>${esc(title)}</title>`);
@@ -161,8 +170,11 @@ export async function onRequest(context) {
       html = setMeta(html, 'name', 'twitter:description', desc);
       html = setMeta(html, 'property', 'og:image', image);
       html = setMeta(html, 'name', 'twitter:image', image);
-      html = setMeta(html, 'property', 'og:image:alt', `Link up at ${name}`);
-      html = html.replace(/\s*<meta\s+property="og:image:(width|height)"\s+content="[^"]*"\s*\/?>/gi, '');
+      html = setMeta(html, 'property', 'og:image:alt', `Link up at ${name}${city ? `, ${city}` : ''} on ZaNiheza`);
+      html = setMeta(html, 'property', 'og:image:type', 'image/jpeg');
+      html = setMeta(html, 'property', 'og:image:width', '1200');
+      html = setMeta(html, 'property', 'og:image:height', '630');
+      html = setMeta(html, 'name', 'twitter:card', 'summary_large_image');
       const headers = new Headers(response.headers);
       headers.delete('content-length');
       return new Response(html, { status: response.status, headers });

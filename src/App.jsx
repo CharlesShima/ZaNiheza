@@ -110,6 +110,7 @@ export default function App() {
         <Route path="host/:slug" element={<HostRedirect />} />
         <Route path="feed" element={<Feed />} />
         <Route path="link-up" element={<LinkUp />} />
+        <Route path="link-up/:venueSlug" element={<LinkUp />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="messages" element={<Messages />} />
         <Route path="messages/:id" element={<Messages />} />

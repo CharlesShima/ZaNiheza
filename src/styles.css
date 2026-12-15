@@ -2470,3 +2470,18 @@ a.stack-card--0 { cursor: pointer; }
   .linkup{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
   .bottom-nav{background:#fff;transform:none;transition:none;will-change:auto}
 }
+
+/* Link Up active states: Here / Going / Leave are one state, one lit
+   (Charles Vancouver check-in, 2026-12-15). Status fades on its own. */
+.linkup-action{position:relative;transition:background .18s,border-color .18s,box-shadow .18s,opacity .18s}
+.linkup-action.is-active{box-shadow:0 6px 18px rgba(3,47,96,.22)}
+.linkup-action.is-active::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--navy);box-shadow:0 0 0 2px #fff}
+.linkup-action.is-active--here{background:var(--amber);border-color:var(--amber);color:#021C3A}
+.linkup-action.is-active--going{background:var(--navy);border-color:var(--navy);color:#fff}
+.linkup-action.is-active--going::after{background:var(--amber)}
+.linkup-action.is-active--leave{background:#FDECEF;border-color:#D6336C;color:#8A123C}
+.linkup-action.is-active--leave::after{background:#D6336C}
+.linkup-action.is-active--notify{background:#E7F0FE;border-color:var(--navy);color:var(--navy)}
+.linkup-action.is-dim{opacity:.45}
+.linkup__msg{animation:linkup-msg-fade 4.5s ease forwards}
+@keyframes linkup-msg-fade{0%,78%{opacity:1}100%{opacity:0}}
