@@ -76,8 +76,8 @@ export default function LinkUp() {
     if (error || !data?.length) { setDbReady(false); return; }
     setDbReady(true);
     setVenues(data.map((v, i) => ({ ...v, x: POS[v.slug]?.x || 18 + ((i * 17) % 64), y: POS[v.slug]?.y || 26 + ((i * 13) % 52), color: POS[v.slug]?.color || '#032F60' })));
-    const { data: checks } = await supabase.from('linkup_checkins').select('venue_id,user_id,created_at').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true });
-    const c = {}; const first = {}; (checks || []).forEach((x) => { c[x.venue_id] = (c[x.venue_id] || 0) + 1; if (!first[x.venue_id] && x.created_at) first[x.venue_id] = x.created_at; }); setCounts(c); setFirstAt(first);
+    const { data: checks } = await supabase.from('linkup_checkins').select('venue_id,user_id,checked_in_at').gt('expires_at', new Date().toISOString()).order('checked_in_at', { ascending: true });
+    const c = {}; const first = {}; (checks || []).forEach((x) => { c[x.venue_id] = (c[x.venue_id] || 0) + 1; if (!first[x.venue_id] && x.checked_in_at) first[x.venue_id] = x.checked_in_at; }); setCounts(c); setFirstAt(first);
     const ids = [...new Set((checks || []).map((x) => x.user_id))];
     let profilesById = {};
     if (ids.length) {
