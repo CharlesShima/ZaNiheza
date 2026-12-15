@@ -29,7 +29,7 @@ export function buildPeople(hosts, members, trips) {
     const nt = nextTrip[h.id];
     return {
       key: `h-${h.id}`, userId: h.user_id, role: 'host', alsoTravels: Boolean(m && (m.towns?.length || m.rwanda_from)), name: h.name, photo: h.featured_photo || h.photo_url, illustration: m?.avatar_illustration || null,
-      video: /charles/i.test(h.name) ? '/profile-videos/charles-1.mp4' : null,
+      video: /charles/i.test(h.name) ? '/profile-videos/charles-3.mp4' : null,
       place: `Host in ${hostPlace(h)}${h.home_country && h.home_country !== 'Rwanda' ? `, from ${h.home_country}` : ''}`,
       cats, towns: [h.town, ...(m?.towns || [])].filter(Boolean), now: true,
       extra: nt ? `Next Trip: ${nt.title}, ${formatDate(nt.starts_at, { day: 'numeric', month: 'short' })}` : null,

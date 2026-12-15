@@ -51,7 +51,7 @@ export default function PeopleGrid({ people }) {
       <div className="people-slider" tabIndex={0} onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         
         <div className="people-single">
-          <article className="person-photo-card person-photo-card--fade" key={current.key}>
+          <article className={`person-photo-card person-photo-card--fade person-photo-card--shade${index % 3}`} key={current.key}>
             <Link to={current.href} className="person-photo-card__media" aria-label={`${current.name} — view profile`}>
               <PersonPhoto p={current} className="person-photo-card__img" />
               <span className="person-photo-card__shade" aria-hidden="true" />
