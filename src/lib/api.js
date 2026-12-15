@@ -206,7 +206,7 @@ export async function sendInquiry(values, { token = '', website = '', elapsedMs 
     if (error) throw error;
     return;
   }
-  const res = await fetch('/.netlify/functions/submit-inquiry', {
+  const res = await fetch('/api/submit-inquiry', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ values, token, website, elapsed_ms: elapsedMs }),
@@ -234,7 +234,7 @@ export async function requestAiMatches() {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error('Please sign in.');
-  const res = await fetch('/.netlify/functions/ai-match', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  const res = await fetch('/api/ai-match', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) { const err = new Error(body.error || 'AI matching is unavailable right now.'); err.status = res.status; throw err; }
   return body;
