@@ -2413,3 +2413,6 @@ a.stack-card--0 { cursor: pointer; }
 .people-speaker svg{width:32px;height:32px}
 
 .album__caption{padding:.45rem .6rem;font-size:.85rem;font-weight:600;color:var(--ink);background:#fff}
+
+.plus-sheet__form{display:grid;gap:.8rem;margin-top:12px}.plus-sheet__form label{display:grid;gap:.35rem;font-weight:800;font-size:.9rem}.plus-sheet__form input{padding:.75rem;border:1px solid var(--line);border-radius:12px;font-weight:500}
+.photo-full__city{display:block;font-size:.9rem;opacity:.92;margin-top:.2rem}

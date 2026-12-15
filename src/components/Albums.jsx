@@ -21,7 +21,32 @@ export function AlbumsView({ albums = [], ownerId = null }) {
   const [sheet, setSheet] = useState(false);
   const [liked, setLiked] = useState({}); const [saved, setSaved] = useState({}); const [commentOpen, setCommentOpen] = useState(false); const [comments, setComments] = useState({});
   const [captionOverrides, setCaptionOverrides] = useState(() => { try { return JSON.parse(localStorage.getItem('zaniheza-caption-overrides') || '{}'); } catch { return {}; } });
-  const captionOf = (p) => (captionOverrides[p.url] ?? p.caption ?? '').trim();
+  const overrideOf = (p) => { const o = captionOverrides[p.url]; return typeof o === 'string' ? { caption: o } : (o || {}); };
+  const captionOf = (p) => (overrideOf(p).caption ?? p.caption ?? '').trim();
+  const cityOf = (p) => (overrideOf(p).city ?? p.city ?? '').trim();
+  const [sheetType, setSheetType] = useState(null); // 'video' | 'photo' | 'album'
+  const [upCaption, setUpCaption] = useState(''); const [upCity, setUpCity] = useState('');
+  const [upFiles, setUpFiles] = useState([]); const [upBusy, setUpBusy] = useState(false); const [upMsg, setUpMsg] = useState('');
+  async function saveUpload() {
+    if (!upFiles.length) { setUpMsg('Choose a file first.'); return; }
+    setUpBusy(true); setUpMsg('');
+    try {
+      const urls = [];
+      for (const f of upFiles) urls.push(await uploadImage(f, `members/${user.id}`));
+      const entries = urls.map((url) => ({ url, caption: upCaption.trim(), city: upCity.trim() }));
+      const real = data.filter((a) => a.id !== 'charles-videos');
+      const title = sheetType === 'album' ? (upCaption.trim() || 'New album') : sheetType === 'video' ? 'My videos' : 'My photos';
+      const existing = sheetType === 'album' ? null : real.find((a) => a.title === title);
+      const saved = existing
+        ? await saveAlbum({ ...existing, photos: [...(existing.photos || []), ...entries] })
+        : await saveAlbum({ owner_id: user.id, title, photos: entries, sort_order: real.length });
+      const next = existing ? data.map((x) => x.id === saved.id ? saved : x) : [...data, saved];
+      setLocal(next);
+      await syncGallery(user.id, host?.id, next.flatMap((x) => (x.photos || []).map((y) => y.url)), profile?.featured_photo || host?.featured_photo).catch(() => {});
+      setSheet(false); setSheetType(null); setUpCaption(''); setUpCity(''); setUpFiles([]);
+    } catch (x) { setUpMsg(`Upload failed: ${x.message}`); }
+    setUpBusy(false);
+  }
   const data = local || albums;
   const list = data.filter((a) => (a.photos || []).length);
   // Owner = signed in as the profile owner. Visitors/signed-out see share only, never the plus.
@@ -32,11 +57,23 @@ export function AlbumsView({ albums = [], ownerId = null }) {
       <div className="profile-tabs" aria-hidden="true"><span><PictoVideo /></span><span className="is-active"><PictoPhoto /></span><span><PictoAlbum /></span></div>
       <button type="button" className="profile-share" aria-label="Share profile" onClick={() => navigator.share ? navigator.share({ title: 'ZaNiheza profile', url: location.href }) : navigator.clipboard?.writeText(location.href)}><PictoShare /></button>
       {isOwner && <button type="button" className="profile-plus" aria-label="Add to your profile" onClick={() => setSheet(!sheet)}><PictoPlus /></button>}
-      {sheet && <div className="plus-sheet" role="dialog" aria-label="Add to your profile"><b>Add to your profile</b><div className="plus-sheet__opts">
-        <button type="button" onClick={() => { setSheet(false); setManage(true); }}><PictoVideo /><span>Video</span></button>
-        <button type="button" onClick={() => { setSheet(false); setManage(true); }}><PictoPhoto /><span>Photo</span></button>
-        <button type="button" onClick={() => { setSheet(false); setManage(true); }}><PictoAlbum /><span>Album</span></button>
-      </div></div>}
+      {sheet && <div className="plus-sheet" role="dialog" aria-label="Add to your profile"><b>Add to your profile</b>
+        {!sheetType ? <div className="plus-sheet__opts">
+          <button type="button" onClick={() => setSheetType('video')}><PictoVideo /><span>Video</span></button>
+          <button type="button" onClick={() => setSheetType('photo')}><PictoPhoto /><span>Photo</span></button>
+          <button type="button" onClick={() => setSheetType('album')}><PictoAlbum /><span>Album</span></button>
+        </div> : <div className="plus-sheet__form">
+          <label>{sheetType === 'album' ? 'Album name / description' : 'Description'}<input value={upCaption} onChange={(e) => setUpCaption(e.target.value)} maxLength={120} placeholder="Where are you? What are you doing?" /></label>
+          <label>City<input value={upCity} onChange={(e) => setUpCity(e.target.value)} maxLength={60} placeholder="e.g. Kigali, Lagos, Vancouver" /></label>
+          <label className="btn btn--outline btn--small" style={{ cursor: 'pointer', textAlign: 'center' }}>{upFiles.length ? `${upFiles.length} file${upFiles.length > 1 ? 's' : ''} chosen` : `Choose ${sheetType === 'video' ? 'video' : 'photos'}`}
+            <input type="file" hidden multiple={sheetType !== 'video'} accept={sheetType === 'video' ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp,video/mp4,video/webm'} onChange={(e) => setUpFiles([...(e.target.files || [])])} /></label>
+          {upMsg && <p className="form-error" role="alert" style={{ margin: 0 }}>{upMsg}</p>}
+          <div style={{ display: 'flex', gap: '.6rem' }}>
+            <button type="button" className="btn btn--outline btn--small" onClick={() => setSheetType(null)}>Back</button>
+            <button type="button" className="btn btn--amber btn--small" disabled={upBusy || !upFiles.length} onClick={saveUpload}>{upBusy ? 'Saving…' : 'Add to my profile'}</button>
+          </div>
+        </div>}
+      </div>}
       {!list.length && isOwner && <p className="small muted">Tap the amber + to add your first video, photo, or album.</p>}
       {list.map((a) => {
         const shown = all[a.id] ? a.photos : a.photos.slice(0, 4);
@@ -46,7 +83,7 @@ export function AlbumsView({ albums = [], ownerId = null }) {
             <div className="album__grid">
               {shown.map((p, i) => (
                 <button key={p.url} type="button" className="album__photo" onClick={() => setOpen({ album: a, index: i })} aria-label={captionOf(p) || `Photo ${i + 1}`}>
-                  <Media p={p} />{isVideo(p.url) && <span className="album__play">▶</span>}{captionOf(p) && <span className="album__caption">{captionOf(p)}</span>}
+                  <Media p={p} />{isVideo(p.url) && <span className="album__play">▶</span>}{(captionOf(p) || cityOf(p)) && <span className="album__caption">{[captionOf(p), cityOf(p)].filter(Boolean).join(' · ')}</span>}
                 </button>
               ))}
             </div>
@@ -54,10 +91,10 @@ export function AlbumsView({ albums = [], ownerId = null }) {
           </div>
         );
       })}
-      {open ? (() => { const a = data.find((x) => x.id === open.album.id) || open.album; const p = a.photos[open.index]; if (!p) return null; const go = (d) => setOpen({ album: a, index: (open.index + d + a.photos.length) % a.photos.length }); const persist = async (photos) => { if (a.id === 'charles-videos') { const next = { ...captionOverrides }; photos.forEach((y) => { next[y.url] = y.caption || ''; }); setCaptionOverrides(next); try { localStorage.setItem('zaniheza-caption-overrides', JSON.stringify(next)); } catch {} setLocal(data.map((x) => x.id === a.id ? { ...x, photos } : x)); return; } const saved = await saveAlbum({ ...a, photos }); const next = data.map((x) => x.id === a.id ? saved : x); setLocal(next); await syncGallery(user.id, host?.id, next.flatMap((x) => x.photos.map((y) => y.url)), profile?.featured_photo || host?.featured_photo); }; return (
+      {open ? (() => { const a = data.find((x) => x.id === open.album.id) || open.album; const p = a.photos[open.index]; if (!p) return null; const go = (d) => setOpen({ album: a, index: (open.index + d + a.photos.length) % a.photos.length }); const persist = async (photos) => { if (a.id === 'charles-videos') { const next = { ...captionOverrides }; photos.forEach((y) => { next[y.url] = { caption: y.caption || '', city: y.city || '' }; }); setCaptionOverrides(next); try { localStorage.setItem('zaniheza-caption-overrides', JSON.stringify(next)); } catch {} setLocal(data.map((x) => x.id === a.id ? { ...x, photos } : x)); return; } const saved = await saveAlbum({ ...a, photos }); const next = data.map((x) => x.id === a.id ? saved : x); setLocal(next); await syncGallery(user.id, host?.id, next.flatMap((x) => x.photos.map((y) => y.url)), profile?.featured_photo || host?.featured_photo); }; return (
         <div className="photo-full" role="dialog" aria-label="Photo full view">
           <button type="button" className="photo-full__close" aria-label="Close" onClick={() => setOpen(null)}>×</button>
-          <Media p={p} full />{captionOf(p) && <div className="photo-full__caption">{captionOf(p)}</div>}
+          <Media p={p} full />{(captionOf(p) || cityOf(p)) && <div className="photo-full__caption">{captionOf(p)}{cityOf(p) && <span className="photo-full__city">📍 {cityOf(p)}</span>}</div>}
           {a.photos.length > 1 && <><button type="button" className="photo-full__nav photo-full__nav--prev" aria-label="Previous photo" onClick={() => go(-1)}>‹</button><button type="button" className="photo-full__nav photo-full__nav--next" aria-label="Next photo" onClick={() => go(1)}>›</button></>}
           <div className="photo-full__bar"><span>{open.index + 1} / {a.photos.length}</span>
             <span className="interact-bar">
@@ -70,7 +107,8 @@ export function AlbumsView({ albums = [], ownerId = null }) {
           {commentOpen && <div className="photo-full__actions"><input aria-label="Add a comment" placeholder="Add a comment" onKeyDown={(e)=>{if(e.key==='Enter'&&e.target.value.trim()){setComments(x=>({...x,[p.url]:[...(x[p.url]||[]),e.target.value.trim()]}));e.target.value='';}}} />{(comments[p.url]||[]).map((c,i)=><p key={i} style={{margin:0}}>{c}</p>)}</div>}
           {editing && <div className="photo-full__actions">
             {a.id !== 'charles-videos' && <button type="button" className="btn btn--amber btn--small" onClick={async () => { await syncGallery(user.id, host?.id, data.flatMap((x) => x.photos.map((y) => y.url)), p.url); refresh(); }}>Make main photo</button>}
-            <input aria-label="Caption" defaultValue={captionOf(p)} maxLength={80} placeholder="Caption (optional)" onBlur={(e) => persist(a.photos.map((y,k)=>k===open.index?{...y,caption:e.target.value}:y))} />
+            <input aria-label="Description" defaultValue={captionOf(p)} maxLength={120} placeholder="Where are you? What are you doing?" onBlur={(e) => persist(a.photos.map((y,k)=>k===open.index?{...y,caption:e.target.value,city:cityOf(p)}:y))} />
+            <input aria-label="City" defaultValue={cityOf(p)} maxLength={60} placeholder="City" onBlur={(e) => persist(a.photos.map((y,k)=>k===open.index?{...y,caption:captionOf(p),city:e.target.value}:y))} />
             {a.id !== 'charles-videos' && <ConfirmButton question="Delete this photo?" yes="Delete photo" no="Keep it" onConfirm={async () => { await persist(a.photos.filter((_,k)=>k!==open.index)); setOpen(null); }}><PictoDelete /> Delete photo</ConfirmButton>}
           </div>}
         </div> ); })() : null}
