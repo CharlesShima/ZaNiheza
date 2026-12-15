@@ -32,3 +32,5 @@ Charles loves this style (15 Dec 2026). Maintain it as we grow.
 - `PictoSpeaker` — volume, muted X / sound waves, People video toggle.
 
 - Link Up: PictoNow, PictoGoing, PictoHistory, PictoBell, PictoWave, PictoLeave, PictoInvite, PictoEvents, PictoHere — same navy/amber rounded family, icon + short label for actions.
+- Vibe pictograms: PictoVibeAll, PictoVibeHiking, PictoVibeFood, PictoVibeCulture, PictoVibePosh, PictoVibeCoffee, PictoVibeCreators, PictoVibeNightlife — glyph in currentColor on the vibe accent ring (lib/categories.js). Same set on People top row and Link Up smart filter; a vibe must look identical everywhere.
+- PictoFilter — smart filter sliders, top-left over the full-view Link Up map, opens Presence + venue search; active-filter count badge.

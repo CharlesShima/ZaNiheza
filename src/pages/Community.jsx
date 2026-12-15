@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Loading } from '../components/Common';
 import PeopleGrid from '../components/PeopleGrid';
-import { IconCamera, IconCup, IconFork, IconGem, IconHome, IconLandmark, IconMoon, IconMountain, IconPin, IconPlane, IconUsers } from '../components/Icons';
+import { PictoVibeAll, PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeHiking, PictoVibeNightlife, PictoVibePosh } from '../components/Icons';
 import { useAsync } from '../lib/useAsync';
 import { getHosts, getMembers, getTrips } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -12,7 +12,8 @@ import { orderPeople } from '../lib/people';
 import { hostPlace } from '../lib/rwanda';
 import { formatDate } from '../lib/format';
 
-const CAT_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera />, nightlife: <IconMoon /> };
+// Same vibe pictograms as the Link Up smart filter (docs/PICTOGRAMS.md).
+const CAT_ICONS = { hikers: <PictoVibeHiking />, foodies: <PictoVibeFood />, culture: <PictoVibeCulture />, posh: <PictoVibePosh />, coffee: <PictoVibeCoffee />, content: <PictoVibeCreators />, nightlife: <PictoVibeNightlife /> };
 const today = () => new Date().toISOString().slice(0, 10);
 
 // One card per person: a host who also travels appears once, as a host.
@@ -94,7 +95,7 @@ export default function Community() {
     const topTowns = Object.entries(towns).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t);
     const cats = [...CATEGORIES].sort((a, b) => (myCats.includes(b.key) ? 1 : 0) - (myCats.includes(a.key) ? 1 : 0));
     const list = [
-      { key: 'all', label: 'All vibes', icon: <IconUsers />, test: () => true },
+      { key: 'all', label: 'All vibes', icon: <PictoVibeAll />, test: () => true },
       ...cats.map((c) => ({ key: c.key, label: c.label, icon: CAT_ICONS[c.key], accent: c.accent, accentInk: c.accentInk, mine: myCats.includes(c.key), test: (p) => p.cats.includes(c.key) })),
     ];
     return list.filter((b) => b.key === 'all' || people.some(b.test));

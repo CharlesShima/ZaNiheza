@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { LINKUP_AVATARS } from '../components/AvatarSetup';
 import SinglePlaceField from '../components/SinglePlaceField';
-import { PictoNow, PictoGoing, PictoHistory, PictoBell, PictoWave, PictoLeave, PictoInvite, PictoEvents, PictoHere } from '../components/Icons';
+import { PictoNow, PictoGoing, PictoHistory, PictoBell, PictoWave, PictoLeave, PictoInvite, PictoEvents, PictoHere, PictoFilter, PictoVibeAll, PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeHiking, PictoVibeNightlife, PictoVibePosh } from '../components/Icons';
 
 const SEED = [
   { id: 'seed-detty', slug: 'detty-december-village-lagos', name: 'Detty December Village', city: 'Lagos', area: 'Lagos', category: 'Nightlife', x: 46, y: 42, color: '#D6336C' },
@@ -21,14 +21,16 @@ const POS = Object.fromEntries(SEED.map((v) => [v.slug, v]));
 // One spine, three jobs: vibe is the mood, community is the people who
 // share it, venue is where that vibe happens. Venues/filters always use
 // vibe words (Food, Culture); communities use people words (Foodies).
+// Accent + pictogram match the People top row exactly (lib/categories.js),
+// so a vibe looks identical on People, Link Up filter, picker and cards.
 const VIBES7 = [
-  { name: 'Nightlife', community: 'Nightlife', group: 'nightlife' },
-  { name: 'Food', community: 'Foodies', group: 'food' },
-  { name: 'Culture', community: 'Cultural enthusiasts', group: 'culture' },
-  { name: 'Coffee', community: 'Coffee mates', group: 'coffee' },
-  { name: 'Hiking', community: 'Hikers', group: 'hikes' },
-  { name: 'Posh', community: 'Posh', group: 'posh' },
-  { name: 'Creators', community: 'Creators', group: 'creators' },
+  { name: 'Nightlife', community: 'Nightlife', group: 'nightlife', accent: '#D6336C', ink: '#fff', Icon: PictoVibeNightlife },
+  { name: 'Food', community: 'Foodies', group: 'food', accent: '#FEAC2C', ink: '#021C3A', Icon: PictoVibeFood },
+  { name: 'Culture', community: 'Cultural enthusiasts', group: 'culture', accent: '#C65D3B', ink: '#fff', Icon: PictoVibeCulture },
+  { name: 'Coffee', community: 'Coffee mates', group: 'coffee', accent: '#7B4B2A', ink: '#fff', Icon: PictoVibeCoffee },
+  { name: 'Hiking', community: 'Hikers', group: 'hikes', accent: '#2E7D4F', ink: '#fff', Icon: PictoVibeHiking },
+  { name: 'Posh', community: 'Posh', group: 'posh', accent: '#C9A227', ink: '#021C3A', Icon: PictoVibePosh },
+  { name: 'Creators', community: 'Creators', group: 'creators', accent: '#6C4FD8', ink: '#fff', Icon: PictoVibeCreators },
 ];
 // Retags applied in-app now (DB rows follow via migration SQL):
 // library is Culture, never Nightlife; people-words become vibe words.
@@ -87,7 +89,7 @@ export default function LinkUp() {
   const [firstAt, setFirstAt] = useState({});
   const [ownVenueId, setOwnVenueId] = useState(null);
   const [presence, setPresence] = useState('all'); const [vibeFilter, setVibeFilter] = useState('All vibes');
-  const [venueQuery, setVenueQuery] = useState('');
+  const [venueQuery, setVenueQuery] = useState(''); const [filterOpen, setFilterOpen] = useState(false);
   const [newVenue, setNewVenue] = useState('');
   const [venuePick, setVenuePick] = useState(null); const [newVibe, setNewVibe] = useState(''); const [vibeTouched, setVibeTouched] = useState(false); const [waves,setWaves]=useState(()=>JSON.parse(localStorage.getItem('zn-waves')||'[]')); const [notify,setNotify]=useState(()=>JSON.parse(localStorage.getItem('zn-linkup-notify')||'[]'));
 
@@ -230,7 +232,8 @@ export default function LinkUp() {
       if (!window.L) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
       if (cancelled || !mapRef.current || !window.L) return;
       if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; }
-      const map = window.L.map(mapRef.current, { scrollWheelZoom: false }).setView((centers[city] || CENTERS.Lagos), 12);
+      const map = window.L.map(mapRef.current, { scrollWheelZoom: false, zoomControl: false }).setView((centers[city] || CENTERS.Lagos), 12);
+      window.L.control.zoom({ position: 'bottomright' }).addTo(map);
       leafletRef.current = map;
       window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
       const layer = window.L.layerGroup().addTo(map);
@@ -352,6 +355,35 @@ export default function LinkUp() {
     else { setMsg(`${name} captured in ${city}. Travelers just built the map.`); load(); }
   }
 
+  // Smart filter (Charles, 15 Dec): seen at a glance over the full-view
+  // map. Sliders button top-left opens Presence + search; the vibe
+  // pictogram row (same icons/colors as People) is always visible and
+  // scrolls sideways. Presence and Vibe combine.
+  const activeFilters = (presence !== 'all' ? 1 : 0) + (vibeFilter !== 'All vibes' ? 1 : 0) + (venueQuery.trim() ? 1 : 0);
+  const filterBar = (
+    <div className="linkup-filter" role="group" aria-label="Filter venues">
+      <div className="linkup-filter__row">
+        <button type="button" className={`linkup-filter__smart${filterOpen || activeFilters ? ' is-on' : ''}`} aria-expanded={filterOpen} aria-label="Smart filter: presence and venue search" onClick={() => setFilterOpen(!filterOpen)}>
+          <PictoFilter /><span>Filter</span>{activeFilters > 0 && <b>{activeFilters}</b>}
+        </button>
+        <span className="linkup-vibes" role="group" aria-label="Vibe">
+          <button type="button" className={`linkup-vibe${vibeFilter === 'All vibes' ? ' is-on' : ''}`} aria-pressed={vibeFilter === 'All vibes'} onClick={() => { setVibeFilter('All vibes'); setSelected(null); }}>
+            <span className="linkup-vibe__ring" style={{ background: '#032F60', color: '#FEAC2C' }}><PictoVibeAll /></span><span className="linkup-vibe__label">All vibes</span>
+          </button>
+          {VIBES7.map((x) => (
+            <button key={x.name} type="button" className={`linkup-vibe${vibeFilter === x.name ? ' is-on' : ''}`} aria-pressed={vibeFilter === x.name} aria-label={`${x.name} venues`} onClick={() => { setVibeFilter(vibeFilter === x.name ? 'All vibes' : x.name); setSelected(null); }}>
+              <span className="linkup-vibe__ring" style={{ background: x.accent, color: x.ink }}><x.Icon /></span><span className="linkup-vibe__label">{x.name}</span>
+            </button>))}
+        </span>
+      </div>
+      {filterOpen && <div className="linkup-filter__panel">
+        <span className="linkup-filter__group"><em>Presence</em><span className="linkup-filter__chips">{[['all', 'All venues'], ['people', 'People here']].map(([k, label]) => <button key={k} type="button" className={presence === k ? 'is-on' : ''} aria-pressed={presence === k} onClick={() => { setPresence(k); setSelected(null); }}>{label}</button>)}</span></span>
+        <input aria-label="Search venues" placeholder="Search venue" value={venueQuery} onChange={(e) => setVenueQuery(e.target.value)} />
+        {activeFilters > 0 && <button type="button" className="linkup-filter__clear" onClick={() => { setPresence('all'); setVibeFilter('All vibes'); setVenueQuery(''); setSelected(null); }}>Clear all</button>}
+      </div>}
+    </div>
+  );
+
   return (
     <section className="section linkup">
       <Seo title="Link Up" description="Link up with your people tonight. Venue bubbles, adult avatars and verified plans, in any city." />
@@ -366,22 +398,19 @@ export default function LinkUp() {
           {[['now', PictoNow, 'Now'], ['going', PictoGoing, 'Going'], ['history', PictoHistory, 'History']].map(([key, Icon, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => { setTab(key); setSelected(null); }}><Icon /><span>{label}</span></button>))}
         </div>
-        {tab === 'now' && <div className="linkup-filter" role="group" aria-label="Filter venues">
-          <input aria-label="Search venues" placeholder="Search venue" value={venueQuery} onChange={(e) => setVenueQuery(e.target.value)} />
-          <span className="linkup-filter__group"><em>Presence</em><span className="linkup-filter__chips">{[['all', 'All venues'], ['people', 'People here']].map(([k, label]) => <button key={k} type="button" className={presence === k ? 'is-on' : ''} aria-pressed={presence === k} onClick={() => { setPresence(k); setSelected(null); }}>{label}</button>)}</span></span>
-          <span className="linkup-filter__group"><em>Vibe</em><span className="linkup-filter__chips">{['All vibes', ...VIBES7.map((x) => x.name)].map((c) => <button key={c} type="button" className={vibeFilter === c ? 'is-on' : ''} aria-pressed={vibeFilter === c} onClick={() => { setVibeFilter(c); setSelected(null); }}>{c}</button>)}</span></span>
-        </div>}
         {tab === 'going' && <div className="card linkup-panel"><h2>Going</h2>{going.length ? going.map((v) => <p key={v.id}><strong>{v.name}</strong> · {v.city} <button type="button" className="btn btn--outline" onClick={() => setGoing((g) => g.filter((x) => x.id !== v.id))}>Remove</button></p>) : <p>No plans yet.</p>}</div>}
         {tab === 'history' && <div className="card linkup-panel"><h2>History</h2>{history.length ? history.map((v) => <p key={v.id + v.at}><strong>{v.name}</strong> · {v.city} · {new Date(v.at).toLocaleString()}</p>) : <p>No history yet.</p>}</div>}
         <div className="linkup-map-wrap" style={{ display: tab === 'now' && view === 'map' ? 'block' : 'none' }}>
           <div ref={mapRef} className="linkup-map" aria-label={`${city} venue map`} />
+          {tab === 'now' && filterBar}
           {!cityVenues.length && <div className="linkup-map-empty"><strong>No venues in {city} yet</strong>
             <button type="button" className="btn btn--amber" onClick={() => setSetupOpen(true)}>Add a venue</button></div>}
         </div>
+        {tab === 'now' && view === 'grid' && filterBar}
         {tab === 'now' && view === 'grid' && (
           <div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>{allCityVenues.length ? 'No venue matches that filter' : `No venues in ${city} yet`}</h3></article>}{cityVenues.map((v) => (
             <article key={v.id} className="card linkup-venue linkup-venue--tap" role="button" tabIndex={0} aria-label={`Open ${v.name}`} onClick={() => setSelected(v)} onKeyDown={(e) => e.key === 'Enter' && setSelected(v)}><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
-              <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} here now` : 'No one here yet'}</p><span className="tag">{vibeOf(v)}</span>
+              <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} here now` : 'No one here yet'}</p><span className="tag linkup-tag-vibe"><span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: communityOf(vibeOf(v)).accent, color: communityOf(vibeOf(v)).ink }}>{(() => { const VibeIcon = communityOf(vibeOf(v)).Icon; return <VibeIcon />; })()}</span>{vibeOf(v)}</span>
               <span className="linkup-actions" onClick={(e) => e.stopPropagation()}>
                 <button type="button" className={`linkup-action${isHere(v) ? ' is-active is-active--here' : ''}`} aria-pressed={isHere(v)} onClick={() => checkIn(v)}><PictoHere /><span>{isHere(v) || v.count ? 'I am here' : 'Be first'}</span></button>
                 <button type="button" className={`linkup-action${isGoing(v) ? ' is-active is-active--going' : ''}${isHere(v) ? ' is-dim' : ''}`} aria-pressed={isGoing(v)} aria-label={`Going to ${v.name} later`} onClick={() => toggleGoing(v)}><PictoGoing /><span>Going</span></button>
@@ -409,7 +438,7 @@ export default function LinkUp() {
           <div className="card"><h2>Add a venue</h2>
             <SinglePlaceField label="Venue name" value={newVenue} onChange={setNewVenue} onPick={setVenuePick} placeholder="Type venue, pick the real match…" city={city} />
             <p className="linkup-vibe-label">Vibe{suggestedVibe && !vibeTouched ? ` · suggested ${suggestedVibe}, tap to change` : ''}</p>
-            <span className="linkup-vibe-picker" role="group" aria-label="Venue vibe">{VIBES7.map((x) => <button key={x.name} type="button" className={newVibe === x.name ? 'is-on' : ''} aria-pressed={newVibe === x.name} onClick={() => { setNewVibe(x.name); setVibeTouched(true); }}>{x.name}{suggestedVibe === x.name && !vibeTouched ? ' ✓' : ''}</button>)}</span>
+            <span className="linkup-vibe-picker" role="group" aria-label="Venue vibe">{VIBES7.map((x) => <button key={x.name} type="button" className={newVibe === x.name ? 'is-on' : ''} aria-pressed={newVibe === x.name} onClick={() => { setNewVibe(x.name); setVibeTouched(true); }}><span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: x.accent, color: x.ink }}><x.Icon /></span>{x.name}{suggestedVibe === x.name && !vibeTouched ? ' ✓' : ''}</button>)}</span>
             <button type="button" className="btn btn--amber" onClick={addVenue}>Add venue</button></div>
         </div></div>}
         {waves.length>0 && <div className="card"><h2>Waves {waves.length}</h2>{waves.slice(0,5).map(w=><p key={w.id}>{w.name} · {w.venue}</p>)}</div>}{msg && <p className="linkup__msg" role="status">{msg}</p>}

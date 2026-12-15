@@ -62,3 +62,20 @@ export const PictoLeave = () => <svg {...P}><path d="M14 6h20v36H14z" fill="#032
 export const PictoInvite = () => <svg {...P}><circle cx="17" cy="16" r="8" fill="#D6336C"/><path d="M5 41c2-8 7-12 13-12 4 0 8 2 10 6" fill="#032F60"/><path d="M34 24v16M26 32h16" stroke="#2E7D4F" strokeWidth="6" strokeLinecap="round"/></svg>;
 export const PictoEvents = () => <svg {...P}><rect x="7" y="10" width="34" height="32" rx="7" fill="#fff" stroke="#032F60" strokeWidth="3.5"/><path d="M7 20h34" stroke="#D6336C" strokeWidth="6"/><circle cx="17" cy="30" r="4" fill="#FEAC2C"/><circle cx="28" cy="30" r="4" fill="#2E7D4F"/></svg>;
 export const PictoHere = () => <svg {...P}><path d="M24 44S9 32 9 19a15 15 0 0 1 30 0c0 13-15 25-15 25z" fill="#FEAC2C"/><circle cx="24" cy="19" r="7" fill="#032F60"/><circle cx="24" cy="19" r="3" fill="#fff"/></svg>;
+
+// Vibe pictograms (Charles, 15 Dec 2026): the SAME set on People top row
+// and Link Up smart filter, so a vibe looks identical everywhere. Glyph
+// only (currentColor) — the accent ring behind it carries the vibe color
+// from lib/categories.js. Bold filled shapes, no thin lines.
+const V = { width: 30, height: 30, viewBox: '0 0 48 48', fill: 'currentColor', 'aria-hidden': 'true' };
+export const PictoVibeAll = () => <svg {...V}><circle cx="17" cy="16" r="8"/><circle cx="33" cy="18" r="7" opacity=".65"/><path d="M5 42c2-9 7-13 13-13s11 4 13 13z"/><path d="M28 31c6-2 12 2 15 11H30z" opacity=".65"/></svg>;
+export const PictoVibeHiking = () => <svg {...V}><circle cx="36" cy="11" r="5"/><path d="M3 42 18 14l9 15 5-7 13 20z"/><path d="M18 14l4.5 7.5L18 25l-4-4z" fill="#fff" opacity=".85"/></svg>;
+export const PictoVibeFood = () => <svg {...V}><path d="M12 5v13a5 5 0 0 0 5 5v20h6V23a5 5 0 0 0 5-5V5h-5v12h-3V5h-3v12h-2V5z" transform="translate(-3 0)"/><path d="M36 5c-4 2-6 7-6 13v7h5v18h6V5z"/></svg>;
+export const PictoVibeCulture = () => <svg {...V}><path d="M24 4 3 18h42z"/><rect x="7" y="22" width="6" height="15" rx="2"/><rect x="21" y="22" width="6" height="15" rx="2"/><rect x="35" y="22" width="6" height="15" rx="2"/><rect x="4" y="39" width="40" height="5" rx="2.5"/></svg>;
+export const PictoVibePosh = () => <svg {...V}><path d="M14 6h20l9 13-19 23L5 19z"/><path d="M5 19h38M14 6l6 13 4 23 4-23 6-13" fill="none" stroke="#fff" strokeWidth="3" opacity=".8"/></svg>;
+export const PictoVibeCoffee = () => <svg {...V}><path d="M7 17h27v9a13 13 0 0 1-13 13h-1A13 13 0 0 1 7 26z"/><path d="M34 20h3a7 7 0 0 1 0 14h-4" fill="none" stroke="currentColor" strokeWidth="5"/><path d="M16 5c-2 3 2 4 0 7M26 5c-2 3 2 4 0 7" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round"/></svg>;
+export const PictoVibeCreators = () => <svg {...V}><rect x="5" y="14" width="38" height="28" rx="8"/><path d="M17 14l4-7h6l4 7z"/><circle cx="24" cy="28" r="8" fill="#fff"/><circle cx="24" cy="28" r="4.5"/></svg>;
+export const PictoVibeNightlife = () => <svg {...V}><path d="M40 30A17 17 0 1 1 18 8a13.5 13.5 0 0 0 22 22z"/><path d="M37 6l1.6 4.4L43 12l-4.4 1.6L37 18l-1.6-4.4L31 12l4.4-1.6z"/></svg>;
+// Smart filter sliders: bold, seen at a glance (Tinder-style placement,
+// ZaNiheza own design). Opens Presence + search over the full-view map.
+export const PictoFilter = () => <svg {...P}><path d="M8 15h18M34 15h6M8 33h6M22 33h18" stroke="#032F60" strokeWidth="5" strokeLinecap="round" fill="none"/><circle cx="30" cy="15" r="7" fill="#FEAC2C" stroke="#032F60" strokeWidth="3.5"/><circle cx="18" cy="33" r="7" fill="#D6336C" stroke="#032F60" strokeWidth="3.5"/></svg>;

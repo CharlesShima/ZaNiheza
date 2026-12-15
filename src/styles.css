@@ -2509,3 +2509,32 @@ a.stack-card--0 { cursor: pointer; }
 @media(min-width:861px){.linkup-sheet-backdrop{align-items:flex-end}.linkup-sheet{border-radius:26px;margin-bottom:1.2rem}}
 .linkup-optin-profile{display:flex;align-items:center;justify-content:space-between;gap:1rem;border:2px solid var(--line);border-radius:18px;padding:1rem;background:#fff}
 .linkup-optin-profile .linkup-switch{flex:none}
+
+/* Link Up smart filter over full-view map (Charles, 15 Dec): sliders seen
+   at a glance top-left, vibe pictogram row matching People top icons.
+   Own design: cream glass bar, accent rings, amber selected ring. */
+.linkup-map{height:calc(100svh - 300px);min-height:460px}
+@media(max-width:640px){.linkup-map{height:calc(100svh - 315px);min-height:420px}}
+.linkup-map-wrap .linkup-filter{position:absolute;top:.55rem;left:.55rem;right:.55rem;z-index:900;margin:0}
+.linkup-filter{display:block}
+.linkup-filter__row{display:flex;align-items:flex-start;gap:.5rem;background:rgba(255,250,242,.94);border:1px solid rgba(3,47,96,.14);border-radius:22px;padding:.5rem .55rem;box-shadow:0 10px 28px rgba(3,47,96,.22);backdrop-filter:blur(6px)}
+.linkup-filter__smart{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:.05rem;border:2px solid var(--line);background:#fff;border-radius:16px;padding:.35rem .55rem;cursor:pointer;font-weight:900;color:var(--navy);font-size:.72rem}
+.linkup-filter__smart svg{width:30px;height:30px}
+.linkup-filter__smart.is-on{border-color:var(--amber);background:#FFF3D6}
+.linkup-filter__smart b{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;border-radius:999px;background:#D6336C;color:#fff;font-size:.72rem;display:grid;place-items:center;border:2px solid #fff}
+.linkup-vibes{display:flex;gap:.45rem;overflow-x:auto;scrollbar-width:none;padding:.1rem .1rem .15rem;flex:1}
+.linkup-vibes::-webkit-scrollbar{display:none}
+.linkup-vibe{flex:none;display:flex;flex-direction:column;align-items:center;gap:.22rem;border:0;background:transparent;padding:0;cursor:pointer;font:inherit;width:58px}
+.linkup-vibe__ring{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-shadow:0 4px 12px rgba(3,47,96,.28)}
+.linkup-vibe__ring svg{width:27px;height:27px}
+.linkup-vibe.is-on .linkup-vibe__ring{border-color:var(--amber);box-shadow:0 0 0 3px rgba(254,172,44,.5),0 4px 12px rgba(3,47,96,.3);transform:scale(1.07)}
+.linkup-vibe__label{font-size:.66rem;font-weight:800;color:var(--navy);background:rgba(255,255,255,.9);border-radius:999px;padding:.05rem .4rem;white-space:nowrap;line-height:1.25}
+.linkup-vibe.is-on .linkup-vibe__label{background:var(--navy);color:#fff}
+.linkup-filter__panel{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;margin-top:.5rem;background:rgba(255,250,242,.97);border:1px solid rgba(3,47,96,.14);border-radius:18px;padding:.65rem .7rem;box-shadow:0 10px 28px rgba(3,47,96,.22)}
+.linkup-filter__panel input{border:1px solid var(--line);border-radius:999px;padding:.55rem .9rem;font-weight:600;min-width:150px;flex:1;background:#fff}
+.linkup-filter__clear{border:2px solid #D6336C;background:#fff;color:#8A123C;border-radius:999px;padding:.45rem .85rem;font-weight:900;cursor:pointer}
+.linkup-vibe__ring--sm{width:26px;height:26px;border-width:2px;box-shadow:none;flex:none}
+.linkup-vibe__ring--sm svg{width:16px;height:16px}
+.linkup-vibe-picker button{display:inline-flex;align-items:center;gap:.45rem}
+.linkup-tag-vibe{display:inline-flex;align-items:center;gap:.4rem}
+.linkup-map .leaflet-control-zoom{margin-bottom:2.2rem}
