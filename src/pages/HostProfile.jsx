@@ -13,7 +13,8 @@ import { useAsync } from '../lib/useAsync';
 import { getAlbums, getHostActionPhoto, getHost, getHostGroupEvents, getHostPastEventCount, getHostPublicEvents, getHostRates, getHostTrips, getReviews } from '../lib/api';
 import { useView } from '../lib/track';
 import ProfileHero from '../components/ProfileHero';
-import { AlbumsView } from '../components/Albums';
+import { AlbumsEditor, AlbumsView } from '../components/Albums';
+import { useAuth } from '../lib/auth';
 import { useReactions } from '../components/EventActions';
 import { formatDate, formatTime } from '../lib/format';
 import { hostPlace } from '../lib/rwanda';
@@ -23,6 +24,7 @@ const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/
 const isUuid = (s) => /^[0-9a-f-]{36}$/i.test(s || '');
 
 export default function HostProfile() {
+  const { user } = useAuth();
   const { slug } = useParams();
   const host = useAsync(() => getHost(slug), [slug]);
   const h = host.data;
@@ -105,6 +107,7 @@ export default function HostProfile() {
           <div className="stack" style={{ gap: '1.75rem' }}>
             <p className="phero-verified small"><span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>{from && <> From {from}.</>}{h.languages?.length > 0 && <> Speaks {h.languages.join(', ')}.</>}</p>
             {h.bio && h.bio !== h.tagline && !(h.bio.length <= 120 && !h.tagline) && <p className="lead" style={{ margin: 0 }}>{h.bio}</p>}
+            {user?.id === h.user_id && <AlbumsEditor />}
             {(albums.data || []).length > 0 ? <AlbumsView albums={albums.data} /> : <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />}
             {upcoming.length > 0 && (
               <div id="trips" style={{ scrollMarginTop: 90 }}>

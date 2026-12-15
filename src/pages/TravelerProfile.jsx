@@ -8,7 +8,7 @@ import FollowButton from '../components/FollowButton';
 import { useAsync } from '../lib/useAsync';
 import { getAlbums, getFollowCounts, getFollowedHosts, getGoing, getPublicList, getReviewsBy, getSavedCount, getTraveler } from '../lib/api';
 import ProfileHero from '../components/ProfileHero';
-import { AlbumsView } from '../components/Albums';
+import { AlbumsEditor, AlbumsView } from '../components/Albums';
 import { useAuth } from '../lib/auth';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { formatDate, initials } from '../lib/format';
@@ -64,6 +64,7 @@ export default function TravelerProfile() {
       <section className="section" style={{ paddingTop: '1.5rem' }}>
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
+            {user?.id === m.id && <AlbumsEditor />}
             {(albums.data || []).length > 0 ? <AlbumsView albums={albums.data} /> : <PhotoGallery photos={m.gallery || []} featured={m.featured_photo} name={m.first_name} />}
             {Array.isArray(myList.data) && (myList.data.length > 0 || user?.id === m.id) && (
               <div>
