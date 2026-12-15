@@ -44,7 +44,7 @@ export default function LinkUp() {
   const [avatarName, setAvatarName] = useState(() => localStorage.getItem('zn-avatar-name') || '');
   const [avatarKey, setAvatarKey] = useState(() => localStorage.getItem('zn-avatar-key') || 'nightlife-woman');
   const [msg, setMsg] = useState(''); const [setupOpen, setSetupOpen] = useState(false);
-  const [tab, setTab] = useState('now'); const [cityInput, setCityInput] = useState('');
+  const [tab, setTab] = useState('now'); const [cityInput, setCityInput] = useState(() => localStorage.getItem('zn-linkup-city') || 'Lagos');
   const [centers, setCenters] = useState(() => { try { return { ...CENTERS, ...JSON.parse(localStorage.getItem('zn-linkup-centers') || '{}') }; } catch { return CENTERS; } });
   const [going, setGoing] = useState(() => { try { return JSON.parse(localStorage.getItem('zn-linkup-going') || '[]'); } catch { return []; } });
   const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('zn-linkup-history') || '[]'); } catch { return []; } });
@@ -64,7 +64,7 @@ export default function LinkUp() {
       if (!f) { setMsg(`Could not find ${q}. Try another spelling.`); return; }
       const name = f.properties.name || q; const [lng, lat] = f.geometry.coordinates;
       const next = { ...centers, [name]: [lat, lng] }; setCenters(next); localStorage.setItem('zn-linkup-centers', JSON.stringify(next));
-      setCityInput(''); switchCity(name); setMsg(`${name} is open for Link Up. Travelers can link up anywhere; add a real venue to start the map.`);
+      setCityInput(name); switchCity(name); setMsg(`${name} is open for Link Up. Travelers can link up anywhere; add a real venue to start the map.`);
     } catch { setMsg('City search is offline right now. Try again.'); }
   }
   useEffect(() => { localStorage.setItem('zn-linkup-view', view); }, [view]);
@@ -151,19 +151,6 @@ export default function LinkUp() {
     init().catch(() => {});
     return () => { cancelled = true; if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } };
   }, [view, city, cityVenues.map((v) => `${v.id}:${v.lat || ''}:${v.lng || ''}:${v.count}:${(v.people || []).map((x) => x.id).join(',')}`).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
-  function useMyCity() {
-    if (!navigator.geolocation) { setMsg('Location is not available on this device. Choose any city.'); return; }
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const { latitude, longitude } = pos.coords;
-      try {
-        const r = await fetch(`https://photon.komoot.io/reverse?lat=${latitude}&lon=${longitude}`);
-        const j = await r.json(); const props = j.features?.[0]?.properties || {};
-        const name = props.city || props.name || 'My city';
-        const next = { ...centers, [name]: [latitude, longitude] }; setCenters(next); localStorage.setItem('zn-linkup-centers', JSON.stringify(next));
-        switchCity(name); setMsg(`You are in ${name}. Showing your city only, exact location never shared.`);
-      } catch { setMsg('Could not name your city. Choose any city manually.'); }
-    }, () => setMsg('Location permission declined. Choose any city manually.'), { timeout: 8000 });
-  }
   async function saveSettings(nextOptIn) {
     setOptIn(nextOptIn); localStorage.setItem('zn-linkup-optin', nextOptIn ? '1' : '0');
     if (user && dbReady) await supabase.from('linkup_settings').upsert({ user_id: user.id, opted_in: nextOptIn, auto_city_visible: nextOptIn, city, paused: !nextOptIn });
@@ -220,10 +207,8 @@ export default function LinkUp() {
         <p>Public venues, small groups, same vibe. Never dating, never a crowd. Signed-in members only, exact location never shared.</p></div>
         {!user && <div className="card linkup__gate"><strong>Members only.</strong><p>Join free, become one of the People, name your avatar, then Link Up.</p><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
         <div className="linkup__controls" role="group" aria-label="City">
-          {['Lagos', 'Kigali', 'Barcelona'].map((c) => <button key={c} type="button" className={city === c ? 'is-on' : ''} onClick={() => switchCity(c)}>{c}</button>)}
-          {!['Lagos','Kigali','Barcelona'].includes(city) && <button type="button" className="is-on">{city}</button>}
-          <span className="linkup-city-search"><input aria-label="Choose any city" placeholder="Any city, e.g. Barcelona" value={cityInput} onChange={(e) => setCityInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && chooseAnyCity()} /><button type="button" onClick={chooseAnyCity}>Go</button></span>
-          <button type="button" onClick={useMyCity}>Use my city</button><span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid</button></span>
+          <span className="linkup-city-search"><input aria-label="City or town" placeholder="City or town" value={cityInput} onChange={(e) => setCityInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && chooseAnyCity()} /><button type="button" onClick={chooseAnyCity}>Go</button></span>
+          <span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid</button></span>
         </div>
         <div className="linkup-tabs" role="tablist" aria-label="Link Up">
           {[['now', PictoNow, 'Now'], ['going', PictoGoing, 'Going'], ['history', PictoHistory, 'History']].map(([key, Icon, label]) => (
