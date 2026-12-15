@@ -64,7 +64,7 @@ export default function LinkUp() {
       if (!f) { setMsg(`Could not find ${q}. Try another spelling.`); return; }
       const name = f.properties.name || q; const [lng, lat] = f.geometry.coordinates;
       const next = { ...centers, [name]: [lat, lng] }; setCenters(next); localStorage.setItem('zn-linkup-centers', JSON.stringify(next));
-      setCityInput(name); switchCity(name); setMsg(`${name} is open for Link Up. Travelers can link up anywhere; add a real venue to start the map.`);
+      setCityInput(name); switchCity(name); setMsg(`${name}`);
     } catch { setMsg('City search is offline right now. Try again.'); }
   }
   useEffect(() => { localStorage.setItem('zn-linkup-view', view); }, [view]);
@@ -154,7 +154,7 @@ export default function LinkUp() {
   async function saveSettings(nextOptIn) {
     setOptIn(nextOptIn); localStorage.setItem('zn-linkup-optin', nextOptIn ? '1' : '0');
     if (user && dbReady) await supabase.from('linkup_settings').upsert({ user_id: user.id, opted_in: nextOptIn, auto_city_visible: nextOptIn, city, paused: !nextOptIn });
-    setMsg(nextOptIn ? `You are open to Link Up in ${city}. City only until you check in.` : 'Link Up paused. You are invisible.');
+    setMsg(nextOptIn ? `Open in ${city}` : 'Paused');
   }
   async function checkIn(venue) {
     if (!user) { setMsg('Join free or sign in first. Link Up is members only.'); return; }
@@ -165,11 +165,11 @@ export default function LinkUp() {
     await supabase.from('linkup_checkins').delete().eq('user_id', user.id).neq('venue_id', venue.id);
     const { error } = await supabase.from('linkup_checkins').upsert({ user_id: user.id, venue_id: venue.id, visibility: 'members', expires_at: expires }, { onConflict: 'user_id,venue_id' });
     if (error) { setMsg(error.message); return; }
-    setGoing((g) => g.filter((x) => x.id !== venue.id)); setHistory((h) => [{ id: venue.id, name: venue.name, city: venue.city, at: new Date().toISOString() }, ...h.filter((x) => x.id !== venue.id)].slice(0, 30)); setMsg(`Checked in at ${venue.name}. One place at a time, your avatar joins the bubble tonight.`); load();
+    setGoing((g) => g.filter((x) => x.id !== venue.id)); setHistory((h) => [{ id: venue.id, name: venue.name, city: venue.city, at: new Date().toISOString() }, ...h.filter((x) => x.id !== venue.id)].slice(0, 30)); setMsg(`Checked in at ${venue.name}`); load();
   }
-  async function leave(venue){ if(!user||!dbReady)return; await supabase.from('linkup_checkins').delete().eq('user_id',user.id).eq('venue_id',venue.id); setSelected(null); setMsg(`Left ${venue.name}. You are invisible there.`); load(); }
-  function wave(person,venue){ const w={id:Date.now(),name:person.avatar_name||'Member',venue:venue.name,at:new Date().toISOString()}; const next=[w,...waves]; setWaves(next); localStorage.setItem('zn-waves',JSON.stringify(next)); if(navigator.vibrate)navigator.vibrate(80); setMsg(`Wave sent to ${w.name} at ${venue.name}. Chat opens only if they accept.`); }
-  function notifyMe(venue){ const next=[...new Set([...notify,venue.id])]; setNotify(next); localStorage.setItem('zn-linkup-notify',JSON.stringify(next)); setMsg(`We will notify you when someone checks in at ${venue.name}.`); }
+  async function leave(venue){ if(!user||!dbReady)return; await supabase.from('linkup_checkins').delete().eq('user_id',user.id).eq('venue_id',venue.id); setSelected(null); setMsg(`Left ${venue.name}`); load(); }
+  function wave(person,venue){ const w={id:Date.now(),name:person.avatar_name||'Member',venue:venue.name,at:new Date().toISOString()}; const next=[w,...waves]; setWaves(next); localStorage.setItem('zn-waves',JSON.stringify(next)); if(navigator.vibrate)navigator.vibrate(80); setMsg(`Wave sent to ${w.name}`); }
+  function notifyMe(venue){ const next=[...new Set([...notify,venue.id])]; setNotify(next); localStorage.setItem('zn-linkup-notify',JSON.stringify(next)); setMsg(`Notify on: ${venue.name}`); }
   async function addVenue() {
     const typed = newVenue.trim(); if (!typed) return;
     if (!user) { setMsg('Join free or sign in first.'); return; }
@@ -203,9 +203,8 @@ export default function LinkUp() {
     <section className="section linkup">
       <Seo title="Link Up" description="Link up with your people tonight. Venue bubbles, adult avatars and verified plans, in any city." />
       <div className="container">
-        <div className="section-head"><span className="kicker">Link Up</span><h1>Link up with your people tonight.</h1>
-        <p>Public venues, small groups, same vibe. Never dating, never a crowd. Signed-in members only, exact location never shared.</p></div>
-        {!user && <div className="card linkup__gate"><strong>Members only.</strong><p>Join free, become one of the People, name your avatar, then Link Up.</p><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
+        <div className="linkup-head"><h1>Link Up</h1><Link className="linkup-help" to="/help#link-up" aria-label="Link Up help">?</Link></div>
+        {!user && <div className="card linkup__gate"><strong>Members only.</strong><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
         <div className="linkup__controls" role="group" aria-label="City">
           <span className="linkup-city-search"><input aria-label="City or town" placeholder="City or town" value={cityInput} onChange={(e) => setCityInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && chooseAnyCity()} /><button type="button" onClick={chooseAnyCity}>Go</button></span>
           <span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid</button></span>
@@ -214,11 +213,11 @@ export default function LinkUp() {
           {[['now', PictoNow, 'Now'], ['going', PictoGoing, 'Going'], ['history', PictoHistory, 'History']].map(([key, Icon, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => { setTab(key); setSelected(null); }}><Icon /><span>{label}</span></button>))}
         </div>
-        {tab === 'going' && <div className="card linkup-panel"><h2>Going</h2>{going.length ? going.map((v) => <p key={v.id}><strong>{v.name}</strong> · {v.city} <button type="button" className="btn btn--outline" onClick={() => setGoing((g) => g.filter((x) => x.id !== v.id))}>Remove</button></p>) : <p>No plans yet. Tap the Going pictogram on a venue to save it for later.</p>}</div>}
-        {tab === 'history' && <div className="card linkup-panel"><h2>History</h2>{history.length ? history.map((v) => <p key={v.id + v.at}><strong>{v.name}</strong> · {v.city} · {new Date(v.at).toLocaleString()}</p>) : <p>Places you checked in will show here, separate from Now.</p>}</div>}
+        {tab === 'going' && <div className="card linkup-panel"><h2>Going</h2>{going.length ? going.map((v) => <p key={v.id}><strong>{v.name}</strong> · {v.city} <button type="button" className="btn btn--outline" onClick={() => setGoing((g) => g.filter((x) => x.id !== v.id))}>Remove</button></p>) : <p>No plans yet.</p>}</div>}
+        {tab === 'history' && <div className="card linkup-panel"><h2>History</h2>{history.length ? history.map((v) => <p key={v.id + v.at}><strong>{v.name}</strong> · {v.city} · {new Date(v.at).toLocaleString()}</p>) : <p>No history yet.</p>}</div>}
         <div ref={mapRef} className="linkup-map" style={{ display: tab === 'now' && view === 'map' ? 'block' : 'none' }} aria-label={`${city} venue map`} />
         {tab === 'now' && view === 'grid' && (
-          <div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>No venues in {city} yet</h3><p>Be the first to add a real venue below. Travelers build the map anywhere.</p></article>}{cityVenues.map((v) => (
+          <div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>No venues in {city} yet</h3></article>}{cityVenues.map((v) => (
             <article key={v.id} className="card linkup-venue linkup-venue--tap" role="button" tabIndex={0} aria-label={`Open ${v.name}`} onClick={() => setSelected(v)} onKeyDown={(e) => e.key === 'Enter' && setSelected(v)}><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
               <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} here now` : 'No one here yet'}</p><span className="tag">{v.category}</span>
               <span className="linkup-actions" onClick={(e) => e.stopPropagation()}>
@@ -229,7 +228,7 @@ export default function LinkUp() {
           </div>
         )}
         {selected && <div className="card linkup-detail"><h2>{selected.name}</h2><p>{selected.area}, {selected.city} · {selected.category} · {counts[selected.id] || 0} checked in</p>
-          <Faces people={peopleByVenue[selected.id] || selected.people || []} max={12} /><p>{(peopleByVenue[selected.id] || []).length ? 'Checked in now. Group connection in a public venue.' : 'Adult avatars inside appear here after check-in. Group connection in a public venue.'}</p>
+          <Faces people={peopleByVenue[selected.id] || selected.people || []} max={12} />
           {firstAt[selected.id] && <p className="muted">First checked in {new Date(firstAt[selected.id]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</p>}
           <span className="linkup-actions">
           {(peopleByVenue[selected.id]||[]).filter(x=>!x.isOwn).map(person=><button key={person.id} type="button" className="linkup-action" onClick={()=>wave(person,selected)}><PictoWave /><span>Wave {person.avatar_name||''}</span></button>)}
@@ -240,16 +239,15 @@ export default function LinkUp() {
           <a className="linkup-action" href={`https://wa.me/?text=${encodeURIComponent('Link up with me at '+selected.name+' on ZaNiheza: https://zaniheza.com/link-up')}`} target="_blank" rel="noreferrer"><PictoInvite /><span>Invite</span></a>
           <Link className="linkup-action" to={`/feed?city=${city}`}><PictoEvents /><span>Events</span></Link></span></div>}
         <button type="button" className="btn btn--outline linkup-setup-toggle" onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? 'Close setup and Add venue' : 'Link Up setup and Add venue'}</button>{setupOpen && <div className="grid linkup__panels linkup-setup-layer">
-          <div className="card"><h2>I am open to Link Up</h2><p>Auto shows {city} and dates only. Manual check-in joins a venue bubble tonight. Pause anytime.</p>
+          <div className="card"><h2>I am open to Link Up</h2>
             <button type="button" className={`linkup-switch ${optIn ? 'is-on' : ''}`} aria-pressed={optIn} onClick={() => saveSettings(!optIn)}><span /></button>
-            <p>{optIn ? 'Visible to signed-in members in your city.' : 'Invisible until you turn this on.'}</p></div>
-          {!(profile?.avatar_name || avatarName) && <div className="card linkup-avatar-prompt"><h2>Set up avatar for Link Me Up</h2><p>Your miniature avatar lives with your photo and cover in profile settings.</p><Link className="btn btn--outline" to="/me?tab=profile">Set up in profile</Link></div>}
-          <div className="card"><h2>Add a venue</h2><p>Pick a real Photon / OpenStreetMap match in {city}. No match or out-of-city venues go to pending review, never live.</p>
+            <p>{optIn ? 'Visible' : 'Invisible'}</p></div>
+          {!(profile?.avatar_name || avatarName) && <div className="card linkup-avatar-prompt"><h2>Avatar</h2><Link className="btn btn--outline" to="/me?tab=profile">Set up in profile</Link></div>}
+          <div className="card"><h2>Add a venue</h2>
             <SinglePlaceField label="Venue name" value={newVenue} onChange={setNewVenue} onPick={setVenuePick} placeholder="Type venue, pick the real match…" city={city} />
             <button type="button" className="btn btn--amber" onClick={addVenue}>Add venue</button></div>
         </div>}
-        {waves.length>0 && <div className="card"><h2>Waves {waves.length}</h2>{waves.slice(0,5).map(w=><p key={w.id}>Wave to {w.name} at {w.venue}. Waiting for acceptance.</p>)}</div>}{msg && <p className="linkup__msg" role="status">{msg}</p>}
-        {!dbReady && <p className="muted">Venue names are seeded for {city}. Live counts and check-ins switch on after the Link Up database migration runs.</p>}
+        {waves.length>0 && <div className="card"><h2>Waves {waves.length}</h2>{waves.slice(0,5).map(w=><p key={w.id}>{w.name} · {w.venue}</p>)}</div>}{msg && <p className="linkup__msg" role="status">{msg}</p>}
       </div>
     </section>
   );

@@ -35,6 +35,16 @@ export default function Help() {
       <section className="section" style={{ paddingTop: '2rem' }}>
         <div className="container help-grid">
           <div>
+            <section id="link-up" className="card stack" style={{ marginBottom: '1.5rem' }}>
+              <h2 style={{ margin: 0 }}>Link Up</h2>
+              <div className="faq">
+                <details><summary>How does Link Up work?</summary><p>Choose a city or town, open Map or Grid, tap a venue, then tap Be first or I am here. Now shows who is checked in, Going saves a place for later, and History keeps places you checked in before. One active check-in at a time; checking in somewhere new leaves the old place.</p></details>
+                <details><summary>Is my exact location shared?</summary><p>No. Exact location is never shared. Other signed-in members see your avatar at a public venue only after you check in. Leave anytime to become invisible there.</p></details>
+                <details><summary>What do Wave, Notify, Invite and Events do?</summary><p>Wave asks a person at the same venue to connect; chat opens only if they accept. Notify tells you when someone checks in at an empty venue. Invite shares the venue, and Events opens events in that city.</p></details>
+                <details><summary>Can I Link Up in any city?</summary><p>Yes. Type any city or town and tap Go. If no venue is there yet, add a real venue. Pick the real place match; no match or an out-of-city place goes to pending review and does not go live.</p></details>
+                <details><summary>What is Link Up for?</summary><p>Public venues, small groups, same vibe. Never dating, never a crowd. Signed-in members only.</p></details>
+              </div>
+            </section>
             <h2 className="help-h2">{words.length ? `${list.length} ${list.length === 1 ? 'answer' : 'answers'}` : 'Common questions'}</h2>
             {list.length ? (
               <div className="faq">
@@ -49,6 +59,7 @@ export default function Help() {
           </div>
           <aside className="stack">
             <nav className="help-links" aria-label="Help topics">
+              <Link to="/link-up">Link Up</Link>
               <Link to="/trips">Find a Trip</Link>
               <Link to="/hosts">Become a host</Link>
               <Link to="/host?tab=verification">Host verification</Link>

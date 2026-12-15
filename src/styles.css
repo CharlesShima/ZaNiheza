@@ -2433,3 +2433,15 @@ a.stack-card--0 { cursor: pointer; }
 .linkup-city-search{display:inline-flex;gap:.3rem;align-items:center}
 .linkup-city-search input{border:1px solid var(--line);border-radius:999px;padding:.6rem .9rem;font-weight:600;max-width:190px}
 .linkup-panel{margin:.8rem 0}
+
+/* Link Up full view: explanations live in Help */
+.linkup{padding:.75rem 0 1rem}
+.linkup>.container{width:min(100% - 1rem,1400px)}
+.linkup-head{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.linkup-head h1{margin:0;font-size:clamp(1.7rem,4vw,2.6rem)}
+.linkup-help{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:2px solid var(--line);border-radius:50%;background:#fff;color:var(--navy);font-weight:900;text-decoration:none}
+.linkup__gate{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.75rem 0}
+.linkup__controls{margin:.65rem 0}
+.linkup-tabs{margin:.5rem 0 .75rem}
+.linkup-map{height:calc(100svh - 330px);min-height:430px;max-height:none}
+@media(max-width:640px){.linkup>.container{width:calc(100% - .75rem)}.linkup-map{height:calc(100svh - 350px);min-height:390px}}
