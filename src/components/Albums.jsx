@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Lightbox } from './PhotoGallery';
 import { uploadImage } from '../lib/supabase';
 import { deleteAlbum, getAlbums, saveAlbum, syncGallery } from '../lib/api';
@@ -25,6 +25,10 @@ export function AlbumsView({ albums = [], ownerId = null }) {
   const captionOf = (p) => (overrideOf(p).caption ?? p.caption ?? '').trim();
   const cityOf = (p) => (overrideOf(p).city ?? p.city ?? '').trim();
   const [sheetType, setSheetType] = useState(null); // 'video' | 'photo' | 'album'
+  const smartTab = (list) => list.some((a) => (a.photos || []).some((x) => isVideo(x.url))) ? 'video' : list.some((a) => (a.photos || []).some((x) => !isVideo(x.url))) ? 'photo' : 'album';
+  const [tab, setTab] = useState(() => smartTab(albums));
+  const tabTouched = useRef(false);
+  const chooseTab = (t) => { tabTouched.current = true; setTab(t); };
   const [upCaption, setUpCaption] = useState(''); const [upCity, setUpCity] = useState('');
   const [upFiles, setUpFiles] = useState([]); const [upBusy, setUpBusy] = useState(false); const [upMsg, setUpMsg] = useState('');
   async function saveUpload() {
@@ -43,18 +47,27 @@ export function AlbumsView({ albums = [], ownerId = null }) {
       const next = existing ? data.map((x) => x.id === saved.id ? saved : x) : [...data, saved];
       setLocal(next);
       await syncGallery(user.id, host?.id, next.flatMap((x) => (x.photos || []).map((y) => y.url)), profile?.featured_photo || host?.featured_photo).catch(() => {});
-      setSheet(false); setSheetType(null); setUpCaption(''); setUpCity(''); setUpFiles([]);
+      setSheet(false); setUpCaption(''); setUpCity(''); setUpFiles([]); chooseTab(sheetType === 'album' ? 'album' : sheetType); setSheetType(null);
     } catch (x) { setUpMsg(`Upload failed: ${x.message}`); }
     setUpBusy(false);
   }
   const data = local || albums;
   const list = data.filter((a) => (a.photos || []).length);
+  // Smart default until the person taps a tab: videos first, then photos, then albums.
+  useEffect(() => { if (!tabTouched.current) setTab(smartTab(list)); }, [albums]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownList = tab === 'album' ? list : list
+    .map((a) => ({ ...a, filtered: true, photos: a.photos.filter((x) => tab === 'video' ? isVideo(x.url) : !isVideo(x.url)) }))
+    .filter((a) => a.photos.length);
   // Owner = signed in as the profile owner. Visitors/signed-out see share only, never the plus.
   const isOwner = !!user && (ownerId ? user.id === ownerId : list.some((a) => a.owner_id === user.id));
   if (!list.length && !isOwner) return null;
   return (
     <section className="albums" aria-label="Photo albums">
-      <div className="profile-tabs" aria-hidden="true"><span><PictoVideo /></span><span className="is-active"><PictoPhoto /></span><span><PictoAlbum /></span></div>
+      <div className="profile-tabs" role="tablist" aria-label="Profile media">
+        <button type="button" role="tab" aria-label="Videos" aria-selected={tab === 'video'} className={tab === 'video' ? 'is-active' : ''} onClick={() => chooseTab('video')}><PictoVideo /></button>
+        <button type="button" role="tab" aria-label="Photos" aria-selected={tab === 'photo'} className={tab === 'photo' ? 'is-active' : ''} onClick={() => chooseTab('photo')}><PictoPhoto /></button>
+        <button type="button" role="tab" aria-label="Albums" aria-selected={tab === 'album'} className={tab === 'album' ? 'is-active' : ''} onClick={() => chooseTab('album')}><PictoAlbum /></button>
+      </div>
       <button type="button" className="profile-share" aria-label="Share profile" onClick={() => navigator.share ? navigator.share({ title: 'ZaNiheza profile', url: location.href }) : navigator.clipboard?.writeText(location.href)}><PictoShare /></button>
       {isOwner && <button type="button" className="profile-plus" aria-label="Add to your profile" onClick={() => setSheet(!sheet)}><PictoPlus /></button>}
       {sheet && <div className="plus-sheet" role="dialog" aria-label="Add to your profile"><b>Add to your profile</b>
@@ -75,7 +88,8 @@ export function AlbumsView({ albums = [], ownerId = null }) {
         </div>}
       </div>}
       {!list.length && isOwner && <p className="small muted">Tap the amber + to add your first video, photo, or album.</p>}
-      {list.map((a) => {
+      {!!list.length && !shownList.length && <p className="small muted">{tab === 'video' ? 'No videos yet.' : tab === 'photo' ? 'No photos yet.' : 'No albums yet.'}{isOwner ? ' Tap the amber + to add one.' : ''}</p>}
+      {shownList.map((a) => {
         const shown = all[a.id] ? a.photos : a.photos.slice(0, 4);
         return (
           <div key={a.id} className="album">
@@ -87,11 +101,11 @@ export function AlbumsView({ albums = [], ownerId = null }) {
                 </button>
               ))}
             </div>
-            {a.photos.length > 4 && !all[a.id] && <button type="button" className="btn btn--text" onClick={() => setAll((x) => ({ ...x, [a.id]: true }))}>See all {a.photos.length} photos</button>}
+            {a.photos.length > 4 && !all[a.id] && <button type="button" className="btn btn--text" onClick={() => setAll((x) => ({ ...x, [a.id]: true }))}>See all {a.photos.length} {tab === 'video' ? 'videos' : 'photos'}</button>}
           </div>
         );
       })}
-      {open ? (() => { const a = data.find((x) => x.id === open.album.id) || open.album; const p = a.photos[open.index]; if (!p) return null; const go = (d) => setOpen({ album: a, index: (open.index + d + a.photos.length) % a.photos.length }); const persist = async (photos) => { if (a.id === 'charles-videos') { const next = { ...captionOverrides }; photos.forEach((y) => { next[y.url] = { caption: y.caption || '', city: y.city || '' }; }); setCaptionOverrides(next); try { localStorage.setItem('zaniheza-caption-overrides', JSON.stringify(next)); } catch {} setLocal(data.map((x) => x.id === a.id ? { ...x, photos } : x)); return; } const saved = await saveAlbum({ ...a, photos }); const next = data.map((x) => x.id === a.id ? saved : x); setLocal(next); await syncGallery(user.id, host?.id, next.flatMap((x) => x.photos.map((y) => y.url)), profile?.featured_photo || host?.featured_photo); }; return (
+      {open ? (() => { const a = open.album; const orig = data.find((x) => x.id === a.id) || a; const p = a.photos[open.index]; if (!p) return null; const go = (d) => setOpen({ album: a, index: (open.index + d + a.photos.length) % a.photos.length }); const persist = async (photos) => { const removed = a.photos.filter((y) => !photos.some((z) => z.url === y.url)).map((y) => y.url); const merged = (orig.photos || []).filter((y) => !removed.includes(y.url)).map((y) => photos.find((z) => z.url === y.url) || y); if (a.id === 'charles-videos') { const next = { ...captionOverrides }; photos.forEach((y) => { next[y.url] = { caption: y.caption || '', city: y.city || '' }; }); setCaptionOverrides(next); try { localStorage.setItem('zaniheza-caption-overrides', JSON.stringify(next)); } catch {} setLocal(data.map((x) => x.id === a.id ? { ...x, photos: merged } : x)); return; } const saved = await saveAlbum({ ...orig, photos: merged }); const next = data.map((x) => x.id === a.id ? saved : x); setLocal(next); await syncGallery(user.id, host?.id, next.flatMap((x) => x.photos.map((y) => y.url)), profile?.featured_photo || host?.featured_photo); }; return (
         <div className="photo-full" role="dialog" aria-label="Photo full view">
           <button type="button" className="photo-full__close" aria-label="Close" onClick={() => setOpen(null)}>×</button>
           <Media p={p} full />{(captionOf(p) || cityOf(p)) && <div className="photo-full__caption">{captionOf(p)}{cityOf(p) && <span className="photo-full__city">📍 {cityOf(p)}</span>}</div>}
