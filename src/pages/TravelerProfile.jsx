@@ -64,7 +64,7 @@ export default function TravelerProfile() {
       <section className="section" style={{ paddingTop: '1.5rem' }}>
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
-            {(albums.data || []).length > 0 ? <AlbumsView albums={albums.data} /> : <PhotoGallery photos={m.gallery || []} featured={m.featured_photo} name={m.first_name} />}
+            {((albums.data || []).length > 0 || user?.id === m.id) ? <AlbumsView albums={albums.data || []} ownerId={m.id} /> : <PhotoGallery photos={m.gallery || []} featured={m.featured_photo} name={m.first_name} />}
             
             {Array.isArray(myList.data) && (myList.data.length > 0 || user?.id === m.id) && (
               <div>
