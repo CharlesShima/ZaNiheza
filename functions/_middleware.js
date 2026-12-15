@@ -153,7 +153,7 @@ export async function onRequest(context) {
       if (citySlug && slugName.endsWith(`-${citySlug}`)) slugName = slugName.slice(0, -citySlug.length - 1);
       const derived = slugName.split('-').filter(Boolean).map((w) => ({ bk: 'BK', onomo: 'ONOMO' }[w] || w[0].toUpperCase() + w.slice(1))).join(' ');
       const name = cut(url.searchParams.get('name') || derived || 'this venue', 60);
-      const covers = { nightlife: '/media/linkup-nightlife-og.jpg', foodies: '/media/linkup-foodies-og.jpg', culture: '/media/linkup-culture-og.jpg', posh: '/media/linkup-posh-og.jpg', coffee: '/media/linkup-coffee-og.jpg', creators: '/media/linkup-creators-og.jpg', hikers: '/media/linkup-hikers-og.jpg' };
+      const covers = { nightlife: '/media/linkup-nightlife-og.jpg', foodies: '/media/linkup-foodies-og.jpg', food: '/media/linkup-foodies-og.jpg', hiking: '/media/linkup-hikers-og.jpg', culture: '/media/linkup-culture-og.jpg', posh: '/media/linkup-posh-og.jpg', coffee: '/media/linkup-coffee-og.jpg', creators: '/media/linkup-creators-og.jpg', hikers: '/media/linkup-hikers-og.jpg' };
       const title = `Link up at ${name}${city ? `, ${city}` : ''} | ZaNiheza`;
       const desc = cut(`See who is at ${name}${city ? ` in ${city}` : ''} tonight${vibe ? ` · ${vibe}` : ''}. Check in, wave, and meet your people in a public venue. Exact location is never shared.`, 200);
       const image = abs(covers[vibe.toLowerCase()] || '/media/linkup-og.jpg');

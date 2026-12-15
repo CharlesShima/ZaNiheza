@@ -68,6 +68,7 @@ export function ProfileForm({ onSaved }) {
           </details>
         )}
         <div className="span-2"><AvatarSetup compact /></div>
+        <div className="span-2"><LinkUpOptIn /></div>
         <label>3. Your name<input value={v.full_name} onChange={ev('full_name')} autoComplete="name" required /></label>
         <label>Phone (WhatsApp) <span className="hint">(optional, private)</span><input type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={ev('phone')} onBlur={() => set('phone')(normalizePhone(v.phone))} /></label>
         <label className="span-2">One line about you <span className="hint">(optional, up to 120 characters)</span><input maxLength={120} value={v.tagline} onChange={ev('tagline')} placeholder="e.g. Here for the music, the markets and every street-food stall" /></label>
@@ -90,6 +91,28 @@ export function ProfileForm({ onSaved }) {
       {msg && <p className={msg === 'Saved.' ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
       <button className="btn btn--navy" disabled={busy}>{busy ? 'Saving…' : 'Save my profile'}</button>
     </form>
+  );
+}
+
+// Link Up opt-in lives in Optimize My Profile: turn it on once and it
+// stays on (saved to linkup_settings + this device) until turned off.
+function LinkUpOptIn() {
+  const { user, profile } = useAuth();
+  const [on, setOn] = useState(() => localStorage.getItem('zn-linkup-optin') === '1');
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('linkup_settings').select('opted_in,paused').eq('user_id', user.id).maybeSingle()
+      .then(({ data }) => { if (data) { const v = Boolean(data.opted_in && !data.paused); setOn(v); localStorage.setItem('zn-linkup-optin', v ? '1' : '0'); } });
+  }, [user]);
+  async function toggle() {
+    const next = !on; setOn(next); localStorage.setItem('zn-linkup-optin', next ? '1' : '0');
+    if (user) await supabase.from('linkup_settings').upsert({ user_id: user.id, opted_in: next, auto_city_visible: next, city: profile?.home_city || localStorage.getItem('zn-linkup-city') || null, paused: !next });
+  }
+  return (
+    <div className="linkup-optin-profile">
+      <div><strong>I am open to Link Up</strong><p className="small muted" style={{ margin: '.2rem 0 0' }}>{on ? 'On. You stay open in Link Up until you turn this off.' : 'Off. Turn it on once and it stays on.'}</p></div>
+      <button type="button" className={`linkup-switch ${on ? 'is-on' : ''}`} aria-pressed={on} aria-label="I am open to Link Up" onClick={toggle}><span /></button>
+    </div>
   );
 }
 
