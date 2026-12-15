@@ -35,9 +35,10 @@ export default function PlaceField({ label, value, onChange, placeholder }) {
 
   function add(name) {
     const n = (name || '').trim();
+    if (timer.current) clearTimeout(timer.current);
+    setQ(''); setSugs([]); setNote('');
     if (!n || value.includes(n)) return;
     onChange([...value, n]);
-    setQ(''); setSugs([]); setNote('');
   }
 
   return (

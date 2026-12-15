@@ -238,11 +238,7 @@ export default function Onboarding() {
                       </label>
                       <span />
                     </div>
-                    <div className="form-grid">
-                      <label>Arriving in Rwanda <span className="hint">(optional)</span><input type="date" value={v.rwanda_from} onChange={(e) => set('rwanda_from')(e.target.value)} /></label>
-                      <label>Leaving Rwanda <span className="hint">(optional)</span><input type="date" value={v.rwanda_to} min={v.rwanda_from || undefined} onChange={(e) => set('rwanda_to')(e.target.value)} /></label>
-                    </div>
-                    <p className="small muted" style={{ margin: 0 }}>Rwanda is live now — Uganda and Kenya are coming soon. Dates never block signup.</p>
+                    <p className="small muted" style={{ margin: 0 }}>Add your dates later in Going To.</p>
                   </>
                 )}
             </section>
@@ -263,7 +259,7 @@ export default function Onboarding() {
                   <p className="small" style={{ margin: '.6rem 0 0' }}>
                     <Link to="/people">People in Kigali this week</Link> · <Link to="/feed">Plans you can join</Link> · <Link to="/communities">Communities</Link>
                   </p>
-                  <p className="small muted" style={{ margin: '.4rem 0 0' }}>Your first AI match is built from your vibe, towns, and dates.</p>
+                  <p className="small muted" style={{ margin: '.4rem 0 0' }}>Your first AI match is built from your vibe and towns.</p>
                 </div>
               )}
               <button type="button" className="btn btn--amber btn--big" onClick={async () => { await refresh(); navigate(host ? '/host?tab=verification' : '/me', { replace: true }); }}>{host ? 'Get verified' : 'See my matches'}</button>

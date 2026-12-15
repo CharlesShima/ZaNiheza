@@ -32,7 +32,7 @@ export default function AvatarSetup({ compact = false }) {
   }
   return (
     <div className={compact ? '' : 'card'}>
-      <h2>Name your avatar</h2>
+      <h2>Choose my avatar</h2><p>Would you like friends to find you when you attend events? Opt in to Link Me Up, then choose your avatar for Link Me Up.</p>
       <p>Miniature character, not a letter. This lives on your profile and appears when you Link Up.</p>
       <div className="linkup-avatars">{LINKUP_AVATARS.map(([k, label, src]) => (
         <button key={k} type="button" className={key === k ? 'is-on' : ''} onClick={() => setKey(k)}>

@@ -69,7 +69,7 @@ export function ProfileForm({ onSaved }) {
             <AvatarPicker value={v.avatar_illustration} onChange={set('avatar_illustration')} interests={v.interests} />
           </details>
         )}
-        <PhotoField label="Cover photo for your page (optional)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
+        <PhotoField label="Cover photo for your page (recommended)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
         <label className="span-2">One line about you <span className="hint">(optional, up to 120 characters)</span><input maxLength={120} value={v.tagline} onChange={ev('tagline')} placeholder="e.g. Here for the music, the markets and every street-food stall" /></label>
         <label>3. Home city<input value={v.home_city} onChange={ev('home_city')} autoComplete="address-level2" /></label>
         <label>Country<input value={v.country} onChange={ev('country')} autoComplete="country-name" /></label>
@@ -319,7 +319,7 @@ function ProfileCard({ go }) {
         </div>
       )}
       <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <button className="btn btn--outline btn--small" onClick={() => go('profile')}>Edit my profile</button>
+        <button className="btn btn--outline btn--small" onClick={() => go('profile')}>Optimize My Profile</button>
         {profile?.slug && <Link className="btn btn--text btn--small" to={`/travelers/${profile.slug}`}>See my public profile</Link>}
       </div>
     </div>
@@ -425,7 +425,7 @@ export default function Me() {
               <DashRow title="My List" sub="Saved events you want to come back to" to="/feed?g=mylist" />
             </DashSection>
             <DashSection icon={<IconSparkle />} title="Matched for you" badge={matches.length || null} open={isOpen('matched')} onToggle={() => toggleSec('matched')}>
-              <DashRow title="See my matches" sub="Hosts and trips picked for you" onClick={() => go('matches')} />
+              <div style={{display:'flex',gap:'.75rem',alignItems:'center',padding:'.75rem'}}><img src="/media/ineza-avatar.jpg" alt="Ineza, ZaNiheza AI" style={{width:56,height:56,borderRadius:'50%',objectFit:'cover',border:'3px solid var(--amber)'}} /><span><b>Ineza AI</b><br/><span className="small muted">Hosts and trips picked for you</span></span></div><DashRow title="See my matches" sub="Hosts and trips picked for you" onClick={() => go('matches')} />
               {ai.available && (
                 <button type="button" className="dash-item" onClick={ai.run} disabled={ai.busy}>
                   <span className="dash-item__text"><b>{ai.busy ? 'Matching…' : ai.on ? 'Refresh Ineza matches' : 'Get Ineza matches'}</b><span>Fresh picks based on your profile</span></span>
@@ -444,7 +444,7 @@ export default function Me() {
               <DashRow title="Notifications" sub="Matches, bookings and trip updates" badge={unreadNotes.data || null} to="/notifications" />
             </DashSection>
             <DashSection icon={<IconUser />} title="My profile" open={isOpen('profile')} onToggle={() => toggleSec('profile')}>
-              <DashRow title="Edit my profile" sub="Photo, About me, loves and towns" onClick={() => go('profile')} />
+              <DashRow title="Optimize My Profile" sub="Photo, About me, loves and towns" onClick={() => go('profile')} />
               {profile?.slug && <DashRow title="See my public profile" sub="Exactly what visitors see" to={`/travelers/${profile.slug}`} />}
               <DashRow title="Photo albums" sub="Your trip albums, in their own tab" onClick={() => go('profile')} />
               <div style={{ padding: '.75rem' }}><AvatarSetup compact /></div>

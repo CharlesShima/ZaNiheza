@@ -101,7 +101,7 @@ export function HostProfileForm({ compactIntro = false }) {
         <label>Country<input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
       </div>
       <PhotoField label="Profile photo" value={v.photo_url} onChange={(url, m) => setV((x) => ({ ...x, photo_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
-      <PhotoField label="Cover photo for your page (optional: a photo of you hosting works best)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
+      <PhotoField label="Cover photo for your page (recommended: a photo of you hosting works best)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
       <label>One line that sells you <span className="hint">(optional, up to 120 characters, in your own words)</span><input maxLength={120} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. I show you the Kigali I grew up in: the markets, the hills, the aunties who feed everyone" /></label>
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
       <Pick legend="How you’d like to host" options={HOST_FORMATS} value={v.formats} onChange={set('formats')} />
@@ -765,9 +765,9 @@ export default function HostApply() {
   const items = [
     { key: 'create', label: '+ Create', icon: <IconCalendar />, accent: true },
     { key: 'overview', label: 'Today', icon: <IconHome /> },
-    { key: 'trips', label: 'My Trips', icon: <IconPin /> },
-    { key: 'events', label: 'Events', icon: <IconCalendar /> },
-    { key: 'rates', label: 'Book-me rates', icon: <IconTicket /> },
+    { key: 'trips', label: 'Offerings: My Trips', icon: <IconPin /> },
+    { key: 'events', label: 'Offerings: Events', icon: <IconCalendar /> },
+    { key: 'rates', label: 'Offerings: Book-me rates', icon: <IconTicket /> },
     { key: 'bookings', label: 'Bookings', icon: <IconUsers /> },
     { key: 'stats', label: 'Stats', icon: <IconStar /> },
     { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
@@ -776,9 +776,9 @@ export default function HostApply() {
   ];
   // Phones: Today, Create, Bookings, Feed and Menu sit in the bottom menu; Menu lists the rest
   const menuItems = [
-    { key: 'trips', label: 'My Trips', icon: <IconPin /> },
-    { key: 'events', label: 'Events', icon: <IconCalendar /> },
-    { key: 'rates', label: 'Book-me rates', icon: <IconTicket /> },
+    { key: 'trips', label: 'Offerings: My Trips', icon: <IconPin /> },
+    { key: 'events', label: 'Offerings: Events', icon: <IconCalendar /> },
+    { key: 'rates', label: 'Offerings: Book-me rates', icon: <IconTicket /> },
     { key: 'stats', label: 'Stats', icon: <IconStar /> },
     { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
     { key: 'verification', label: 'Verification', icon: <IconStar /> },
