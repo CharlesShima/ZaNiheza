@@ -8,7 +8,7 @@ import SinglePlaceField from '../components/SinglePlaceField';
 import { PictoNow, PictoGoing, PictoHistory, PictoBell, PictoWave, PictoLeave, PictoInvite, PictoEvents, PictoHere } from '../components/Icons';
 
 const SEED = [
-  { id: 'seed-detty', slug: 'detty-december-village-lagos', name: 'Detty December Village', city: 'Lagos', area: 'Lagos', category: newVibe, x: 46, y: 42, color: '#D6336C' },
+  { id: 'seed-detty', slug: 'detty-december-village-lagos', name: 'Detty December Village', city: 'Lagos', area: 'Lagos', category: 'Nightlife', x: 46, y: 42, color: '#D6336C' },
   { id: 'seed-theatre', slug: 'national-theatre-lagos', name: 'National Theatre', city: 'Lagos', area: 'Iganmu', category: 'Culture', x: 22, y: 30, color: '#FEAC2C' },
   { id: 'seed-eko', slug: 'eko-convention-centre', name: 'Eko Convention Centre', city: 'Lagos', area: 'Victoria Island', category: 'Posh', x: 74, y: 34, color: '#6C4FD8' },
   { id: 'seed-lekki', slug: 'lekki-leisure-lake', name: 'Lekki Leisure Lake', city: 'Lagos', area: 'Lekki', category: 'Hiking', x: 66, y: 72, color: '#2E7D4F' },
@@ -342,7 +342,7 @@ export default function LinkUp() {
     const pending = !pick || !cityMatches;
     const { error } = await supabase.from('linkup_venues').insert({
       slug: pending ? `${slug}-pending-${Date.now().toString(36)}` : slug,
-      name, city: pick?.city || city, area: pick?.city || city, category: 'Nightlife',
+      name, city: pick?.city || city, area: pick?.city || city, category: newVibe,
       lat: pick?.lat || null, lng: pick?.lng || null,
       source: 'traveler', created_by: user.id, status: pending ? 'pending' : 'active',
     });
