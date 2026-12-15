@@ -64,7 +64,7 @@ export default function PlaceField({ label, value, onChange, placeholder }) {
         </ul>
       )}
       {note && <p className="small muted" style={{ margin: '.3rem 0 0' }}>{note}</p>}
-      <p className="small muted" style={{ margin: '.3rem 0 0' }}>Place search by Photon / OpenStreetMap. Press Enter to add a place as typed.</p>
+      <p className="small muted" style={{ margin: '.3rem 0 0' }}>Press Enter to add a place as typed.</p>
     </div>
   );
 }

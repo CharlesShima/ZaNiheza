@@ -50,7 +50,7 @@ export default function SinglePlaceField({ label, value, onChange, placeholder, 
       <input value={value} placeholder={placeholder || 'Type city, town or venue…'} onChange={(e) => search(e.target.value)} autoComplete="off" aria-label={label} />
       {sugs.length > 0 && <ul className="place-sugs" role="listbox">{sugs.map((s) => <li key={s.label}><button type="button" onClick={() => pick(s)}>{s.label}</button></li>)}</ul>}
       {note && <p className="small muted" style={{ margin: 0 }}>{note}</p>}
-      <span className="hint">Place search by Photon / OpenStreetMap. Type as you spell it, pick the match.</span>
+      <span className="hint">Type as you spell it, pick the real match.</span>
     </div>
   );
 }

@@ -18,7 +18,7 @@ const LOOKUPS = {
     card: (r) => ({
       title: `${r.name}, host in ${r.town || r.district || 'Rwanda'} | ZaNiheza`,
       description: r.bio || `${r.name} hosts youth-led ZaNiheza Trips and events in ${r.town || 'Rwanda'}.`,
-      image: r.featured_photo || r.photo_url,
+      image: r.photo_url || r.featured_photo,
       type: 'profile',
     }),
   },

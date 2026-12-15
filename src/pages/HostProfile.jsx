@@ -18,6 +18,10 @@ import { useReactions } from '../components/EventActions';
 import { formatDate, formatTime } from '../lib/format';
 import { hostPlace } from '../lib/rwanda';
 import NotFound from './NotFound';
+import { PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeHiking, PictoVibeNightlife, PictoVibePosh } from '../components/Icons';
+const VIBE_ICONS = { hikers: PictoVibeHiking, foodies: PictoVibeFood, culture: PictoVibeCulture, posh: PictoVibePosh, coffee: PictoVibeCoffee, content: PictoVibeCreators, nightlife: PictoVibeNightlife };
+const VibeChip = ({ cat }) => { const I = VIBE_ICONS[cat.key]; return <span className="chip chip--vibe">{I && <span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: cat.accent, color: cat.accentInk }}><I /></span>}{cat.label}</span>; };
+
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 const isUuid = (s) => /^[0-9a-f-]{36}$/i.test(s || '');
@@ -37,7 +41,7 @@ export default function HostProfile() {
   const albums = useAsync(() => (h?.user_id ? getAlbums(h.user_id).catch(() => []) : Promise.resolve([])), [h?.user_id]);
   const actionPhoto = useAsync(() => (h && !h.cover_url ? getHostActionPhoto(h.id) : Promise.resolve(null)), [h?.id]);
   const rates = useAsync(() => (h ? getHostRates(h.id).catch(() => null) : Promise.resolve(null)), [h?.id]);
-  const [shared, setShared] = useState(''); const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [delta, setDelta] = useState(0);
   const counts = useAsync(() => (h?.user_id ? getFollowCounts(h.user_id).catch(() => null) : Promise.resolve(null)), [h?.user_id]);
   const self = useAsync(() => (h?.user_id ? getMembers().then((ms) => ms.find((x) => x.id === h.user_id) || null).catch(() => null) : Promise.resolve(null)), [h?.user_id]);
@@ -67,16 +71,10 @@ export default function HostProfile() {
   const evHosted = pastEvents.data || 0;
   const hostedLine = [hosted ? `${hosted} Trip${hosted > 1 ? 's' : ''}` : null, evHosted ? `${evHosted} Event${evHosted > 1 ? 's' : ''}` : null].filter(Boolean).join(' and ');
 
-  async function share() {
-    try {
-      if (navigator.share) await navigator.share({ title: `${h.name} on ZaNiheza`, url });
-      else { await navigator.clipboard.writeText(url); setShared('Link copied'); setTimeout(() => setShared(''), 2000); }
-    } catch { /* cancelled */ }
-  }
 
   return (
     <>
-      <Seo title={`${h.name}, host in ${hostPlace(h)}`} description={h.bio || `${h.name} hosts youth-led ZaNiheza Trips in ${hostPlace(h)}, Rwanda.`} image={h.featured_photo || h.photo_url}
+      <Seo title={`${h.name}, host in ${hostPlace(h)}`} description={h.bio || `${h.name} hosts youth-led ZaNiheza Trips in ${hostPlace(h)}, Rwanda.`} image={h.photo_url || h.featured_photo}
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Person', name: h.name, image: h.photo_url || undefined, homeLocation: h.town, url }} />
       <ProfileHero
         userId={h.user_id}
@@ -96,7 +94,6 @@ export default function HostProfile() {
         actions={<>
           <FollowButton userId={h.user_id} onChange={(d) => setDelta((x) => x + d)} />
           {liveRates ? <a href="#book" className="btn btn--amber btn--small">Book {first}</a> : upcoming.length > 0 ? <a href="#trips" className="btn btn--amber btn--small">See Trips</a> : null}
-          <button type="button" className="btn btn--text" onClick={share}>{shared || 'Share'}</button>
         </>}
       />
 
@@ -104,7 +101,7 @@ export default function HostProfile() {
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
             <p className="phero-verified small"><span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>{from && <> From {from}.</>}{h.languages?.length > 0 && <> Speaks {h.languages.join(', ')}.</>}</p>
-            <div className="profile-about"><h2 className="psec" style={{marginTop:0}}>About</h2>{h.bio && <><p className={aboutOpen?'lead':'lead about-snapshot'} style={{ margin: 0 }}>{h.bio}</p>{h.bio.length>140 && <button type="button" className="btn btn--text" onClick={()=>setAboutOpen(!aboutOpen)}>{aboutOpen?'Show less':'Read more'}</button>}</>}{(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label).filter(Boolean); return cats.length ? <div className="chips" style={{marginTop:'.7rem'}}>{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div> : null; })()}{h.formats?.length > 0 && <div className="chips" style={{marginTop:'.5rem'}}>{h.formats.map((f) => <span key={f} className="chip chip--solid">{f}</span>)}</div>}</div>
+            <div className="profile-about"><h2 className="psec" style={{marginTop:0}}>About</h2>{h.bio && <><p className={aboutOpen?'lead':'lead about-snapshot'} style={{ margin: 0 }}>{h.bio}</p>{h.bio.length>140 && <button type="button" className="btn btn--text" onClick={()=>setAboutOpen(!aboutOpen)}>{aboutOpen?'Show less':'Read more'}</button>}</>}{(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)).filter(Boolean); return cats.length ? <div className="chips" style={{marginTop:'.7rem'}}>{cats.map((c) => <VibeChip key={c.key} cat={c} />)}</div> : null; })()}{h.formats?.length > 0 && <div className="chips" style={{marginTop:'.5rem'}}>{h.formats.map((f) => <span key={f} className="chip chip--solid">{f}</span>)}</div>}</div>
             {(() => { const seed = /charles/i.test(h.name) ? [{ id:'charles-videos', owner_id:h.user_id, title:'My videos', photos:[{url:'/profile-videos/charles-1.mp4',caption:'Saying hello'},{url:'/profile-videos/charles-2.mp4',caption:'By the water'},{url:'/profile-videos/charles-3.mp4',caption:'Outside the arena'},{url:'/profile-videos/charles-4.mp4',caption:'Walking in Kigali'}] }] : []; const all=[...seed,...(albums.data||[])]; return (all.length || user?.id === h.user_id) ? <AlbumsView albums={all} ownerId={h.user_id} /> : <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />; })()}
             
             {upcoming.length > 0 && (
@@ -137,7 +134,7 @@ export default function HostProfile() {
               </div>
             )}
             <div className="info-accordion">
-              {(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label).filter(Boolean); return cats.length ? <details><summary>Vibe</summary><div className="chips">{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div></details> : null; })()}
+              {(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)).filter(Boolean); return cats.length ? <details><summary>Vibe</summary><div className="chips">{cats.map((c) => <VibeChip key={c.key} cat={c} />)}</div></details> : null; })()}
               {h.three_places?.length > 0 && <details><summary>My town in 3 places</summary><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></details>}
               {self.data?.towns?.length > 0 && <details><summary>Also travels</summary><div className="chips">{self.data.towns.map((t) => <span key={t} className="chip chip--solid">{t}</span>)}</div></details>}
               {h.availability && <details><summary>Availability</summary><p style={{margin:0}}>{h.availability}</p></details>}

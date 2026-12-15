@@ -14,6 +14,10 @@ import { CATEGORIES, categoriesOf } from '../lib/categories';
 import { formatDate, initials } from '../lib/format';
 import { hostPlace } from '../lib/rwanda';
 import NotFound from './NotFound';
+import { PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeHiking, PictoVibeNightlife, PictoVibePosh } from '../components/Icons';
+const VIBE_ICONS = { hikers: PictoVibeHiking, foodies: PictoVibeFood, culture: PictoVibeCulture, posh: PictoVibePosh, coffee: PictoVibeCoffee, content: PictoVibeCreators, nightlife: PictoVibeNightlife };
+const VibeChip = ({ cat }) => { const I = VIBE_ICONS[cat.key]; return <span className="chip chip--vibe">{I && <span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: cat.accent, color: cat.accentInk }}><I /></span>}{cat.label}</span>; };
+
 
 export default function TravelerProfile() {
   const { slug } = useParams();
@@ -36,7 +40,7 @@ export default function TravelerProfile() {
 
   const from = [m.home_city, m.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i && !(i>0 && a[0].includes(v))).join(', ');
   const dates = m.rwanda_from ? `${formatDate(m.rwanda_from, { day: 'numeric', month: 'short' })}${m.rwanda_to ? ` – ${formatDate(m.rwanda_to, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` : '';
-  const cats = categoriesOf(m).map((c) => CATEGORIES.find((x) => x.key === c)?.label);
+  const cats = categoriesOf(m).map((c) => CATEGORIES.find((x) => x.key === c)).filter(Boolean);
   const c = counts.data || { followers: 0, following: 0 };
 
   return (
@@ -83,7 +87,7 @@ export default function TravelerProfile() {
               </div>
             )}
             <div className="info-accordion">
-              {cats.length > 0 && <details><summary>Vibe</summary><div className="chips">{cats.map((x) => <span key={x} className="chip">{x}</span>)}</div></details>}
+              {cats.length > 0 && <details><summary>Vibe</summary><div className="chips">{cats.map((x) => <VibeChip key={x.key} cat={x} />)}</div></details>}
               {m.towns?.length > 0 && <details><summary>Also travels</summary><div className="chips">{m.towns.map((x) => <span key={x} className="chip chip--solid">{x}</span>)}</div></details>}
             </div>
             {going.data?.length > 0 && (
