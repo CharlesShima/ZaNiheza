@@ -2307,8 +2307,8 @@ a.stack-card--0 { cursor: pointer; }
   .linkup__toggle { margin-left:0; }
 }
 
-/* Video changes 2026-12-14: People full-screen on phones, not dating */
-@media (max-width:760px){
+/* Video changes 2026-12-14: People full-screen on phones/narrow web, not dating */
+@media (max-width:1024px){
   .community-stage{padding:0 0 calc(64px + env(safe-area-inset-bottom,0px));}
   .community-stage .container{width:100%;max-width:none;padding:0;}
   .community-stage .bubbles{padding:.5rem .75rem .6rem;}
