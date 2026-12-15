@@ -33,7 +33,7 @@ export const CONTENT_DEFAULTS = {
 
 export const SEO = {
   title: 'ZaNiheza | Meet locals, go together — AI-matched travel with young local hosts.',
-  description: 'ZaNiheza turns feeling alone in a new place into real connection — young local hosts, small meetups, trips, and the hidden gems only locals know.',
+  description: 'ZaNiheza is the Social Travel App, connecting travelers with local hosts.',
 };
 
 export const THEMES = {
