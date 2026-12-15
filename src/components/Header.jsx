@@ -5,7 +5,6 @@ import Social from './Social';
 import { useAuth } from '../lib/auth';
 import { useMode } from '../lib/mode';
 import { useTheme, toggleTheme } from '../lib/theme';
-import OrgLink from './OrgLink';
 import { getUnreadCount, getUnreadMessages, getWhatsNew } from '../lib/api';
 
 // Messages: how many unread, checked on every page change
@@ -106,20 +105,17 @@ export default function Header() {
               <button type="button" className="menu-btn menu-btn--close" aria-label="Close menu" onClick={() => setOpen(false)}><CloseIcon /></button>
             </div>
             <nav aria-label="More" className="menu-sheet__links">
-              {/* On phones Home, Feed, People and Communities are already in the bottom menu */}
-              <button type="button" className="menu-sheet__theme" onClick={toggleTheme} aria-pressed={theme === 'dark'}>
-                {theme === 'dark' ? <SunIcon /> : <MoonIcon />} {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-              </button>
+              <span className="menu-sheet__section">Your menu</span>
+              {user ? <Link to={dashTo}>Dashboard</Link> : <><Link to="/login">Sign in</Link><Link to="/join">Join free</Link></>}
               <Link to="/">Home</Link>
               <Link to="/link-up">Link Up</Link>
               <Link to="/trips" className="menu-wide-only">Trips</Link>
               <Link to="/events" className="menu-wide-only">What’s on</Link>
               <Link to="/hosts">Become a host</Link>
+              <span className="menu-sheet__section">ZaNiheza</span>
               <Link to="/about">About us</Link>
               <Link to="/blog">Blog</Link>
-              <OrgLink to="/">Organizers</OrgLink>
               <Link to="/help">Help Center</Link>
-              <Link to="/contact">Contact us</Link>
               {isStaff && <Link to="/admin">Admin</Link>}
             </nav>
             <Social className="social-icons menu-sheet__social" />

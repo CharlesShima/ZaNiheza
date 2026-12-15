@@ -57,21 +57,22 @@ export function ProfileForm({ onSaved }) {
   return (
     <form className="form card" onSubmit={save}>
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Your profile</h2>
-      <p className="muted" style={{ margin: 0 }}>8 quick questions. We use them to match you with Trips and travel buddies.</p>
+      <p className="muted" style={{ margin: 0 }}>7 quick questions. We use them to match you with Trips and travel buddies.</p>
       <div className="form-grid">
-        <label>1. Your name<input value={v.full_name} onChange={ev('full_name')} autoComplete="name" required /></label>
-        <label>Phone (WhatsApp) <span className="hint">(optional, private)</span><input type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={ev('phone')} onBlur={() => set('phone')(normalizePhone(v.phone))} /></label>
-        <PhotoField label="2. Your photo (recommended)" value={v.avatar_url} onChange={set('avatar_url')} userId={user.id} />
+        <PhotoField label="1. Your photo (recommended)" value={v.avatar_url} onChange={set('avatar_url')} userId={user.id} />
+        <PhotoField label="2. Cover photo for your page (recommended)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
         {!v.avatar_url && (
           <details className="avatar-fallback">
             <summary>Prefer not to show a photo?</summary>
-            <p className="small muted">Your real photo comes first — people meet you in person, and photo profiles show first in People. But if you’d rather not show a photo, pick an illustrated avatar instead. It’s a fallback only, not a replacement for a photo.</p>
+            <p className="small muted">Your real photo comes first. People meet you in person, and photo profiles show first in People. If you would rather not show a photo, pick an illustrated avatar instead.</p>
             <AvatarPicker value={v.avatar_illustration} onChange={set('avatar_illustration')} interests={v.interests} />
           </details>
         )}
-        <PhotoField label="Cover photo for your page (recommended)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
+        <div className="span-2"><AvatarSetup compact /></div>
+        <label>3. Your name<input value={v.full_name} onChange={ev('full_name')} autoComplete="name" required /></label>
+        <label>Phone (WhatsApp) <span className="hint">(optional, private)</span><input type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={ev('phone')} onBlur={() => set('phone')(normalizePhone(v.phone))} /></label>
         <label className="span-2">One line about you <span className="hint">(optional, up to 120 characters)</span><input maxLength={120} value={v.tagline} onChange={ev('tagline')} placeholder="e.g. Here for the music, the markets and every street-food stall" /></label>
-        <label>3. Home city<input value={v.home_city} onChange={ev('home_city')} autoComplete="address-level2" /></label>
+        <label>Home city<input value={v.home_city} onChange={ev('home_city')} autoComplete="address-level2" /></label>
         <label>Country<input value={v.country} onChange={ev('country')} autoComplete="country-name" /></label>
       </div>
       <Pick legend="4. Languages you speak" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
@@ -83,13 +84,6 @@ export function ProfileForm({ onSaved }) {
           {TRAVEL_STYLES.map((s) => <option key={s}>{s}</option>)}
         </select>
       </label>
-      <fieldset>
-        <legend>8. Your dates in Rwanda <span className="hint">(leave empty if not sure yet)</span></legend>
-        <div className="form-grid">
-          <label>Arriving<input type="date" value={v.rwanda_from} onChange={ev('rwanda_from')} /></label>
-          <label>Leaving<input type="date" value={v.rwanda_to} min={v.rwanda_from || undefined} onChange={ev('rwanda_to')} /></label>
-        </div>
-      </fieldset>
       <label className="check"><input type="checkbox" checked={v.is_public} onChange={ev('is_public')} /> Show my profile in People (first name, photo, city, interests, followers)</label>
       <label className="check"><input type="checkbox" checked={v.buddy_matching} onChange={ev('buddy_matching')} /> Match me with a travel buddy for solo trips</label>
       <label className="check"><input type="checkbox" checked={v.share_trips} onChange={ev('share_trips')} /> Show the Trips I’ve booked on my public page, so others can join me</label>
@@ -443,12 +437,6 @@ export default function Me() {
               <DashRow title="Messages" sub="Host chats and trip group chats" badge={unreadMsgs.data || null} to="/messages" />
               <DashRow title="Notifications" sub="Matches, bookings and trip updates" badge={unreadNotes.data || null} to="/notifications" />
             </DashSection>
-            <DashSection icon={<IconUser />} title="My profile" open={isOpen('profile')} onToggle={() => toggleSec('profile')}>
-              <DashRow title="Optimize My Profile" sub="Photo, About me, loves and towns" onClick={() => go('profile')} />
-              {profile?.slug && <DashRow title="See my public profile" sub="Exactly what visitors see" to={`/travelers/${profile.slug}`} />}
-              <DashRow title="Photo albums" sub="Your trip albums, in their own tab" onClick={() => go('profile')} />
-              <div style={{ padding: '.75rem' }}><AvatarSetup compact /></div>
-            </DashSection>
             <button type="button" className="btn btn--outline dash-logout--bottom" onClick={signOut}>Log out</button>
           </div>
         )}
@@ -458,7 +446,7 @@ export default function Me() {
             : (
               <div className="stack">
                 {matches.length ? <div className="grid-auto">{matches.map(({ trip, match }) => <TripCard key={trip.id} trip={trip} match={match} />)}</div>
-                  : <div className="empty"><strong>No matches yet</strong>Add towns, interests or your dates in Rwanda to your profile, or <Link to="/trips">browse all Trips</Link>.</div>}
+                  : <div className="empty"><strong>No matches yet</strong>Add towns or interests to your profile, or <Link to="/trips">browse all Trips</Link>.</div>}
                 {hostMatches.length > 0 && (
                   <div>
                     <h2 style={{ fontSize: '1.6rem', marginBottom: '1rem' }}>Hosts matched for you</h2>

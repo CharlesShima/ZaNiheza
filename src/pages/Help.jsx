@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
-import OrgLink from '../components/OrgLink';
 import { useAsync } from '../lib/useAsync';
 import { getFaqs } from '../lib/api';
 import { FAQ_DEFAULTS } from '../lib/content';
@@ -53,14 +52,14 @@ export default function Help() {
               <Link to="/trips">Find a Trip</Link>
               <Link to="/hosts">Become a host</Link>
               <Link to="/host?tab=verification">Host verification</Link>
-              <OrgLink to="/">Organizers and venues</OrgLink>
+              <Link to="/contact">Contact us</Link>
             </nav>
             <section className="card stack">
               <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Still need help?</h2>
               <p className="muted" style={{ margin: 0 }}>The ZaNiheza team usually replies within a day.</p>
               {wa && <a className="btn btn--amber btn--block" href={wa} target="_blank" rel="noreferrer">WhatsApp us</a>}
               {settings.email && <a className="btn btn--outline btn--block" href={`mailto:${settings.email}`}>Email {settings.email}</a>}
-              <Link to="/contact" className="link-arrow">Contact page</Link>
+              <Link to="/contact" className="link-arrow">Contact us</Link>
             </section>
           </aside>
         </div>
