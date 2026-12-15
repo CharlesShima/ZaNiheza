@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
@@ -33,7 +33,10 @@ function Faces({ people = [], max = 3 }) {
 }
 export default function LinkUp() {
   const { user, profile } = useAuth();
-  const [city, setCity] = useState(() => localStorage.getItem('zn-linkup-city') || 'Lagos');
+  const [searchParams] = useSearchParams();
+  const sharedVenueSlug = searchParams.get('venue') || '';
+  const sharedCity = searchParams.get('city') || '';
+  const [city, setCity] = useState(() => sharedCity || localStorage.getItem('zn-linkup-city') || 'Lagos');
   const [view, setView] = useState(() => localStorage.getItem('zn-linkup-view') || 'map');
   const [venues, setVenues] = useState(SEED);
   const [counts, setCounts] = useState({});
@@ -44,11 +47,13 @@ export default function LinkUp() {
   const [avatarName, setAvatarName] = useState(() => localStorage.getItem('zn-avatar-name') || '');
   const [avatarKey, setAvatarKey] = useState(() => localStorage.getItem('zn-avatar-key') || 'nightlife-woman');
   const [msg, setMsg] = useState(''); const [setupOpen, setSetupOpen] = useState(false);
-  const [tab, setTab] = useState('now'); const [cityInput, setCityInput] = useState(() => localStorage.getItem('zn-linkup-city') || 'Lagos');
+  const [tab, setTab] = useState('now'); const [cityInput, setCityInput] = useState(() => sharedCity || localStorage.getItem('zn-linkup-city') || 'Lagos');
   const [centers, setCenters] = useState(() => { try { return { ...CENTERS, ...JSON.parse(localStorage.getItem('zn-linkup-centers') || '{}') }; } catch { return CENTERS; } });
   const [going, setGoing] = useState(() => { try { return JSON.parse(localStorage.getItem('zn-linkup-going') || '[]'); } catch { return []; } });
   const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('zn-linkup-history') || '[]'); } catch { return []; } });
   const [firstAt, setFirstAt] = useState({});
+  const [venueFilter, setVenueFilter] = useState('All');
+  const [venueQuery, setVenueQuery] = useState('');
   const [newVenue, setNewVenue] = useState('');
   const [venuePick, setVenuePick] = useState(null); const [waves,setWaves]=useState(()=>JSON.parse(localStorage.getItem('zn-waves')||'[]')); const [notify,setNotify]=useState(()=>JSON.parse(localStorage.getItem('zn-linkup-notify')||'[]'));
 
@@ -64,7 +69,7 @@ export default function LinkUp() {
       if (!f) { setMsg(`Could not find ${q}. Try another spelling.`); return; }
       const name = f.properties.name || q; const [lng, lat] = f.geometry.coordinates;
       const next = { ...centers, [name]: [lat, lng] }; setCenters(next); localStorage.setItem('zn-linkup-centers', JSON.stringify(next));
-      setCityInput(name); switchCity(name); setMsg(`${name}`);
+      setCityInput(name); switchCity(name);
     } catch { setMsg('City search is offline right now. Try again.'); }
   }
   useEffect(() => { localStorage.setItem('zn-linkup-view', view); }, [view]);
@@ -77,26 +82,41 @@ export default function LinkUp() {
     setDbReady(true);
     setVenues(data.map((v, i) => ({ ...v, x: POS[v.slug]?.x || 18 + ((i * 17) % 64), y: POS[v.slug]?.y || 26 + ((i * 13) % 52), color: POS[v.slug]?.color || '#032F60' })));
     const { data: checks } = await supabase.from('linkup_checkins').select('venue_id,user_id,checked_in_at').gt('expires_at', new Date().toISOString()).order('checked_in_at', { ascending: true });
-    const c = {}; const first = {}; (checks || []).forEach((x) => { c[x.venue_id] = (c[x.venue_id] || 0) + 1; if (!first[x.venue_id] && x.checked_in_at) first[x.venue_id] = x.checked_in_at; }); setCounts(c); setFirstAt(first);
-    const ids = [...new Set((checks || []).map((x) => x.user_id))];
+    // One active check-in per person: if duplicate rows exist, latest wins,
+    // so nobody ever shows at two venues at once.
+    const latestByUser = new Map();
+    (checks || []).forEach((x) => { const prev = latestByUser.get(x.user_id); if (!prev || new Date(x.checked_in_at || 0) >= new Date(prev.checked_in_at || 0)) latestByUser.set(x.user_id, x); });
+    const activeChecks = [...latestByUser.values()].sort((a, b) => new Date(a.checked_in_at || 0) - new Date(b.checked_in_at || 0));
+    const c = {}; const first = {}; activeChecks.forEach((x) => { c[x.venue_id] = (c[x.venue_id] || 0) + 1; if (!first[x.venue_id] && x.checked_in_at) first[x.venue_id] = x.checked_in_at; }); setCounts(c); setFirstAt(first);
+    const ids = [...new Set(activeChecks.map((x) => x.user_id))];
     let profilesById = {};
     if (ids.length) {
       const { data: people } = await supabase.from('profiles').select('id,avatar_name,avatar_key').in('id', ids);
       profilesById = Object.fromEntries((people || []).map((x) => [x.id, x]));
     }
     const grouped = {};
-    (checks || []).forEach((x) => {
+    activeChecks.forEach((x) => {
       const isOwn = x.user_id === user.id;
       const person = { id: x.user_id, isOwn, avatar_name: isOwn ? (profile?.avatar_name || localStorage.getItem('zn-avatar-name') || 'You') : profilesById[x.user_id]?.avatar_name, avatar_key: isOwn ? (profile?.avatar_key || localStorage.getItem('zn-avatar-key') || 'nightlife-woman') : profilesById[x.user_id]?.avatar_key };
       (grouped[x.venue_id] ||= []).push(person);
     });
-    Object.values(grouped).forEach((list) => list.sort((a, b) => Number(b.isOwn) - Number(a.isOwn)));
+    Object.values(grouped).forEach((list) => list.sort((a, b) => Number(b.isOwn) - Number(a.isOwn) || String(a.avatar_name || '').localeCompare(String(b.avatar_name || ''))));
     setPeopleByVenue(grouped);
   }
   useEffect(() => { load(); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cityVenues = useMemo(() => venues.filter((v) => v.city === city)
-    .map((v) => ({ ...v, count: counts[v.id] || 0, people: peopleByVenue[v.id] || [] })).sort((a, b) => b.count - a.count), [venues, city, counts, peopleByVenue]);
+  const allCityVenues = useMemo(() => venues.filter((v) => v.city === city)
+    .map((v) => ({ ...v, count: counts[v.id] || 0, people: peopleByVenue[v.id] || [] })).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id))), [venues, city, counts, peopleByVenue]);
+  const venueCategories = useMemo(() => ['All', 'People here', ...new Set(allCityVenues.map((v) => v.category).filter(Boolean))], [allCityVenues]);
+  const cityVenues = useMemo(() => allCityVenues.filter((v) =>
+    (venueFilter === 'All' || (venueFilter === 'People here' ? v.count > 0 : v.category === venueFilter))
+    && (!venueQuery.trim() || norm(`${v.name} ${v.area || ''} ${v.category || ''}`).includes(norm(venueQuery)))), [allCityVenues, venueFilter, venueQuery]);
+  // Shared venue link (/link-up?venue=slug&city=...): open that venue directly.
+  useEffect(() => {
+    if (!sharedVenueSlug) return;
+    const match = allCityVenues.find((v) => v.slug === sharedVenueSlug);
+    if (match) setSelected((prev) => prev?.id === match.id ? prev : match);
+  }, [sharedVenueSlug, allCityVenues]);
 
   const mapRef = useRef(null); const leafletRef = useRef(null);
   useEffect(() => {
@@ -118,7 +138,7 @@ export default function LinkUp() {
         const extra = Math.max(0, (v.people || []).length - shown.length);
         const faces = shown.map((person) => `<img class="${person.isOwn ? 'is-own' : ''}" src="${esc(AVATAR_SRC[person.avatar_key] || AVATAR_SRC['nightlife-woman'])}" alt="" title="${esc(person.isOwn ? 'You' : (person.avatar_name || 'Member'))}" />`).join('');
         const own = shown.some((person) => person.isOwn) ? '<em>YOU</em>' : '';
-        return `<span class="linkup-bubble-pin" style="background:${esc(v.color)}">${faces || `<b>${v.count || '◎'}</b>`}${extra ? `<b class="linkup-bubble-more">+${extra}</b>` : ''}${own}</span><span>${esc(v.name)}</span>`;
+        return `<span class="linkup-bubble-pin" style="background:${esc(v.color)}">${faces || `<b>${v.count || '◎'}</b>`}${extra ? `<b class="linkup-bubble-more">+${extra}</b>` : ''}${own}</span><span class="linkup-pin-label">${esc(v.name)}</span>`;
       };
       const renderMarkers = () => {
         layer.clearLayers();
@@ -134,18 +154,29 @@ export default function LinkUp() {
         clusters.forEach((cluster) => {
           if (cluster.venues.length === 1) {
             const v = cluster.venues[0];
-            const icon = window.L.divIcon({ className: 'linkup-leaflet-icon', html: bubbleHtml(v), iconSize: [104, 78], iconAnchor: [52, 39] });
+            const icon = window.L.divIcon({ className: 'linkup-leaflet-icon', html: bubbleHtml(v), iconSize: [128, 92], iconAnchor: [64, 30] });
             window.L.marker([cluster.lat, cluster.lng], { icon }).addTo(layer).on('click', () => setSelected(v));
           } else {
             const people = cluster.venues.reduce((n, v) => n + (v.count || 0), 0);
-            const icon = window.L.divIcon({ className: 'linkup-leaflet-icon linkup-cluster-icon', html: `<span class="linkup-bubble-pin linkup-cluster-pin"><b>${cluster.venues.length}</b></span><span>${cluster.venues.length} venues${people ? ` · ${people} here` : ''}</span>`, iconSize: [104, 78], iconAnchor: [52, 39] });
-            window.L.marker([cluster.lat, cluster.lng], { icon }).addTo(layer).on('click', () => map.setView([cluster.lat, cluster.lng], Math.min(17, map.getZoom() + 2)));
+            const icon = window.L.divIcon({ className: 'linkup-leaflet-icon linkup-cluster-icon', html: `<span class="linkup-bubble-pin linkup-cluster-pin"><b>${cluster.venues.length}</b></span><span class="linkup-pin-label">${cluster.venues.length} venues${people ? ` · ${people} here` : ''}</span>`, iconSize: [128, 92], iconAnchor: [64, 30] });
+            window.L.marker([cluster.lat, cluster.lng], { icon }).addTo(layer).on('click', () => frameVenues(cluster.venues, 16));
           }
         });
       };
-      const pts = cityVenues.map((v) => [v.lat || (centers[city] || CENTERS.Lagos)[0], v.lng || (centers[city] || CENTERS.Lagos)[1]]);
-      if (pts.length) map.fitBounds(pts, { padding: [85, 85], maxZoom: 13 });
+      function frameVenues(list, maxZoom) {
+        const pts = list.filter((v) => Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)) && v.lat != null && v.lng != null)
+          .map((v) => [Number(v.lat), Number(v.lng)]);
+        if (!pts.length) { map.setView((centers[city] || CENTERS.Lagos), 12); return; }
+        const bounds = window.L.latLngBounds(pts);
+        if (bounds.getNorthEast().equals(bounds.getSouthWest())) { map.setView(pts[0], Math.min(16, Math.max(map.getZoom() + 2, 14))); return; }
+        map.fitBounds(bounds, { padding: [56, 56], maxZoom });
+      }
+      map.invalidateSize();
+      frameVenues(cityVenues, 13);
       renderMarkers();
+      // Re-frame once layout settles (full-height map on phones), so no pin
+      // is left outside or below the visible map.
+      requestAnimationFrame(() => { if (!cancelled && leafletRef.current === map) { map.invalidateSize(); frameVenues(cityVenues, 13); renderMarkers(); } });
       map.on('zoomend moveend', renderMarkers);
     }
     init().catch(() => {});
@@ -162,8 +193,9 @@ export default function LinkUp() {
     if (!dbReady) { setMsg('Check-in database setup is pending. Charles runs the Link Up SQL, then this goes live.'); return; }
     const expires = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
     // One active check-in only: leaving everywhere else first.
-    await supabase.from('linkup_checkins').delete().eq('user_id', user.id).neq('venue_id', venue.id);
-    const { error } = await supabase.from('linkup_checkins').upsert({ user_id: user.id, venue_id: venue.id, visibility: 'members', expires_at: expires }, { onConflict: 'user_id,venue_id' });
+    const { error: clearError } = await supabase.from('linkup_checkins').delete().eq('user_id', user.id).neq('venue_id', venue.id);
+    if (clearError) { setMsg(clearError.message); return; }
+    const { error } = await supabase.from('linkup_checkins').upsert({ user_id: user.id, venue_id: venue.id, visibility: 'members', checked_in_at: new Date().toISOString(), expires_at: expires }, { onConflict: 'user_id,venue_id' });
     if (error) { setMsg(error.message); return; }
     setGoing((g) => g.filter((x) => x.id !== venue.id)); setHistory((h) => [{ id: venue.id, name: venue.name, city: venue.city, at: new Date().toISOString() }, ...h.filter((x) => x.id !== venue.id)].slice(0, 30)); setMsg(`Checked in at ${venue.name}`); load();
   }
@@ -213,16 +245,25 @@ export default function LinkUp() {
           {[['now', PictoNow, 'Now'], ['going', PictoGoing, 'Going'], ['history', PictoHistory, 'History']].map(([key, Icon, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => { setTab(key); setSelected(null); }}><Icon /><span>{label}</span></button>))}
         </div>
+        {tab === 'now' && <div className="linkup-filter" role="group" aria-label="Filter venues">
+          <input aria-label="Search venues" placeholder="Search venue" value={venueQuery} onChange={(e) => setVenueQuery(e.target.value)} />
+          <span className="linkup-filter__chips">{venueCategories.map((c) => <button key={c} type="button" className={venueFilter === c ? 'is-on' : ''} aria-pressed={venueFilter === c} onClick={() => { setVenueFilter(c); setSelected(null); }}>{c}</button>)}</span>
+        </div>}
         {tab === 'going' && <div className="card linkup-panel"><h2>Going</h2>{going.length ? going.map((v) => <p key={v.id}><strong>{v.name}</strong> · {v.city} <button type="button" className="btn btn--outline" onClick={() => setGoing((g) => g.filter((x) => x.id !== v.id))}>Remove</button></p>) : <p>No plans yet.</p>}</div>}
         {tab === 'history' && <div className="card linkup-panel"><h2>History</h2>{history.length ? history.map((v) => <p key={v.id + v.at}><strong>{v.name}</strong> · {v.city} · {new Date(v.at).toLocaleString()}</p>) : <p>No history yet.</p>}</div>}
-        <div ref={mapRef} className="linkup-map" style={{ display: tab === 'now' && view === 'map' ? 'block' : 'none' }} aria-label={`${city} venue map`} />
+        <div className="linkup-map-wrap" style={{ display: tab === 'now' && view === 'map' ? 'block' : 'none' }}>
+          <div ref={mapRef} className="linkup-map" aria-label={`${city} venue map`} />
+          {!cityVenues.length && <div className="linkup-map-empty"><strong>No venues in {city} yet</strong>
+            <button type="button" className="btn btn--amber" onClick={() => { setSetupOpen(true); requestAnimationFrame(() => document.getElementById('linkup-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>Add a venue</button></div>}
+        </div>
         {tab === 'now' && view === 'grid' && (
-          <div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>No venues in {city} yet</h3></article>}{cityVenues.map((v) => (
+          <div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>{allCityVenues.length ? 'No venue matches that filter' : `No venues in ${city} yet`}</h3></article>}{cityVenues.map((v) => (
             <article key={v.id} className="card linkup-venue linkup-venue--tap" role="button" tabIndex={0} aria-label={`Open ${v.name}`} onClick={() => setSelected(v)} onKeyDown={(e) => e.key === 'Enter' && setSelected(v)}><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
               <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} here now` : 'No one here yet'}</p><span className="tag">{v.category}</span>
               <span className="linkup-actions" onClick={(e) => e.stopPropagation()}>
                 <button type="button" className="linkup-action is-main" onClick={() => checkIn(v)}><PictoHere /><span>{v.count ? 'I am here' : 'Be first'}</span></button>
                 <button type="button" className="linkup-action" aria-label={`Going to ${v.name} later`} onClick={() => { setGoing((g) => [{ id: v.id, name: v.name, city: v.city }, ...g.filter((x) => x.id !== v.id)]); setMsg(`Saved ${v.name} under Going.`); }}><PictoGoing /><span>Going</span></button>
+                {v.people.some((x) => x.isOwn) && <button type="button" className="linkup-action" aria-label={`Leave ${v.name}`} onClick={() => leave(v)}><PictoLeave /><span>Leave</span></button>}
                 {!v.count && <button type="button" className="linkup-action" aria-label={`Notify me about ${v.name}`} onClick={() => notifyMe(v)}><PictoBell /><span>Notify</span></button>}
               </span></article>))}
           </div>
@@ -236,9 +277,9 @@ export default function LinkUp() {
           <button type="button" className="linkup-action" onClick={() => { setGoing((g) => [{ id: selected.id, name: selected.name, city: selected.city }, ...g.filter((x) => x.id !== selected.id)]); setMsg(`Saved ${selected.name} under Going.`); }}><PictoGoing /><span>Going</span></button>
           {(peopleByVenue[selected.id]||[]).some(x=>x.isOwn) && <button type="button" className="linkup-action" onClick={() => leave(selected)}><PictoLeave /><span>Leave</span></button>}
           {!(counts[selected.id]||0) && <button type="button" className="linkup-action" onClick={() => notifyMe(selected)}><PictoBell /><span>Notify</span></button>}
-          <a className="linkup-action" href={`https://wa.me/?text=${encodeURIComponent('Link up with me at '+selected.name+' on ZaNiheza: https://zaniheza.com/link-up')}`} target="_blank" rel="noreferrer"><PictoInvite /><span>Invite</span></a>
+          <a className="linkup-action" href={`https://wa.me/?text=${encodeURIComponent(`Link up with me at ${selected.name}, ${selected.city} on ZaNiheza: https://zaniheza.com/link-up?venue=${encodeURIComponent(selected.slug || '')}&name=${encodeURIComponent(selected.name)}&city=${encodeURIComponent(selected.city)}&vibe=${encodeURIComponent(selected.category || '')}`)}`} target="_blank" rel="noreferrer"><PictoInvite /><span>Invite</span></a>
           <Link className="linkup-action" to={`/feed?city=${city}`}><PictoEvents /><span>Events</span></Link></span></div>}
-        <button type="button" className="btn btn--outline linkup-setup-toggle" onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? 'Close setup and Add venue' : 'Link Up setup and Add venue'}</button>{setupOpen && <div className="grid linkup__panels linkup-setup-layer">
+        <button type="button" id="linkup-setup" className="btn btn--outline linkup-setup-toggle" onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? 'Close setup and Add venue' : 'Link Up setup and Add venue'}</button>{setupOpen && <div className="grid linkup__panels linkup-setup-layer">
           <div className="card"><h2>I am open to Link Up</h2>
             <button type="button" className={`linkup-switch ${optIn ? 'is-on' : ''}`} aria-pressed={optIn} onClick={() => saveSettings(!optIn)}><span /></button>
             <p>{optIn ? 'Visible' : 'Invisible'}</p></div>

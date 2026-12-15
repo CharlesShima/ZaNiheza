@@ -105,6 +105,7 @@ const PAGES = {
   '/about': ['About us | ZaNiheza', 'An in-person social travel app where AI matches travelers with young local hosts and each other across Africa.'],
   '/blog': ['Blog | ZaNiheza', 'Stories, tips and hidden gems only locals know, plus what is new at ZaNiheza.'],
   '/help': ['Help Center | ZaNiheza', 'Answers about joining, Trips, events, hosting, verification and payments.'],
+  '/link-up': ['Link Up | ZaNiheza', 'Link up with your people tonight. Venue bubbles, adult avatars and verified plans, in any city.'],
   '/contact': ['Contact us | ZaNiheza', 'Get in touch with the ZaNiheza team.'],
 };
 
@@ -136,6 +137,36 @@ export async function onRequest(context) {
     // Only zaniheza.com pages (organizer.zaniheza.com has its own)
     if (url.hostname.startsWith('organizer.')) return response;
     const path = url.pathname.replace(/\/+$/, '') || '/';
+    // Distinctive venue Link Up share preview: /link-up?venue=slug&name=..&city=..&vibe=..
+    // (linkup_venues is members-read only, so the invite link carries the
+    // venue name/city/vibe; values are length-capped and escaped in meta.)
+    if (path === '/link-up' && url.searchParams.get('venue')) {
+      const name = cut(url.searchParams.get('name') || 'this venue', 60);
+      const city = cut(url.searchParams.get('city') || '', 40);
+      const vibe = cut(url.searchParams.get('vibe') || '', 30);
+      const covers = { nightlife: '/media/community-nightlife.jpg', foodies: '/media/community-foodies.jpg', culture: '/media/hosts-art.webp', posh: '/media/community-posh.jpg', coffee: '/media/community-coffee.jpg', creators: '/media/community-creators.jpg', hikers: '/media/community-hikers.jpg' };
+      const title = `Link up at ${name}${city ? `, ${city}` : ''} | ZaNiheza`;
+      const desc = cut(`See who is at ${name}${city ? ` in ${city}` : ''} tonight${vibe ? ` · ${vibe}` : ''}. Check in, wave, and meet your people in a public venue. Exact location is never shared.`, 200);
+      const image = abs(covers[vibe.toLowerCase()] || '/media/community-nightlife.jpg');
+      const pageUrl = `${SITE}${url.pathname}${url.search}`;
+      let html = await response.text();
+      html = html.replace(/<title>[^<]*<\/title>/i, `<title>${esc(title)}</title>`);
+      html = setCanonical(html, pageUrl);
+      html = setMeta(html, 'name', 'description', desc);
+      html = setMeta(html, 'property', 'og:type', 'website');
+      html = setMeta(html, 'property', 'og:url', pageUrl);
+      html = setMeta(html, 'property', 'og:title', title);
+      html = setMeta(html, 'property', 'og:description', desc);
+      html = setMeta(html, 'name', 'twitter:title', title);
+      html = setMeta(html, 'name', 'twitter:description', desc);
+      html = setMeta(html, 'property', 'og:image', image);
+      html = setMeta(html, 'name', 'twitter:image', image);
+      html = setMeta(html, 'property', 'og:image:alt', `Link up at ${name}`);
+      html = html.replace(/\s*<meta\s+property="og:image:(width|height)"\s+content="[^"]*"\s*\/?>/gi, '');
+      const headers = new Headers(response.headers);
+      headers.delete('content-length');
+      return new Response(html, { status: response.status, headers });
+    }
     if (PAGES[path]) return await staticPage(response, path);
     // Community pages: static data (no lookup), same title format as the
     // site's own Seo component ("Nightlife — Communities | ZaNiheza") and the

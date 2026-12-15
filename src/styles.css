@@ -2445,3 +2445,28 @@ a.stack-card--0 { cursor: pointer; }
 .linkup-tabs{margin:.5rem 0 .75rem}
 .linkup-map{height:calc(100svh - 330px);min-height:430px;max-height:none}
 @media(max-width:640px){.linkup>.container{width:calc(100% - .75rem)}.linkup-map{height:calc(100svh - 350px);min-height:390px}}
+
+/* Link Up map pins: solid, readable, never truncated (2026-12-15 phone test).
+   Earlier layered rules let .linkup-leaflet-icon span paint the pin itself
+   near-white and ellipsize its label; these scoped rules win on purpose. */
+.linkup-map-wrap{position:relative}
+.linkup-map-empty{position:absolute;inset:0;z-index:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;text-align:center;padding:1rem;pointer-events:none}
+.linkup-map-empty strong{background:var(--navy);color:#fff;border-radius:999px;padding:.55rem 1.1rem;font-size:1rem;box-shadow:0 6px 20px rgba(3,47,96,.35)}
+.linkup-map-empty .btn{pointer-events:auto}
+.linkup-leaflet-icon .linkup-bubble-pin{background:var(--navy);border:3px solid #fff;box-shadow:0 4px 14px rgba(3,47,96,.4);width:54px;min-width:54px;max-width:54px;height:54px}
+.linkup-leaflet-icon .linkup-bubble-pin b{width:auto;height:auto;margin:0;box-shadow:none;color:#fff;font-size:1.15rem}
+.linkup-leaflet-icon .linkup-bubble-pin .linkup-bubble-more{min-width:28px;height:28px;font-size:.75rem}
+.linkup-cluster-icon .linkup-cluster-pin{background:var(--navy);box-shadow:0 0 0 3px var(--amber),0 4px 14px rgba(3,47,96,.4)}
+.linkup-cluster-icon .linkup-cluster-pin b{color:var(--amber)}
+.linkup-leaflet-icon>span.linkup-pin-label{display:block;max-width:122px;margin:.3rem auto 0;padding:.18rem .55rem;background:rgba(255,255,255,.95);border:1px solid rgba(3,47,96,.22);border-radius:999px;color:var(--navy);font-size:.8rem;line-height:1.2;white-space:normal;overflow:visible;text-overflow:clip;box-shadow:0 2px 8px rgba(3,47,96,.18)}
+
+/* Link Up: venue filter + bottom-nav clearance (content never hidden/glide under nav) */
+.linkup-filter{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.4rem 0 .75rem}
+.linkup-filter input{border:1px solid var(--line);border-radius:999px;padding:.55rem .9rem;font-weight:600;min-width:150px;background:#fff}
+.linkup-filter__chips{display:flex;flex-wrap:wrap;gap:.4rem}
+.linkup-filter__chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:.5rem .85rem;font-weight:700;cursor:pointer;color:var(--navy)}
+.linkup-filter__chips button.is-on{background:var(--navy);color:#fff;border-color:var(--navy)}
+@media(max-width:860px){
+  .linkup{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  .bottom-nav{background:#fff;transform:none;transition:none;will-change:auto}
+}
