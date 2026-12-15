@@ -130,6 +130,10 @@ export default function LinkUp() {
   // reverse, city/subdivision only) and load venues near that center.
   function onMapPanned(center) {
     setMapCenter({ lat: center.lat, lng: center.lng });
+    // Instant label from cache (rounded ~1km grid), refresh in background.
+    const key = `${center.lat.toFixed(2)},${center.lng.toFixed(2)}`;
+    let cache = {}; try { cache = JSON.parse(localStorage.getItem('zn-area-cache') || '{}'); } catch {}
+    if (cache[key]) setAreaLabel(cache[key]);
     const seq = ++reverseSeqRef.current;
     clearTimeout(reverseTimerRef.current);
     reverseTimerRef.current = setTimeout(async () => {
@@ -137,9 +141,10 @@ export default function LinkUp() {
         const r = await fetch(`https://photon.komoot.io/reverse?lat=${center.lat}&lon=${center.lng}&limit=1`);
         const j = await r.json(); const props = j.features?.[0]?.properties || {};
         const name = props.city || props.locality || props.district || props.name;
+        if (name) { cache[key] = name; const keys = Object.keys(cache); if (keys.length > 200) delete cache[keys[0]]; try { localStorage.setItem('zn-area-cache', JSON.stringify(cache)); } catch {} }
         if (name && seq === reverseSeqRef.current) setAreaLabel(name);
       } catch { /* keep the last area label */ }
-    }, 500);
+    }, 250);
   }
   // City default order: a shared venue link or a city the member typed
   // themselves (remembered manual override) always wins. Otherwise free

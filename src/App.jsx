@@ -6,37 +6,37 @@ import Footer from './components/Footer';
 import BottomNav from './components/BottomNav';
 import ErrorBoundary from './components/ErrorBoundary';
 import Home from './pages/Home';
-import Trips from './pages/Trips';
-import TripDetail from './pages/TripDetail';
-import Hosts from './pages/Hosts';
-import HostProfile from './pages/HostProfile';
-import Community from './pages/Community';
-import Communities from './pages/Communities';
-import CommunityPage from './pages/CommunityPage';
-import TravelerProfile from './pages/TravelerProfile';
-import SignIn from './pages/SignIn';
-import Me from './pages/Me';
-import HostApply from './pages/HostApply';
-import Feed from './pages/Feed';
-import LinkUp from './pages/LinkUp';
-import Notifications from './pages/Notifications';
-import Messages from './pages/Messages';
-import EventDetail from './pages/EventDetail';
-import VenuePage from './pages/VenuePage';
-import OrgLanding from './pages/organizers/OrgLanding';
-import OrgJoin from './pages/organizers/OrgJoin';
-import OrgDashboard from './pages/organizers/OrgDashboard';
-import OrgPricing from './pages/organizers/OrgPricing';
+const Trips = lazy(() => import('./pages/Trips'));
+const TripDetail = lazy(() => import('./pages/TripDetail'));
+const Hosts = lazy(() => import('./pages/Hosts'));
+const HostProfile = lazy(() => import('./pages/HostProfile'));
+const Community = lazy(() => import('./pages/Community'));
+const Communities = lazy(() => import('./pages/Communities'));
+const CommunityPage = lazy(() => import('./pages/CommunityPage'));
+const TravelerProfile = lazy(() => import('./pages/TravelerProfile'));
+const SignIn = lazy(() => import('./pages/SignIn'));
+const Me = lazy(() => import('./pages/Me'));
+const HostApply = lazy(() => import('./pages/HostApply'));
+const Feed = lazy(() => import('./pages/Feed'));
+const LinkUp = lazy(() => import('./pages/LinkUp'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Messages = lazy(() => import('./pages/Messages'));
+const EventDetail = lazy(() => import('./pages/EventDetail'));
+const VenuePage = lazy(() => import('./pages/VenuePage'));
+const OrgLanding = lazy(() => import('./pages/organizers/OrgLanding'));
+const OrgJoin = lazy(() => import('./pages/organizers/OrgJoin'));
+const OrgDashboard = lazy(() => import('./pages/organizers/OrgDashboard'));
+const OrgPricing = lazy(() => import('./pages/organizers/OrgPricing'));
 import { OrgFooter, OrgHeader, ToMainSite, ToOrganizerSite } from './components/OrgChrome';
 import { ORGANIZER_SITE } from './lib/organizerSite';
-import About from './pages/About';
-import Blog from './pages/Blog';
-import BlogPost from './pages/BlogPost';
-import Contact from './pages/Contact';
-import Help from './pages/Help';
-import WhatsOn from './pages/WhatsOn';
-import BookingResult from './pages/BookingResult';
-import NotFound from './pages/NotFound';
+const About = lazy(() => import('./pages/About'));
+const Blog = lazy(() => import('./pages/Blog'));
+const BlogPost = lazy(() => import('./pages/BlogPost'));
+const Contact = lazy(() => import('./pages/Contact'));
+const Help = lazy(() => import('./pages/Help'));
+const WhatsOn = lazy(() => import('./pages/WhatsOn'));
+const BookingResult = lazy(() => import('./pages/BookingResult'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 // /host/olivier (singular) also works: it goes to /hosts/olivier
 function HostRedirect() {
@@ -60,7 +60,7 @@ function PublicLayout() {
     <>
       <a className="skip-link" href="#main">Skip to content</a>
       {ORGANIZER_SITE ? <OrgHeader /> : <Header />}
-      <main id="main"><ErrorBoundary key={pathname}><Outlet /></ErrorBoundary></main>
+      <main id="main"><ErrorBoundary key={pathname}><Suspense fallback={<div style={{minHeight:'60vh'}} />}><Outlet /></Suspense></ErrorBoundary></main>
       {ORGANIZER_SITE ? <OrgFooter /> : <><Footer /><BottomNav /></>}
     </>
   );
