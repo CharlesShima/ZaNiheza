@@ -3,14 +3,14 @@ import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 
 export const LINKUP_AVATARS = [
-  ['nightlife-woman', 'Nightlife woman', '/linkup-avatars/nightlife-woman.jpg'],
-  ['foodie-man', 'Foodies man', '/linkup-avatars/foodie-man.jpg'],
-  ['culture-woman', 'Culture woman', '/linkup-avatars/culture-woman.jpg'],
-  ['hiker-man', 'Hikers man', '/linkup-avatars/hiker-man.jpg'],
-  ['posh-woman', 'Posh woman', '/linkup-avatars/posh-woman.jpg'],
-  ['coffee-man', 'Coffee man', '/linkup-avatars/coffee-man.jpg'],
-  ['creator-woman', 'Creators woman', '/linkup-avatars/creator-woman.jpg'],
-  ['explorer-man', 'Explorer man', '/linkup-avatars/explorer-man.jpg'],
+  ['nightlife-woman', 'Young woman, nightlife', '/avatars/creator-woman.svg'],
+  ['foodie-man', 'Young man, foodies', '/avatars/foodie-man.svg'],
+  ['culture-woman', 'Young woman, culture', '/avatars/culture-woman.svg'],
+  ['hiker-man', 'Young man, hikers', '/avatars/explorer-man.svg'],
+  ['posh-woman', 'Young woman, posh', '/avatars/posh-woman.svg'],
+  ['coffee-man', 'Young man, coffee', '/avatars/coffee-man.svg'],
+  ['creator-woman', 'Young woman, creators', '/avatars/creator-woman.svg'],
+  ['explorer-man', 'Young man, explorer', '/avatars/explorer-man.svg'],
 ];
 
 export default function AvatarSetup({ compact = false }) {
@@ -33,7 +33,7 @@ export default function AvatarSetup({ compact = false }) {
   return (
     <div className={compact ? '' : 'card'}>
       <h2>Set up avatar for Link Me Up</h2><p>Would you like friends to find you when you attend events? Opt in to Link Me Up, then choose your avatar for Link Me Up.</p>
-      <p>Miniature character, not a letter. This lives on your profile and appears when you Link Up.</p>
+      <p>Adult young-person avatar, not a child and not a letter. This lives on your profile and appears when you Link Up.</p>
       <div className="linkup-avatars">{LINKUP_AVATARS.map(([k, label, src]) => (
         <button key={k} type="button" className={key === k ? 'is-on' : ''} onClick={() => setKey(k)}>
           <img src={src} alt="" /><span>{label}</span>

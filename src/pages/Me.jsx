@@ -5,7 +5,6 @@ import PhotoField from '../components/PhotoField';
 import GalleryField from '../components/GalleryField';
 import DashLayout from '../components/DashLayout';
 import { FollowersList, FollowingList } from '../components/Followers';
-import { AlbumsEditor } from '../components/Albums';
 import Onboarding from './Onboarding';
 import { IconFeed, IconHome, IconPlane, IconSparkle, IconTicket, IconUser, IconUsers } from '../components/Icons';
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
@@ -483,8 +482,7 @@ export default function Me() {
         {current === 'profile' && (
           <div style={{ maxWidth: 820 }} className="stack">
             <ProfileForm onSaved={() => { go('overview'); runAi(); }} />
-            <AlbumsEditor />
-          </div>
+                      </div>
         )}
       </DashLayout>
     </>

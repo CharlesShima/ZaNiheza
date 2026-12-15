@@ -10,7 +10,6 @@ import { IconCalendar, IconHome, IconPin, IconStar, IconTicket, IconUser, IconUs
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
 import PhotosField from '../components/PhotosField';
-import { AlbumsEditor } from '../components/Albums';
 import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
 import HostStats from '../components/HostStats';
 import LivenessCheck from '../components/LivenessCheck';
@@ -828,8 +827,7 @@ export default function HostApply() {
           <div style={{ maxWidth: 820 }} className="stack">
             <PublicPageCard host={host} />
             <HostProfileForm />
-            <AlbumsEditor />
-            <Link className="btn btn--outline dash-wide-only" to="/me">Switch to traveling</Link>
+                        <Link className="btn btn--outline dash-wide-only" to="/me">Switch to traveling</Link>
           </div>
         )}
       </DashLayout>

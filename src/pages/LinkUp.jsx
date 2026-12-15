@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { LINKUP_AVATARS } from '../components/AvatarSetup';
 import SinglePlaceField from '../components/SinglePlaceField';
+import { PictoNow, PictoGoing, PictoHistory, PictoBell, PictoWave, PictoLeave, PictoInvite, PictoEvents, PictoHere } from '../components/Icons';
 
 const SEED = [
   { id: 'seed-detty', slug: 'detty-december-village-lagos', name: 'Detty December Village', city: 'Lagos', area: 'Lagos', category: 'Nightlife', x: 46, y: 42, color: '#D6336C' },
@@ -19,7 +20,7 @@ const SEED = [
 const POS = Object.fromEntries(SEED.map((v) => [v.slug, v]));
 
 
-const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08], Accra: [5.6, -0.19], Nairobi: [-1.29, 36.82] };
+const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08], Accra: [5.6, -0.19], Nairobi: [-1.29, 36.82], Barcelona: [41.387, 2.17] };
 const AVATAR_SRC = Object.fromEntries(LINKUP_AVATARS.map(([k, , src]) => [k, src]));
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -43,10 +44,29 @@ export default function LinkUp() {
   const [avatarName, setAvatarName] = useState(() => localStorage.getItem('zn-avatar-name') || '');
   const [avatarKey, setAvatarKey] = useState(() => localStorage.getItem('zn-avatar-key') || 'nightlife-woman');
   const [msg, setMsg] = useState(''); const [setupOpen, setSetupOpen] = useState(false);
+  const [tab, setTab] = useState('now'); const [cityInput, setCityInput] = useState('');
+  const [centers, setCenters] = useState(() => { try { return { ...CENTERS, ...JSON.parse(localStorage.getItem('zn-linkup-centers') || '{}') }; } catch { return CENTERS; } });
+  const [going, setGoing] = useState(() => { try { return JSON.parse(localStorage.getItem('zn-linkup-going') || '[]'); } catch { return []; } });
+  const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('zn-linkup-history') || '[]'); } catch { return []; } });
+  const [firstAt, setFirstAt] = useState({});
   const [newVenue, setNewVenue] = useState('');
   const [venuePick, setVenuePick] = useState(null); const [waves,setWaves]=useState(()=>JSON.parse(localStorage.getItem('zn-waves')||'[]')); const [notify,setNotify]=useState(()=>JSON.parse(localStorage.getItem('zn-linkup-notify')||'[]'));
 
   useEffect(() => { localStorage.setItem('zn-linkup-city', city); }, [city]);
+  useEffect(() => { localStorage.setItem('zn-linkup-going', JSON.stringify(going)); }, [going]);
+  useEffect(() => { localStorage.setItem('zn-linkup-history', JSON.stringify(history)); }, [history]);
+  function switchCity(next) { setSelected(null); setMsg(''); setCity(next); }
+  async function chooseAnyCity() {
+    const q = cityInput.trim(); if (!q) return;
+    try {
+      const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1&layer=city`);
+      const j = await r.json(); const f = j.features?.[0];
+      if (!f) { setMsg(`Could not find ${q}. Try another spelling.`); return; }
+      const name = f.properties.name || q; const [lng, lat] = f.geometry.coordinates;
+      const next = { ...centers, [name]: [lat, lng] }; setCenters(next); localStorage.setItem('zn-linkup-centers', JSON.stringify(next));
+      setCityInput(''); switchCity(name); setMsg(`${name} is open for Link Up. Travelers can link up anywhere; add a real venue to start the map.`);
+    } catch { setMsg('City search is offline right now. Try again.'); }
+  }
   useEffect(() => { localStorage.setItem('zn-linkup-view', view); }, [view]);
   useEffect(() => { if (profile?.avatar_name) setAvatarName(profile.avatar_name); if (profile?.avatar_key) setAvatarKey(profile.avatar_key); }, [profile]);
 
@@ -56,8 +76,8 @@ export default function LinkUp() {
     if (error || !data?.length) { setDbReady(false); return; }
     setDbReady(true);
     setVenues(data.map((v, i) => ({ ...v, x: POS[v.slug]?.x || 18 + ((i * 17) % 64), y: POS[v.slug]?.y || 26 + ((i * 13) % 52), color: POS[v.slug]?.color || '#032F60' })));
-    const { data: checks } = await supabase.from('linkup_checkins').select('venue_id,user_id').gt('expires_at', new Date().toISOString());
-    const c = {}; (checks || []).forEach((x) => { c[x.venue_id] = (c[x.venue_id] || 0) + 1; }); setCounts(c);
+    const { data: checks } = await supabase.from('linkup_checkins').select('venue_id,user_id,created_at').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true });
+    const c = {}; const first = {}; (checks || []).forEach((x) => { c[x.venue_id] = (c[x.venue_id] || 0) + 1; if (!first[x.venue_id] && x.created_at) first[x.venue_id] = x.created_at; }); setCounts(c); setFirstAt(first);
     const ids = [...new Set((checks || []).map((x) => x.user_id))];
     let profilesById = {};
     if (ids.length) {
@@ -89,7 +109,7 @@ export default function LinkUp() {
       if (!window.L) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
       if (cancelled || !mapRef.current || !window.L) return;
       if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; }
-      const map = window.L.map(mapRef.current, { scrollWheelZoom: false }).setView(CENTERS[city], 12);
+      const map = window.L.map(mapRef.current, { scrollWheelZoom: false }).setView((centers[city] || CENTERS.Lagos), 12);
       leafletRef.current = map;
       window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
       const layer = window.L.layerGroup().addTo(map);
@@ -106,7 +126,7 @@ export default function LinkUp() {
         // cluster; tapping zooms in and they spread apart. No overlap pile-up.
         const clusters = [];
         cityVenues.forEach((v) => {
-          const lat = v.lat || CENTERS[city][0]; const lng = v.lng || CENTERS[city][1];
+          const lat = v.lat || (centers[city] || CENTERS.Lagos)[0]; const lng = v.lng || (centers[city] || CENTERS.Lagos)[1];
           const pt = map.latLngToContainerPoint([lat, lng]);
           const hit = clusters.find((c) => Math.hypot(c.pt.x - pt.x, c.pt.y - pt.y) < 78);
           if (hit) hit.venues.push(v); else clusters.push({ pt, lat, lng, venues: [v] });
@@ -123,7 +143,7 @@ export default function LinkUp() {
           }
         });
       };
-      const pts = cityVenues.map((v) => [v.lat || CENTERS[city][0], v.lng || CENTERS[city][1]]);
+      const pts = cityVenues.map((v) => [v.lat || (centers[city] || CENTERS.Lagos)[0], v.lng || (centers[city] || CENTERS.Lagos)[1]]);
       if (pts.length) map.fitBounds(pts, { padding: [85, 85], maxZoom: 13 });
       renderMarkers();
       map.on('zoomend moveend', renderMarkers);
@@ -132,14 +152,17 @@ export default function LinkUp() {
     return () => { cancelled = true; if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } };
   }, [view, city, cityVenues.map((v) => `${v.id}:${v.lat || ''}:${v.lng || ''}:${v.count}:${(v.people || []).map((x) => x.id).join(',')}`).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   function useMyCity() {
-    if (!navigator.geolocation) { setMsg('Location is not available on this device. Choose your city.'); return; }
-    navigator.geolocation.getCurrentPosition((pos) => {
+    if (!navigator.geolocation) { setMsg('Location is not available on this device. Choose any city.'); return; }
+    navigator.geolocation.getCurrentPosition(async (pos) => {
       const { latitude, longitude } = pos.coords;
-      const ranked = Object.entries(CENTERS).map(([name, [lat, lng]]) => [name, Math.hypot(latitude - lat, longitude - lng)]).sort((a, b) => a[1] - b[1]);
-      const [nearest, distance] = ranked[0];
-      if (['Lagos', 'Kigali'].includes(nearest) && distance < 1.5) { setCity(nearest); setMsg(`You are in ${nearest}. Showing your city only, exact location never shared.`); }
-      else setMsg(`Nearest ZaNiheza city is ${nearest} soon. Choose Lagos or Kigali to preview, or join the ${nearest} waitlist.`);
-    }, () => setMsg('Location permission declined. Choose your city manually.'), { timeout: 8000 });
+      try {
+        const r = await fetch(`https://photon.komoot.io/reverse?lat=${latitude}&lon=${longitude}`);
+        const j = await r.json(); const props = j.features?.[0]?.properties || {};
+        const name = props.city || props.name || 'My city';
+        const next = { ...centers, [name]: [latitude, longitude] }; setCenters(next); localStorage.setItem('zn-linkup-centers', JSON.stringify(next));
+        switchCity(name); setMsg(`You are in ${name}. Showing your city only, exact location never shared.`);
+      } catch { setMsg('Could not name your city. Choose any city manually.'); }
+    }, () => setMsg('Location permission declined. Choose any city manually.'), { timeout: 8000 });
   }
   async function saveSettings(nextOptIn) {
     setOptIn(nextOptIn); localStorage.setItem('zn-linkup-optin', nextOptIn ? '1' : '0');
@@ -151,11 +174,13 @@ export default function LinkUp() {
     if (!optIn) await saveSettings(true); if(!(profile?.avatar_name||avatarName)){ const fallback=(profile?.name||user.email||'Traveler').split('@')[0].split(' ')[0]; setAvatarName(fallback); localStorage.setItem('zn-avatar-name',fallback); }
     if (!dbReady) { setMsg('Check-in database setup is pending. Charles runs the Link Up SQL, then this goes live.'); return; }
     const expires = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
+    // One active check-in only: leaving everywhere else first.
+    await supabase.from('linkup_checkins').delete().eq('user_id', user.id).neq('venue_id', venue.id);
     const { error } = await supabase.from('linkup_checkins').upsert({ user_id: user.id, venue_id: venue.id, visibility: 'members', expires_at: expires }, { onConflict: 'user_id,venue_id' });
     if (error) { setMsg(error.message); return; }
-    setMsg(`Checked in at ${venue.name}. Your avatar joins the bubble tonight.`); load();
+    setGoing((g) => g.filter((x) => x.id !== venue.id)); setHistory((h) => [{ id: venue.id, name: venue.name, city: venue.city, at: new Date().toISOString() }, ...h.filter((x) => x.id !== venue.id)].slice(0, 30)); setMsg(`Checked in at ${venue.name}. One place at a time, your avatar joins the bubble tonight.`); load();
   }
-  async function leave(venue){ if(!user||!dbReady)return; await supabase.from('linkup_checkins').delete().eq('user_id',user.id).eq('venue_id',venue.id); setMsg(`Left ${venue.name}. You are invisible there.`); load(); }
+  async function leave(venue){ if(!user||!dbReady)return; await supabase.from('linkup_checkins').delete().eq('user_id',user.id).eq('venue_id',venue.id); setSelected(null); setMsg(`Left ${venue.name}. You are invisible there.`); load(); }
   function wave(person,venue){ const w={id:Date.now(),name:person.avatar_name||'Member',venue:venue.name,at:new Date().toISOString()}; const next=[w,...waves]; setWaves(next); localStorage.setItem('zn-waves',JSON.stringify(next)); if(navigator.vibrate)navigator.vibrate(80); setMsg(`Wave sent to ${w.name} at ${venue.name}. Chat opens only if they accept.`); }
   function notifyMe(venue){ const next=[...new Set([...notify,venue.id])]; setNotify(next); localStorage.setItem('zn-linkup-notify',JSON.stringify(next)); setMsg(`We will notify you when someone checks in at ${venue.name}.`); }
   async function addVenue() {
@@ -172,7 +197,7 @@ export default function LinkUp() {
       setMsg(`${duplicate.name} is already on the ${city} map. No duplicate added.`);
       return;
     }
-    const center = CENTERS[city];
+    const center = (centers[city] || CENTERS.Lagos);
     const cityMatches = pick && (norm(pick.label).includes(norm(city)) || Math.hypot(pick.lat - center[0], pick.lng - center[1]) < 0.75);
     const pending = !pick || !cityMatches;
     const { error } = await supabase.from('linkup_venues').insert({
@@ -189,27 +214,46 @@ export default function LinkUp() {
 
   return (
     <section className="section linkup">
-      <Seo title="Link Up" description="Link up with your people tonight. Venue bubbles, miniature avatars and verified plans in Lagos and Kigali." />
+      <Seo title="Link Up" description="Link up with your people tonight. Venue bubbles, adult avatars and verified plans, in any city." />
       <div className="container">
         <div className="section-head"><span className="kicker">Link Up</span><h1>Link up with your people tonight.</h1>
         <p>Public venues, small groups, same vibe. Never dating, never a crowd. Signed-in members only, exact location never shared.</p></div>
         {!user && <div className="card linkup__gate"><strong>Members only.</strong><p>Join free, become one of the People, name your avatar, then Link Up.</p><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
         <div className="linkup__controls" role="group" aria-label="City">
-          {['Lagos', 'Kigali'].map((c) => <button key={c} type="button" className={city === c ? 'is-on' : ''} onClick={() => setCity(c)}>{c}</button>)}{['Accra', 'Nairobi'].map((c) => <button key={c} type="button" onClick={() => setMsg(`${c} is next. Join free and choose Going To ${c} so we activate it by demand.`)}>{c} soon</button>)}
-          <button type="button" onClick={useMyCity}>Use my city</button><span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map view</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid view</button></span>
+          {['Lagos', 'Kigali', 'Barcelona'].map((c) => <button key={c} type="button" className={city === c ? 'is-on' : ''} onClick={() => switchCity(c)}>{c}</button>)}
+          {!['Lagos','Kigali','Barcelona'].includes(city) && <button type="button" className="is-on">{city}</button>}
+          <span className="linkup-city-search"><input aria-label="Choose any city" placeholder="Any city, e.g. Barcelona" value={cityInput} onChange={(e) => setCityInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && chooseAnyCity()} /><button type="button" onClick={chooseAnyCity}>Go</button></span>
+          <button type="button" onClick={useMyCity}>Use my city</button><span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid</button></span>
         </div>
-        <div ref={mapRef} className="linkup-map" style={{ display: view === 'map' ? 'block' : 'none' }} aria-label={`${city} venue map`} />
-        {view === 'grid' && (
-          <div className="linkup-grid">{cityVenues.map((v) => (
-            <article key={v.id} className="card linkup-venue"><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
-              <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} members here now` : 'Be the first to check in'}</p><span className="tag">{v.category}</span>
-              <button type="button" className="btn btn--amber" onClick={() => checkIn(v)}>{v.count?'I am here':'Be first here'}</button> <button type="button" className="btn btn--navy" onClick={() => setSelected(v)}>See who is inside</button>{!v.count && <button type="button" className="btn btn--outline" onClick={() => notifyMe(v)}>Notify me</button>}</article>))}
+        <div className="linkup-tabs" role="tablist" aria-label="Link Up">
+          {[['now', PictoNow, 'Now'], ['going', PictoGoing, 'Going'], ['history', PictoHistory, 'History']].map(([key, Icon, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => { setTab(key); setSelected(null); }}><Icon /><span>{label}</span></button>))}
+        </div>
+        {tab === 'going' && <div className="card linkup-panel"><h2>Going</h2>{going.length ? going.map((v) => <p key={v.id}><strong>{v.name}</strong> · {v.city} <button type="button" className="btn btn--outline" onClick={() => setGoing((g) => g.filter((x) => x.id !== v.id))}>Remove</button></p>) : <p>No plans yet. Tap the Going pictogram on a venue to save it for later.</p>}</div>}
+        {tab === 'history' && <div className="card linkup-panel"><h2>History</h2>{history.length ? history.map((v) => <p key={v.id + v.at}><strong>{v.name}</strong> · {v.city} · {new Date(v.at).toLocaleString()}</p>) : <p>Places you checked in will show here, separate from Now.</p>}</div>}
+        <div ref={mapRef} className="linkup-map" style={{ display: tab === 'now' && view === 'map' ? 'block' : 'none' }} aria-label={`${city} venue map`} />
+        {tab === 'now' && view === 'grid' && (
+          <div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>No venues in {city} yet</h3><p>Be the first to add a real venue below. Travelers build the map anywhere.</p></article>}{cityVenues.map((v) => (
+            <article key={v.id} className="card linkup-venue linkup-venue--tap" role="button" tabIndex={0} aria-label={`Open ${v.name}`} onClick={() => setSelected(v)} onKeyDown={(e) => e.key === 'Enter' && setSelected(v)}><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
+              <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} here now` : 'No one here yet'}</p><span className="tag">{v.category}</span>
+              <span className="linkup-actions" onClick={(e) => e.stopPropagation()}>
+                <button type="button" className="linkup-action is-main" onClick={() => checkIn(v)}><PictoHere /><span>{v.count ? 'I am here' : 'Be first'}</span></button>
+                <button type="button" className="linkup-action" aria-label={`Going to ${v.name} later`} onClick={() => { setGoing((g) => [{ id: v.id, name: v.name, city: v.city }, ...g.filter((x) => x.id !== v.id)]); setMsg(`Saved ${v.name} under Going.`); }}><PictoGoing /><span>Going</span></button>
+                {!v.count && <button type="button" className="linkup-action" aria-label={`Notify me about ${v.name}`} onClick={() => notifyMe(v)}><PictoBell /><span>Notify</span></button>}
+              </span></article>))}
           </div>
         )}
         {selected && <div className="card linkup-detail"><h2>{selected.name}</h2><p>{selected.area}, {selected.city} · {selected.category} · {counts[selected.id] || 0} checked in</p>
-          <Faces people={peopleByVenue[selected.id] || selected.people || []} max={12} /><p>{(peopleByVenue[selected.id] || []).length ? 'Checked in now. Group connection in a public venue.' : 'Miniature avatars inside appear here after check-in. Group connection in a public venue.'}</p>
-          {(peopleByVenue[selected.id]||[]).filter(x=>!x.isOwn).map(person=><button key={person.id} type="button" className="btn btn--outline" onClick={()=>wave(person,selected)}>Wave to {person.avatar_name||'member'}</button>)}
-          <button type="button" className="btn btn--amber" onClick={() => checkIn(selected)}>I am here</button> <button type="button" className="btn btn--outline" onClick={() => leave(selected)}>Leave</button> <button type="button" className="btn btn--outline" onClick={() => notifyMe(selected)}>Notify me</button> <a className="btn btn--outline" href={`https://wa.me/?text=${encodeURIComponent('Link up with me at '+selected.name+' on ZaNiheza: https://zaniheza.com/link-up')}`} target="_blank" rel="noreferrer">Invite</a> <Link className="btn btn--outline" to={`/feed?city=${city}`}>Events today in {city}</Link></div>}
+          <Faces people={peopleByVenue[selected.id] || selected.people || []} max={12} /><p>{(peopleByVenue[selected.id] || []).length ? 'Checked in now. Group connection in a public venue.' : 'Adult avatars inside appear here after check-in. Group connection in a public venue.'}</p>
+          {firstAt[selected.id] && <p className="muted">First checked in {new Date(firstAt[selected.id]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</p>}
+          <span className="linkup-actions">
+          {(peopleByVenue[selected.id]||[]).filter(x=>!x.isOwn).map(person=><button key={person.id} type="button" className="linkup-action" onClick={()=>wave(person,selected)}><PictoWave /><span>Wave {person.avatar_name||''}</span></button>)}
+          <button type="button" className="linkup-action is-main" onClick={() => checkIn(selected)}><PictoHere /><span>{(counts[selected.id]||0) ? 'I am here' : 'Be first'}</span></button>
+          <button type="button" className="linkup-action" onClick={() => { setGoing((g) => [{ id: selected.id, name: selected.name, city: selected.city }, ...g.filter((x) => x.id !== selected.id)]); setMsg(`Saved ${selected.name} under Going.`); }}><PictoGoing /><span>Going</span></button>
+          {(peopleByVenue[selected.id]||[]).some(x=>x.isOwn) && <button type="button" className="linkup-action" onClick={() => leave(selected)}><PictoLeave /><span>Leave</span></button>}
+          {!(counts[selected.id]||0) && <button type="button" className="linkup-action" onClick={() => notifyMe(selected)}><PictoBell /><span>Notify</span></button>}
+          <a className="linkup-action" href={`https://wa.me/?text=${encodeURIComponent('Link up with me at '+selected.name+' on ZaNiheza: https://zaniheza.com/link-up')}`} target="_blank" rel="noreferrer"><PictoInvite /><span>Invite</span></a>
+          <Link className="linkup-action" to={`/feed?city=${city}`}><PictoEvents /><span>Events</span></Link></span></div>}
         <button type="button" className="btn btn--outline linkup-setup-toggle" onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? 'Close setup and Add venue' : 'Link Up setup and Add venue'}</button>{setupOpen && <div className="grid linkup__panels linkup-setup-layer">
           <div className="card"><h2>I am open to Link Up</h2><p>Auto shows {city} and dates only. Manual check-in joins a venue bubble tonight. Pause anytime.</p>
             <button type="button" className={`linkup-switch ${optIn ? 'is-on' : ''}`} aria-pressed={optIn} onClick={() => saveSettings(!optIn)}><span /></button>

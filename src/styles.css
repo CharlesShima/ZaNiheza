@@ -2416,3 +2416,20 @@ a.stack-card--0 { cursor: pointer; }
 
 .plus-sheet__form{display:grid;gap:.8rem;margin-top:12px}.plus-sheet__form label{display:grid;gap:.35rem;font-weight:800;font-size:.9rem}.plus-sheet__form input{padding:.75rem;border:1px solid var(--line);border-radius:12px;font-weight:500}
 .photo-full__city{display:block;font-size:.9rem;opacity:.92;margin-top:.2rem}
+
+/* Link Up Charles feedback 15 Dec: bubble, pictogram tabs/actions */
+.linkup-leaflet-icon .linkup-bubble-pin{display:inline-flex;width:58px;min-width:58px;max-width:58px;height:58px;padding:0;overflow:visible}
+.linkup-leaflet-icon>span:last-child{display:block;max-width:96px;margin:.25rem auto 0}
+.linkup-faces img,.linkup-bubble-pin img,.linkup-avatars img{object-position:center}
+.linkup-tabs{display:flex;gap:.6rem;margin:.8rem 0}
+.linkup-tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:.15rem;border:2px solid var(--line);background:#fff;border-radius:18px;padding:.55rem;cursor:pointer;font-weight:800;color:var(--navy)}
+.linkup-tabs button.is-on{border-color:var(--amber);background:#FFF3D6}
+.linkup-tabs svg{width:34px;height:34px}
+.linkup-actions{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.9rem}
+.linkup-action{display:inline-flex;flex-direction:column;align-items:center;gap:.1rem;min-width:72px;border:2px solid var(--line);background:#fff;border-radius:18px;padding:.5rem .6rem;cursor:pointer;font-weight:800;color:var(--navy);text-decoration:none;font-size:.82rem}
+.linkup-action svg{width:32px;height:32px}
+.linkup-action.is-main{background:var(--amber);border-color:var(--amber);color:#021C3A}
+.linkup-venue--tap{cursor:pointer}
+.linkup-city-search{display:inline-flex;gap:.3rem;align-items:center}
+.linkup-city-search input{border:1px solid var(--line);border-radius:999px;padding:.6rem .9rem;font-weight:600;max-width:190px}
+.linkup-panel{margin:.8rem 0}
