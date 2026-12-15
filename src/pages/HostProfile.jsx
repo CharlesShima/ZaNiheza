@@ -106,7 +106,7 @@ export default function HostProfile() {
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
             <p className="phero-verified small"><span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>{from && <> From {from}.</>}{h.languages?.length > 0 && <> Speaks {h.languages.join(', ')}.</>}</p>
-            {h.bio && h.bio !== h.tagline && !(h.bio.length <= 120 && !h.tagline) && <p className="lead" style={{ margin: 0 }}>{h.bio}</p>}
+            <div className="profile-about"><h2 className="psec" style={{marginTop:0}}>About</h2>{h.bio && <p className="lead" style={{ margin: 0 }}>{h.bio}</p>}{(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label).filter(Boolean); return cats.length ? <div className="chips" style={{marginTop:'.7rem'}}>{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div> : null; })()}{h.formats?.length > 0 && <div className="chips" style={{marginTop:'.5rem'}}>{h.formats.map((f) => <span key={f} className="chip chip--solid">{f}</span>)}</div>}</div>
             {(albums.data || []).length > 0 ? <AlbumsView albums={albums.data} /> : <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />}
             
             {upcoming.length > 0 && (
@@ -141,8 +141,7 @@ export default function HostProfile() {
             {(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label).filter(Boolean); return cats.length ? <div><h2 className="psec">Vibe</h2><div className="chips">{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div></div> : null; })()}
             {h.three_places?.length > 0 && (<div><h2 className="psec">My town in 3 places</h2><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></div>)}
             {self.data && (self.data.towns?.length > 0) && (<div><h2 className="psec">Also travels</h2><p className="muted" style={{ margin: '0 0 .5rem' }}>{first} explores too. Wants to see:</p><div className="chips">{self.data.towns.map((t) => <span key={t} className="chip chip--solid">{t}</span>)}</div></div>)}
-            {h.formats?.length > 0 && (<div><h2 className="psec">Hosts</h2><div className="chips">{h.formats.map((f) => <span key={f} className="chip">{f}</span>)}</div></div>)}
-            {list.length > 0 && (
+                        {list.length > 0 && (
             <div className="card stack">
               <h2 className="psec" style={{ margin: 0 }}>Reviews</h2>
               <div className="stack">{list.map((rv) => <ReviewCard key={rv.id} review={rv} />)}</div>
@@ -152,17 +151,7 @@ export default function HostProfile() {
           <aside className="stack">
             {liveRates && <BookMeCard host={h} rates={liveRates} />}
             {h.availability && <div className="card"><h2 style={{ fontSize: '1.2rem' }}>Availability</h2><p style={{ margin: 0 }}>{h.availability}</p></div>}
-            <figure className="card" style={{ margin: 0, padding: 0, overflow: 'hidden' }}>
-              <iframe
-                title={`Map of ${hostPlace(h)}, Rwanda`}
-                src={`https://www.google.com/maps?q=${encodeURIComponent(`${(h.area || '').replace(/\s*\(.*\)$/, '')} ${h.district || h.town}, Rwanda`.trim())}&z=12&output=embed`}
-                style={{ width: '100%', height: 240, border: 0, display: 'block' }}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
-              <figcaption className="small" style={{ padding: '.6rem .9rem' }}>{hostPlace(h)}, Rwanda</figcaption>
-            </figure>
-            <div className="wa-box">
+                        <div className="wa-box">
               <h3>Share {first}’s page</h3>
               <p style={{ margin: 0, overflowWrap: 'anywhere' }}>{url.replace(/^https?:\/\//, '')}</p>
               <button type="button" className="btn btn--amber" onClick={share}>{shared || 'Share this page'}</button>
