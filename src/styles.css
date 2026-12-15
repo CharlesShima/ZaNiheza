@@ -2335,3 +2335,14 @@ a.stack-card--0 { cursor: pointer; }
 .linkup-bubble-pin em{position:absolute;top:-10px;right:-8px;background:var(--amber);color:var(--navy);font-style:normal;font-size:.62rem;font-weight:900;border-radius:999px;padding:.12rem .38rem}
 .linkup-cluster-pin{background:var(--navy)}
 .linkup-avatar-prompt{align-self:start}
+
+/* People full image, all widths: photo fills frame, info overlaid */
+.community-stage{padding:0 0 calc(64px + env(safe-area-inset-bottom,0px))}
+.community-stage .container{width:100%;max-width:none;padding:0}
+.community-stage .bubbles{padding:.5rem .75rem .6rem;max-width:640px;margin:0 auto}
+.people-single{max-width:min(560px,100vw);margin:0 auto}
+.person-photo-card{position:relative;border:0;border-radius:0;box-shadow:none;background:var(--navy-deep)}
+.person-photo-card__media{height:calc(100svh - 300px);max-height:none;min-height:480px;aspect-ratio:auto}
+.person-photo-card__over{bottom:9.5rem}
+.person-photo-card__body{position:absolute;left:0;right:0;bottom:0;z-index:2;color:#fff;background:linear-gradient(180deg,transparent,rgba(2,28,58,.88) 38%);padding:2.2rem .9rem .9rem}
+.person-photo-card__place,.person-photo-card__extra{color:#fff}
