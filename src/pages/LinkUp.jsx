@@ -76,7 +76,7 @@ export default function LinkUp() {
     }
     init().catch(() => {});
     return () => { cancelled = true; if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } };
-  }, [view, city, cityVenues]);
+  }, [view, city, cityVenues.map((v) => `${v.id}:${v.lat || ''}:${v.lng || ''}`).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   function useMyCity() {
     if (!navigator.geolocation) { setMsg('Location is not available on this device. Choose your city.'); return; }
     navigator.geolocation.getCurrentPosition((pos) => {
@@ -146,7 +146,7 @@ export default function LinkUp() {
             <p>{optIn ? 'Visible to signed-in members in your city.' : 'Invisible until you turn this on.'}</p></div>
           {!(profile?.avatar_name || avatarName) ? <AvatarSetup /> : <div className="card"><h2>Your avatar</h2><p>{profile?.avatar_name || avatarName} is ready. Edit your miniature avatar and name in your profile.</p><Link className="btn btn--outline" to="/me">Optimize My Profile</Link></div>}
           <div className="card"><h2>Add a venue</h2><p>Travelers create the map. Search and capture places, then check in. Venue data helps us onboard organizers and hosts by demand.</p>
-            <SinglePlaceField label="Venue name" value={newVenue} onChange={setNewVenue} placeholder="Type venue, pick match…" />
+            <SinglePlaceField label="Venue name" value={newVenue} onChange={setNewVenue} placeholder="Type venue, pick match…" city={city} />
             <button type="button" className="btn btn--amber" onClick={addVenue}>Capture venue</button></div>
         </div>}
         {msg && <p className="linkup__msg" role="status">{msg}</p>}
