@@ -29,3 +29,4 @@ Charles loves this style (15 Dec 2026). Maintain it as we grow.
 - Gallery clean pictures only. Edit/delete/share inside full view.
 
 - PictoHeart, PictoComment, PictoSave: full-view interaction bar (15 Dec 2026)
+- `PictoSpeaker` — volume, muted X / sound waves, People video toggle.

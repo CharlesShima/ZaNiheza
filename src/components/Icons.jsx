@@ -48,6 +48,7 @@ export const PictoDelete = () => <svg {...P}><path d="M10 14h28l-3 28a5 5 0 0 1-
 export const PictoEdit = () => <svg {...P}><circle cx="24" cy="24" r="20" fill="#FEAC2C"/><path d="M15 33l2-8L31 11l7 7-14 14z" fill="#032F60"/><path d="M28 14l7 7" stroke="#fff" strokeWidth="3"/></svg>;
 export const PictoPlus = () => <svg {...P}><circle cx="24" cy="24" r="20" fill="#FEAC2C"/><path d="M24 14v20M14 24h20" stroke="#021C3A" strokeWidth="6" strokeLinecap="round"/></svg>;
 
+export const PictoSpeaker = ({ muted }) => <svg {...P}><path d="M8 19h7l12-10v30L15 29H8z" fill="#032F60"/>{muted ? <path d="M32 17l10 14M42 17L32 31" stroke="#D6336C" strokeWidth="5" strokeLinecap="round"/> : <path d="M32 16c4 4 4 12 0 16M37 12c6 6 6 18 0 24" fill="none" stroke="#FEAC2C" strokeWidth="4.5" strokeLinecap="round"/>}</svg>;
 export const PictoHeart = () => <svg {...P}><path d="M24 42S7 30 7 18.5C7 11 12 7 17.5 7c3 0 5.5 1.5 6.5 3.5C25 8.5 27.5 7 30.5 7 36 7 41 11 41 18.5 41 30 24 42 24 42z" fill="#D6336C"/></svg>;
 export const PictoComment = () => <svg {...P}><path d="M8 8h32v24H24l-10 9v-9H8z" fill="#fff" stroke="#032F60" strokeWidth="3.5" strokeLinejoin="round"/><circle cx="17" cy="20" r="3" fill="#FEAC2C"/><circle cx="24" cy="20" r="3" fill="#D6336C"/><circle cx="31" cy="20" r="3" fill="#2E7D4F"/></svg>;
 export const PictoSave = () => <svg {...P}><path d="M13 6h22v36l-11-8-11 8z" fill="#FEAC2C" stroke="#032F60" strokeWidth="3.5" strokeLinejoin="round"/></svg>;

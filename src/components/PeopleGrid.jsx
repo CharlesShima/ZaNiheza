@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { avatarSrc } from '../lib/avatars';
 import { CATEGORIES } from '../lib/categories';
 import { initials } from '../lib/format';
+import { PictoSpeaker } from './Icons';
 
 // People, redesigned: photo-led, as slides.
 // One person at a time, on phones and on computers — no grid, no sliding
@@ -12,8 +13,8 @@ import { initials } from '../lib/format';
 // whatever the caller passed in: callers run orderPeople (real photo, then
 // illustrated avatar, then initials) before rendering, so good pictures
 // always lead.
-function PersonPhoto({ p, className }) {
-  if (p.video) return <video className={className} src={p.video} muted loop autoPlay playsInline preload="metadata" />;
+function PersonPhoto({ p, className, muted = true }) {
+  if (p.video) return <video className={className} src={p.video} muted={muted} loop autoPlay playsInline preload="metadata" />;
   if (p.photo) return <img className={className} src={p.photo} alt="" loading="lazy" />;
   if (p.illustration) return <img className={`${className} ${className}--illustration`} src={avatarSrc(p.illustration)} alt="Illustrated avatar — not a photo" loading="lazy" />;
   return <span className={`${className} ${className}--empty`} aria-hidden="true">{initials(p.name)}</span>;
@@ -31,6 +32,7 @@ function RolePill({ p }) {
 
 export default function PeopleGrid({ people }) {
   const [index, setIndex] = useState(0);
+  const [muted, setMuted] = useState(true);
   const touchX = useRef(null);
   if (!people?.length) return null;
   const current = people[index % people.length];
@@ -53,13 +55,14 @@ export default function PeopleGrid({ people }) {
         <div className="people-single">
           <article className={`person-photo-card person-photo-card--fade person-photo-card--shade${index % 3}`} key={current.key}>
             <Link to={current.href} className="person-photo-card__media" aria-label={`${current.name} — view profile`}>
-              <PersonPhoto p={current} className="person-photo-card__img" />
+              <PersonPhoto p={current} className="person-photo-card__img" muted={muted} />
               <span className="person-photo-card__shade" aria-hidden="true" />
               <span className="person-photo-card__over">
                 <b>{current.name}</b>
                 <RolePill p={current} />
               </span>
             </Link>
+            {current.video && <button type="button" className="people-speaker" aria-label={muted ? 'Unmute video' : 'Mute video'} aria-pressed={!muted} onClick={() => setMuted(!muted)}><PictoSpeaker muted={muted} /></button>}
             <button type="button" className="people-arrow people-arrow--prev" aria-label="Previous person" onClick={() => go(-1)}>‹</button><button type="button" className="people-arrow people-arrow--next" aria-label="Next person" onClick={() => go(1)}>›</button>
             <div className="person-photo-card__body">
               <VibeChips cats={current.cats} max={2} />
