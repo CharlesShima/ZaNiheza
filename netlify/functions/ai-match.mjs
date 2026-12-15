@@ -6,7 +6,7 @@ import { json, env, admin } from '../lib/shared.mjs';
 const MODEL = (process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5').trim();
 const clean = (v, n = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-const SYSTEM = `You match travelers with youth-hosted Trips and local hosts for ZaNiheza, Africa's Friendliest Travel Community, launching first in Rwanda.
+const SYSTEM = `You match travelers with youth-hosted Trips and local hosts for ZaNiheza, the social travel app for Africa, starting in Rwanda and expanding across Africa.
 Use ONLY the data given. Never invent facts about a Trip, host or traveler.
 Always answer by calling the save_matches tool. If nothing fits, call it with empty lists.
 Rules:
