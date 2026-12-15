@@ -49,7 +49,7 @@ export default function PeopleGrid({ people }) {
   return (
     <div className="people">
       <div className="people-slider" tabIndex={0} onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        <p className="people-slider__hint" aria-hidden="true">Swipe to meet everyone &rarr;</p>
+        
         <div className="people-single">
           <article className="person-photo-card person-photo-card--fade" key={current.key}>
             <Link to={current.href} className="person-photo-card__media" aria-label={`${current.name} — view profile`}>
@@ -60,15 +60,12 @@ export default function PeopleGrid({ people }) {
                 <RolePill p={current} />
               </span>
             </Link>
+            <button type="button" className="people-arrow people-arrow--prev" aria-label="Previous person" onClick={() => go(-1)}>‹</button><button type="button" className="people-arrow people-arrow--next" aria-label="Next person" onClick={() => go(1)}>›</button>
             <div className="person-photo-card__body">
               <span className="person-photo-card__place">{current.place}</span>
               <VibeChips cats={current.cats} max={2} />
             </div>
           </article>
-        </div>
-        <div className="people-slider__nav">
-          <button type="button" aria-label="Previous people" onClick={() => go(-1)}>&larr;</button>
-          <button type="button" aria-label="Next people" onClick={() => go(1)}>&rarr;</button>
         </div>
       </div>
     </div>

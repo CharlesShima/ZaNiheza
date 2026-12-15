@@ -2384,3 +2384,14 @@ a.stack-card--0 { cursor: pointer; }
 .info-accordion details>*:not(summary){margin-bottom:1rem}
 .person-photo-card__img{width:100%;height:100%;object-fit:cover}
 .community-stage .bubbles{position:absolute;left:0;right:0;z-index:25;background:transparent}
+
+/* People overlay fix 2026-12-15: below header, smaller, readable */
+.community-stage{position:relative}
+.community-stage .bubbles{top:64px;padding:.45rem .6rem;gap:.55rem;overflow-x:auto;scrollbar-width:none}
+.community-stage .bubble{min-width:52px}
+.community-stage .bubble-ring{width:42px;height:42px}
+.community-stage .bubble-ring svg{width:22px;height:22px}
+.community-stage .bubble-label{font-size:.62rem;font-weight:800;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85);background:rgba(2,28,58,.45);border-radius:999px;padding:.08rem .35rem;white-space:nowrap}
+.people-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(2,28,58,.45);color:#fff;font-size:1.9rem;line-height:1;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(4px)}
+.people-arrow--prev{left:.65rem}.people-arrow--next{right:.65rem}
+.person-photo-card{position:relative}
