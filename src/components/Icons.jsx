@@ -36,3 +36,14 @@ export const PictoPeople = () => <svg {...P}><circle cx="18" cy="17" r="8" fill=
 export const PictoLinkUp = () => <svg {...P}><circle cx="24" cy="24" r="20" fill="#032F60"/><circle cx="24" cy="24" r="13" fill="none" stroke="#FEAC2C" strokeWidth="3"/><circle cx="24" cy="24" r="5" fill="#D6336C"/><circle cx="35" cy="14" r="4" fill="#2E7D4F"/><circle cx="13" cy="35" r="3.5" fill="#FEAC2C"/></svg>;
 export const PictoCommunities = () => <svg {...P}><circle cx="15" cy="15" r="9" fill="#2E7D4F"/><circle cx="33" cy="15" r="9" fill="#D6336C"/><circle cx="15" cy="33" r="9" fill="#FEAC2C"/><circle cx="33" cy="33" r="9" fill="#6C4FD8"/><circle cx="24" cy="24" r="6" fill="#fff"/></svg>;
 export const PictoProfile = () => <svg {...P}><circle cx="24" cy="16" r="9" fill="#C65D3B"/><path d="M8 42c3-10 9-15 16-15s13 5 16 15z" fill="#032F60"/><circle cx="24" cy="34" r="4" fill="#FEAC2C"/></svg>;
+
+// Profile pictograms (Charles, 15 Dec 2026): same family as bottom nav.
+// Navy #032F60, amber #FEAC2C, rounded, bold, colorful. Icons only, no labels.
+// Style guide: docs/PICTOGRAMS.md — add new pictograms there and here together.
+export const PictoVideo = () => <svg {...P}><rect x="6" y="11" width="36" height="26" rx="9" fill="#032F60"/><circle cx="24" cy="24" r="10" fill="#FEAC2C"/><path d="M21 18.5l9 5.5-9 5.5z" fill="#021C3A"/></svg>;
+export const PictoPhoto = () => <svg {...P}><rect x="6" y="8" width="36" height="32" rx="9" fill="#fff" stroke="#032F60" strokeWidth="3.5"/><circle cx="17" cy="18" r="4.5" fill="#FEAC2C"/><path d="M9 36l10-12 8 8 5-5 7 9z" fill="#032F60"/></svg>;
+export const PictoAlbum = () => <svg {...P}><rect x="14" y="7" width="30" height="34" rx="8" fill="#032F60"/><rect x="7" y="12" width="30" height="34" rx="8" fill="#fff" stroke="#032F60" strokeWidth="3.5"/><circle cx="17" cy="22" r="4" fill="#FEAC2C"/><path d="M10 40l9-10 7 7 4-4 7 7z" fill="#032F60"/></svg>;
+export const PictoShare = () => <svg {...P}><circle cx="14" cy="24" r="7" fill="#032F60"/><circle cx="35" cy="11" r="7" fill="#FEAC2C"/><circle cx="35" cy="37" r="7" fill="#D6336C"/><path d="M20 20l9-6M20 28l9 6" stroke="#032F60" strokeWidth="4" strokeLinecap="round"/></svg>;
+export const PictoDelete = () => <svg {...P}><path d="M10 14h28l-3 28a5 5 0 0 1-5 4H18a5 5 0 0 1-5-4z" fill="#D6336C"/><rect x="7" y="9" width="34" height="6" rx="3" fill="#032F60"/><rect x="19" y="4" width="10" height="6" rx="3" fill="#FEAC2C"/><path d="M19 22v14M29 22v14" stroke="#fff" strokeWidth="4" strokeLinecap="round"/></svg>;
+export const PictoEdit = () => <svg {...P}><circle cx="24" cy="24" r="20" fill="#FEAC2C"/><path d="M15 33l2-8L31 11l7 7-14 14z" fill="#032F60"/><path d="M28 14l7 7" stroke="#fff" strokeWidth="3"/></svg>;
+export const PictoPlus = () => <svg {...P}><circle cx="24" cy="24" r="20" fill="#FEAC2C"/><path d="M24 14v20M14 24h20" stroke="#021C3A" strokeWidth="6" strokeLinecap="round"/></svg>;

@@ -4,6 +4,7 @@ import { uploadImage } from '../lib/supabase';
 import { deleteAlbum, getAlbums, saveAlbum, syncGallery } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import ConfirmButton from './ConfirmButton';
+import { PictoAlbum, PictoDelete, PictoEdit, PictoPhoto, PictoPlus, PictoShare, PictoVideo } from './Icons';
 
 const MAX_PHOTOS = 20;
 
@@ -20,6 +21,11 @@ export function AlbumsView({ albums = [] }) {
   if (!list.length) return null;
   return (
     <section className="albums" aria-label="Photo albums">
+      <div className="profile-tabs" aria-hidden="true"><span><PictoVideo /></span><span className="is-active"><PictoPhoto /></span><span><PictoAlbum /></span></div>
+      {user && list.some((a) => a.owner_id === user.id) && <>
+        <button type="button" className="profile-share" aria-label="Share profile" onClick={() => navigator.share ? navigator.share({ title: 'ZaNiheza profile', url: location.href }) : navigator.clipboard?.writeText(location.href)}><PictoShare /></button>
+        <button type="button" className="profile-plus" aria-label="Add photos" onClick={() => setManage(true)}><PictoPlus /></button>
+      </>}
       {list.map((a) => {
         const shown = all[a.id] ? a.photos : a.photos.slice(0, 4);
         return (
@@ -42,11 +48,11 @@ export function AlbumsView({ albums = [] }) {
           <button type="button" className="photo-full__close" aria-label="Close" onClick={() => setOpen(null)}>×</button>
           <img src={p.url} alt={p.caption || ''} />
           {a.photos.length > 1 && <><button type="button" className="photo-full__nav photo-full__nav--prev" aria-label="Previous photo" onClick={() => go(-1)}>‹</button><button type="button" className="photo-full__nav photo-full__nav--next" aria-label="Next photo" onClick={() => go(1)}>›</button></>}
-          <div className="photo-full__bar"><span>{open.index + 1} / {a.photos.length}</span><button type="button" className="photo-full__edit" onClick={() => setEditing(!editing)}>✎ Edit photo</button></div>
+          <div className="photo-full__bar"><span>{open.index + 1} / {a.photos.length}</span><button type="button" className="photo-full__edit" onClick={() => setEditing(!editing)}><PictoEdit /> Edit photo</button></div>
           {editing && <div className="photo-full__actions">
             <button type="button" className="btn btn--amber btn--small" onClick={async () => { await syncGallery(user.id, host?.id, data.flatMap((x) => x.photos.map((y) => y.url)), p.url); refresh(); }}>Make main photo</button>
             <input aria-label="Caption" defaultValue={p.caption || ''} maxLength={80} placeholder="Caption (optional)" onBlur={(e) => persist(a.photos.map((y,k)=>k===open.index?{...y,caption:e.target.value}:y))} />
-            <ConfirmButton question="Delete this photo?" yes="Delete photo" no="Keep it" onConfirm={async () => { await persist(a.photos.filter((_,k)=>k!==open.index)); setOpen(null); }}>Delete photo</ConfirmButton>
+            <ConfirmButton question="Delete this photo?" yes="Delete photo" no="Keep it" onConfirm={async () => { await persist(a.photos.filter((_,k)=>k!==open.index)); setOpen(null); }}><PictoDelete /> Delete photo</ConfirmButton>
           </div>}
         </div> ); })() : open && <Lightbox photos={open.album.photos.map((p) => p.url)} captions={open.album.photos.map((p) => p.caption)} start={open.index} onClose={() => setOpen(null)} label={open.album.title} />}
       {user && list.some((a) => a.owner_id === user.id) && <button type="button" className="btn btn--outline btn--small" onClick={() => setManage(!manage)}>{manage ? 'Close manage photos' : 'Manage photos'}</button>}
@@ -164,12 +170,12 @@ export function AlbumsEditor() {
           {a.photos.length > 1 && <><button type="button" className="photo-full__nav photo-full__nav--prev" aria-label="Previous photo" onClick={() => go(-1)}>‹</button><button type="button" className="photo-full__nav photo-full__nav--next" aria-label="Next photo" onClick={() => go(1)}>›</button></>}
           <div className="photo-full__bar">
             <span>{view.index + 1} / {a.photos.length}</span>
-            <button type="button" className="photo-full__edit" onClick={() => setEditing(!editing)}>✎ Edit photo</button>
+            <button type="button" className="photo-full__edit" onClick={() => setEditing(!editing)}><PictoEdit /> Edit photo</button>
           </div>
           {editing && <div className="photo-full__actions">
             <button type="button" className="btn btn--amber btn--small" onClick={() => star(p.url)}>{featured === p.url ? '★ Main photo' : 'Make main photo'}</button>
             <input aria-label="Caption" value={p.caption || ''} maxLength={80} placeholder="Caption (optional)" onChange={(e) => setCaption(a, view.index, e.target.value)} onBlur={() => persist(a, { photos: a.photos })} />
-            <ConfirmButton question="Delete this photo?" yes="Delete photo" no="Keep it" onConfirm={async () => { await persist(a, { photos: a.photos.filter((_, k) => k !== view.index) }); setView(null); }}>Delete photo</ConfirmButton>
+            <ConfirmButton question="Delete this photo?" yes="Delete photo" no="Keep it" onConfirm={async () => { await persist(a, { photos: a.photos.filter((_, k) => k !== view.index) }); setView(null); }}><PictoDelete /> Delete photo</ConfirmButton>
           </div>}
         </div> ); })()}
       {msg && <p className="form-error" role="alert">{msg}</p>}
