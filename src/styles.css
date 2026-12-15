@@ -2306,3 +2306,16 @@ a.stack-card--0 { cursor: pointer; }
   .linkup-map { height:460px; min-height:380px; }
   .linkup__toggle { margin-left:0; }
 }
+
+/* Video changes 2026-12-14: People full-screen on phones, not dating */
+@media (max-width:760px){
+  .community-stage{padding:0 0 calc(64px + env(safe-area-inset-bottom,0px));}
+  .community-stage .container{width:100%;max-width:none;padding:0;}
+  .community-stage .bubbles{padding:.5rem .75rem .6rem;}
+  .people-single{max-width:none;}
+  .person-photo-card{position:relative;border:0;border-radius:0;box-shadow:none;background:var(--navy-deep);}
+  .person-photo-card__media{height:calc(100svh - 64px - 86px);max-height:none;min-height:440px;aspect-ratio:auto;}
+  .person-photo-card__over{bottom:9.5rem;}
+  .person-photo-card__body{position:absolute;left:0;right:0;bottom:0;z-index:2;color:#fff;background:linear-gradient(180deg,transparent,rgba(2,28,58,.88) 38%);padding:2.2rem .9rem .9rem;}
+  .person-photo-card__place,.person-photo-card__extra{color:#fff;}
+}

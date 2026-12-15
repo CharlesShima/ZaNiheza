@@ -57,6 +57,22 @@ export function AlbumsEditor() {
       await syncGallery(user.id, host?.id, updated.flatMap((a) => a.photos.map((p) => p.url)), featured);
     } catch (x) { setMsg(x.message); }
   }
+  async function addDirect(e) {
+    const files = [...(e.target.files || [])].slice(0, MAX_PHOTOS);
+    e.target.value = '';
+    if (!files.length) return;
+    setBusy('direct'); setMsg('');
+    try {
+      const album = await saveAlbum({ owner_id: user.id, title: 'My photos', photos: [], sort_order: 0 });
+      const urls = [];
+      for (const f of files) urls.push(await uploadImage(f, `members/${user.id}`));
+      const saved = await saveAlbum({ ...album, photos: urls.map((url) => ({ url, caption: '' })) });
+      setAlbums([saved]);
+      await syncGallery(user.id, host?.id, urls, featured || urls[0]);
+      if (!featured) setFeatured(urls[0]);
+    } catch (x) { setMsg(`Upload failed: ${x.message}`); }
+    setBusy('');
+  }
   async function create(e) {
     e.preventDefault();
     if (!newTitle.trim()) return;
@@ -111,6 +127,12 @@ export function AlbumsEditor() {
           </div>
         </div>
       ))}
+      {albums.length === 0 && (
+        <label className="btn btn--amber" style={{ justifySelf: 'start', cursor: 'pointer' }}>
+          {busy === 'direct' ? 'Uploading…' : '+ Add photos to my gallery'}
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={addDirect} disabled={busy === 'direct'} />
+        </label>
+      )}
       {albums.length < 10 && (
         <form className="albums-edit__new" onSubmit={create}>
           <input value={newTitle} maxLength={60} onChange={(e) => setNewTitle(e.target.value)} placeholder={albums.length ? 'New album, e.g. My trip to Rwanda' : 'Your first album, e.g. My trip to Rwanda'} aria-label="New album name" />

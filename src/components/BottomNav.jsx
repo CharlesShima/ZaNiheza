@@ -10,7 +10,7 @@ const IconPlus = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="non
 // Home lives in the hamburger menu and logo tap. Colorful pictograms,
 // Airbnb-style illustrations for belonging, always labelled.
 export default function BottomNav() {
-  const { user, host } = useAuth();
+  const { user, host, profile } = useAuth();
   const mode = useMode();
   const { pathname, search } = useLocation();
   const tab = new URLSearchParams(search).get('tab') || 'overview';
@@ -29,13 +29,14 @@ export default function BottomNav() {
     );
   }
 
-  const meActive = ['/me', '/host', '/join', '/login'].includes(pathname);
+  const ownProfile = host?.slug && host.status === 'approved' ? `/hosts/${host.slug}` : profile?.slug ? `/travelers/${profile.slug}` : '/me?tab=profile';
+  const meActive = ['/me', '/host', '/join', '/login'].includes(pathname) || pathname === ownProfile;
   const items = [
     ['/feed', 'Feed', <PictoFeed key="i" />, pathname === '/feed', ''],
     ['/people', 'People', <PictoPeople key="i" />, pathname === '/people', ''],
     ['/link-up', 'Link Up', <PictoLinkUp key="i" />, pathname === '/link-up', 'bottom-nav__center'],
     ['/communities', 'Communities', <PictoCommunities key="i" />, pathname === '/communities' || pathname.startsWith('/communities/'), ''],
-    [user ? '/me' : '/login', user ? 'Profile' : 'Sign in', user ? <PictoProfile key="i" /> : <IconUser key="i" />, meActive, ''],
+    [user ? ownProfile : '/login', user ? 'Profile' : 'Sign in', user ? <PictoProfile key="i" /> : <IconUser key="i" />, meActive, ''],
   ];
   return (
     <nav className="bottom-nav" aria-label="Main">

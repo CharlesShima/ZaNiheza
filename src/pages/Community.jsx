@@ -114,7 +114,7 @@ export default function Community() {
         <div className="container">
           <div className="people-head">
             <h1>People</h1>
-            <p className="community-sub">Travelers and hosts. Follow the people you’d love to meet.</p>
+            <p className="community-sub">Travelers and hosts to meet in person. Not dating. Follow the people you’d love to meet.</p>
           </div>
           <div className="bubbles" role="group" aria-label="Show people">
             {bubbles.map((b) => (
