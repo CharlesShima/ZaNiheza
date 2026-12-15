@@ -4,7 +4,9 @@ import { uploadImage } from '../lib/supabase';
 import { deleteAlbum, getAlbums, saveAlbum, syncGallery } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import ConfirmButton from './ConfirmButton';
-import { PictoAlbum, PictoDelete, PictoEdit, PictoPhoto, PictoPlus, PictoShare, PictoVideo } from './Icons';
+import { PictoAlbum, PictoComment, PictoDelete, PictoEdit, PictoHeart, PictoPhoto, PictoPlus, PictoSave, PictoShare, PictoVideo } from './Icons';
+const isVideo = (u='') => /\.(mp4|webm|mov)(\?|$)/i.test(u);
+const Media = ({p,full}) => isVideo(p.url) ? <video src={p.url} muted={!full} loop autoPlay playsInline controls={!!full} preload="metadata" /> : <img src={p.url} alt={p.caption||''} loading="lazy" />;
 
 const MAX_PHOTOS = 20;
 
@@ -16,16 +18,21 @@ export function AlbumsView({ albums = [] }) {
   const [editing, setEditing] = useState(false);
   const [manage, setManage] = useState(false);
   const [local, setLocal] = useState(null);
+  const [sheet, setSheet] = useState(false);
+  const [liked, setLiked] = useState({}); const [saved, setSaved] = useState({}); const [commentOpen, setCommentOpen] = useState(false); const [comments, setComments] = useState({});
   const data = local || albums;
   const list = data.filter((a) => (a.photos || []).length);
   if (!list.length) return null;
   return (
     <section className="albums" aria-label="Photo albums">
       <div className="profile-tabs" aria-hidden="true"><span><PictoVideo /></span><span className="is-active"><PictoPhoto /></span><span><PictoAlbum /></span></div>
-      {user && list.some((a) => a.owner_id === user.id) && <>
-        <button type="button" className="profile-share" aria-label="Share profile" onClick={() => navigator.share ? navigator.share({ title: 'ZaNiheza profile', url: location.href }) : navigator.clipboard?.writeText(location.href)}><PictoShare /></button>
-        <button type="button" className="profile-plus" aria-label="Add photos" onClick={() => setManage(true)}><PictoPlus /></button>
-      </>}
+      <button type="button" className="profile-share" aria-label="Share profile" onClick={() => navigator.share ? navigator.share({ title: 'ZaNiheza profile', url: location.href }) : navigator.clipboard?.writeText(location.href)}><PictoShare /></button>
+      {user && list.some((a) => a.owner_id === user.id) && <button type="button" className="profile-plus" aria-label="Add to your profile" onClick={() => setSheet(!sheet)}><PictoPlus /></button>}
+      {sheet && <div className="plus-sheet" role="dialog" aria-label="Add to your profile"><b>Add to your profile</b><div className="plus-sheet__opts">
+        <button type="button" onClick={() => { setSheet(false); setManage(true); }}><PictoVideo /><span>Video</span></button>
+        <button type="button" onClick={() => { setSheet(false); setManage(true); }}><PictoPhoto /><span>Photo</span></button>
+        <button type="button" onClick={() => { setSheet(false); setManage(true); }}><PictoAlbum /><span>Album</span></button>
+      </div></div>}
       {list.map((a) => {
         const shown = all[a.id] ? a.photos : a.photos.slice(0, 4);
         return (
@@ -34,8 +41,7 @@ export function AlbumsView({ albums = [] }) {
             <div className="album__grid">
               {shown.map((p, i) => (
                 <button key={p.url} type="button" className="album__photo" onClick={() => setOpen({ album: a, index: i })} aria-label={p.caption || `Photo ${i + 1}`}>
-                  <img src={p.url} alt={p.caption || ''} loading="lazy" />
-                  {p.caption && <span>{p.caption}</span>}
+                  <Media p={p} />{isVideo(p.url) && <span className="album__play">▶</span>}{p.caption && <span>{p.caption}</span>}
                 </button>
               ))}
             </div>
@@ -43,18 +49,26 @@ export function AlbumsView({ albums = [] }) {
           </div>
         );
       })}
-      {open && user?.id === open.album.owner_id ? (() => { const a = data.find((x) => x.id === open.album.id) || open.album; const p = a.photos[open.index]; if (!p) return null; const go = (d) => setOpen({ album: a, index: (open.index + d + a.photos.length) % a.photos.length }); const persist = async (photos) => { const saved = await saveAlbum({ ...a, photos }); const next = data.map((x) => x.id === a.id ? saved : x); setLocal(next); await syncGallery(user.id, host?.id, next.flatMap((x) => x.photos.map((y) => y.url)), profile?.featured_photo || host?.featured_photo); }; return (
+      {open ? (() => { const a = data.find((x) => x.id === open.album.id) || open.album; const p = a.photos[open.index]; if (!p) return null; const go = (d) => setOpen({ album: a, index: (open.index + d + a.photos.length) % a.photos.length }); const persist = async (photos) => { const saved = await saveAlbum({ ...a, photos }); const next = data.map((x) => x.id === a.id ? saved : x); setLocal(next); await syncGallery(user.id, host?.id, next.flatMap((x) => x.photos.map((y) => y.url)), profile?.featured_photo || host?.featured_photo); }; return (
         <div className="photo-full" role="dialog" aria-label="Photo full view">
           <button type="button" className="photo-full__close" aria-label="Close" onClick={() => setOpen(null)}>×</button>
-          <img src={p.url} alt={p.caption || ''} />
+          <Media p={p} full />{p.caption && <div className="photo-full__caption">{p.caption}</div>}
           {a.photos.length > 1 && <><button type="button" className="photo-full__nav photo-full__nav--prev" aria-label="Previous photo" onClick={() => go(-1)}>‹</button><button type="button" className="photo-full__nav photo-full__nav--next" aria-label="Next photo" onClick={() => go(1)}>›</button></>}
-          <div className="photo-full__bar"><span>{open.index + 1} / {a.photos.length}</span><button type="button" className="photo-full__edit" onClick={() => setEditing(!editing)}><PictoEdit /> Edit photo</button></div>
+          <div className="photo-full__bar"><span>{open.index + 1} / {a.photos.length}</span>
+            <span className="interact-bar">
+              <button type="button" aria-label="Like" aria-pressed={!!liked[p.url]} onClick={() => setLiked(x=>({...x,[p.url]:!x[p.url]}))}><PictoHeart /></button>
+              <button type="button" aria-label="Comment" onClick={() => setCommentOpen(!commentOpen)}><PictoComment /></button>
+              <button type="button" aria-label="Share" onClick={() => navigator.share ? navigator.share({title:p.caption||'ZaNiheza',url:location.href}) : navigator.clipboard?.writeText(location.href)}><PictoShare /></button>
+              <button type="button" aria-label="Save" aria-pressed={!!saved[p.url]} onClick={() => setSaved(x=>({...x,[p.url]:!x[p.url]}))}><PictoSave /></button>
+            </span>
+            {user?.id === a.owner_id && <button type="button" className="photo-full__edit" onClick={() => setEditing(!editing)}><PictoEdit /> Edit</button>}</div>
+          {commentOpen && <div className="photo-full__actions"><input aria-label="Add a comment" placeholder="Add a comment" onKeyDown={(e)=>{if(e.key==='Enter'&&e.target.value.trim()){setComments(x=>({...x,[p.url]:[...(x[p.url]||[]),e.target.value.trim()]}));e.target.value='';}}} />{(comments[p.url]||[]).map((c,i)=><p key={i} style={{margin:0}}>{c}</p>)}</div>}
           {editing && <div className="photo-full__actions">
             <button type="button" className="btn btn--amber btn--small" onClick={async () => { await syncGallery(user.id, host?.id, data.flatMap((x) => x.photos.map((y) => y.url)), p.url); refresh(); }}>Make main photo</button>
             <input aria-label="Caption" defaultValue={p.caption || ''} maxLength={80} placeholder="Caption (optional)" onBlur={(e) => persist(a.photos.map((y,k)=>k===open.index?{...y,caption:e.target.value}:y))} />
             <ConfirmButton question="Delete this photo?" yes="Delete photo" no="Keep it" onConfirm={async () => { await persist(a.photos.filter((_,k)=>k!==open.index)); setOpen(null); }}><PictoDelete /> Delete photo</ConfirmButton>
           </div>}
-        </div> ); })() : open && <Lightbox photos={open.album.photos.map((p) => p.url)} captions={open.album.photos.map((p) => p.caption)} start={open.index} onClose={() => setOpen(null)} label={open.album.title} />}
+        </div> ); })() : null}
       {user && list.some((a) => a.owner_id === user.id) && <button type="button" className="btn btn--outline btn--small" onClick={() => setManage(!manage)}>{manage ? 'Close manage photos' : 'Manage photos'}</button>}
       {manage && <AlbumsEditor />}
     </section>
@@ -138,14 +152,13 @@ export function AlbumsEditor() {
           <div className="albums-edit__grid">
             {a.photos.map((p, i) => (
               <button key={p.url} type="button" className={`album__photo ${featured === p.url ? 'is-featured' : ''}`} onClick={() => { setView({ albumId: a.id, index: i }); setEditing(false); }} aria-label={`View photo ${i + 1}`}>
-                <img src={p.url} alt={p.caption || ''} loading="lazy" />
-                {featured === p.url && <span>Main photo</span>}
+                <Media p={p} />{featured === p.url && <span>Main photo</span>}
               </button>
             ))}
             {a.photos.length < MAX_PHOTOS && (
               <label className="gallery-edit__add">
                 <span>{busy === a.id ? 'Uploading…' : '+ Add photos'}</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => add(a, e)} disabled={busy === a.id} />
+                <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple hidden onChange={(e) => add(a, e)} disabled={busy === a.id} />
               </label>
             )}
           </div>
@@ -154,7 +167,7 @@ export function AlbumsEditor() {
       {albums.length === 0 && (
         <label className="btn btn--amber" style={{ justifySelf: 'start', cursor: 'pointer' }}>
           {busy === 'direct' ? 'Uploading…' : '+ Add photos to my gallery'}
-          <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={addDirect} disabled={busy === 'direct'} />
+          <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple hidden onChange={addDirect} disabled={busy === 'direct'} />
         </label>
       )}
       {albums.length < 10 && (
@@ -166,7 +179,7 @@ export function AlbumsEditor() {
       {view && (() => { const a = albums.find((x) => x.id === view.albumId); if (!a || !a.photos[view.index]) return null; const p = a.photos[view.index]; const go = (d) => setView({ albumId: a.id, index: (view.index + d + a.photos.length) % a.photos.length }); return (
         <div className="photo-full" role="dialog" aria-label="Photo full view">
           <button type="button" className="photo-full__close" aria-label="Close" onClick={() => setView(null)}>×</button>
-          <img src={p.url} alt={p.caption || ''} />
+          <Media p={p} full />{p.caption && <div className="photo-full__caption">{p.caption}</div>}
           {a.photos.length > 1 && <><button type="button" className="photo-full__nav photo-full__nav--prev" aria-label="Previous photo" onClick={() => go(-1)}>‹</button><button type="button" className="photo-full__nav photo-full__nav--next" aria-label="Next photo" onClick={() => go(1)}>›</button></>}
           <div className="photo-full__bar">
             <span>{view.index + 1} / {a.photos.length}</span>

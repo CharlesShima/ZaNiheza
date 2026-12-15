@@ -4,7 +4,6 @@ import Seo from '../components/Seo';
 import { Loading, ReviewCard } from '../components/Common';
 import FollowButton from '../components/FollowButton';
 import { FollowersCount } from '../components/Followers';
-import MessageButton from '../components/MessageButton';
 import PhotoGallery from '../components/PhotoGallery';
 import BookMeCard from '../components/BookMeCard';
 import { getFollowCounts, getMembers } from '../lib/api';
@@ -38,7 +37,7 @@ export default function HostProfile() {
   const albums = useAsync(() => (h?.user_id ? getAlbums(h.user_id).catch(() => []) : Promise.resolve([])), [h?.user_id]);
   const actionPhoto = useAsync(() => (h && !h.cover_url ? getHostActionPhoto(h.id) : Promise.resolve(null)), [h?.id]);
   const rates = useAsync(() => (h ? getHostRates(h.id).catch(() => null) : Promise.resolve(null)), [h?.id]);
-  const [shared, setShared] = useState('');
+  const [shared, setShared] = useState(''); const [aboutOpen, setAboutOpen] = useState(false);
   const [delta, setDelta] = useState(0);
   const counts = useAsync(() => (h?.user_id ? getFollowCounts(h.user_id).catch(() => null) : Promise.resolve(null)), [h?.user_id]);
   const self = useAsync(() => (h?.user_id ? getMembers().then((ms) => ms.find((x) => x.id === h.user_id) || null).catch(() => null) : Promise.resolve(null)), [h?.user_id]);
@@ -52,7 +51,7 @@ export default function HostProfile() {
   if (isUuid(slug) && h.slug) return <Navigate to={`/hosts/${h.slug}`} replace />;
 
   const first = h.name.split(' ')[0];
-  const from = [h.home_city, h.home_country].filter(Boolean).join(', ');
+  const from = [h.home_city, h.home_country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i && !(i>0 && a[0].includes(v))).join(', ');
   const list = reviews.data || [];
   const avg = list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : 0;
   const hosted = (trips.data || []).filter((t) => t.status === 'completed' || (t.starts_at && new Date(t.starts_at) < new Date())).length;
@@ -96,7 +95,6 @@ export default function HostProfile() {
         ]}
         actions={<>
           <FollowButton userId={h.user_id} onChange={(d) => setDelta((x) => x + d)} />
-          <MessageButton userId={h.user_id} label={`Message ${first}`} />
           {liveRates ? <a href="#book" className="btn btn--amber btn--small">Book {first}</a> : upcoming.length > 0 ? <a href="#trips" className="btn btn--amber btn--small">See Trips</a> : null}
           <button type="button" className="btn btn--text" onClick={share}>{shared || 'Share'}</button>
         </>}
@@ -106,8 +104,8 @@ export default function HostProfile() {
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
             <p className="phero-verified small"><span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>{from && <> From {from}.</>}{h.languages?.length > 0 && <> Speaks {h.languages.join(', ')}.</>}</p>
-            <div className="profile-about"><h2 className="psec" style={{marginTop:0}}>About</h2>{h.bio && <p className="lead" style={{ margin: 0 }}>{h.bio}</p>}{(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label).filter(Boolean); return cats.length ? <div className="chips" style={{marginTop:'.7rem'}}>{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div> : null; })()}{h.formats?.length > 0 && <div className="chips" style={{marginTop:'.5rem'}}>{h.formats.map((f) => <span key={f} className="chip chip--solid">{f}</span>)}</div>}</div>
-            {(albums.data || []).length > 0 ? <AlbumsView albums={albums.data} /> : <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />}
+            <div className="profile-about"><h2 className="psec" style={{marginTop:0}}>About</h2>{h.bio && <><p className={aboutOpen?'lead':'lead about-snapshot'} style={{ margin: 0 }}>{h.bio}</p>{h.bio.length>140 && <button type="button" className="btn btn--text" onClick={()=>setAboutOpen(!aboutOpen)}>{aboutOpen?'Show less':'Read more'}</button>}</>}{(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label).filter(Boolean); return cats.length ? <div className="chips" style={{marginTop:'.7rem'}}>{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div> : null; })()}{h.formats?.length > 0 && <div className="chips" style={{marginTop:'.5rem'}}>{h.formats.map((f) => <span key={f} className="chip chip--solid">{f}</span>)}</div>}</div>
+            {(() => { const seed = /charles/i.test(h.name) ? [{ id:'charles-videos', owner_id:h.user_id, title:'My videos', photos:[{url:'/profile-videos/charles-1.mp4',caption:'Charles out and about'},{url:'/profile-videos/charles-2.mp4',caption:'Charles on ZaNiheza'},{url:'/profile-videos/charles-3.mp4',caption:'Charles on ZaNiheza'},{url:'/profile-videos/charles-4.mp4',caption:'Charles on ZaNiheza'}] }] : []; const all=[...seed,...(albums.data||[])]; return all.length ? <AlbumsView albums={all} /> : <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />; })()}
             
             {upcoming.length > 0 && (
               <div id="trips" style={{ scrollMarginTop: 90 }}>
@@ -138,9 +136,12 @@ export default function HostProfile() {
                 {evs.length > 3 && !allEvents && <button type="button" className="btn btn--text" onClick={() => setAllEvents(true)}>See all {evs.length} events</button>}
               </div>
             )}
-            {(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label).filter(Boolean); return cats.length ? <div><h2 className="psec">Vibe</h2><div className="chips">{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div></div> : null; })()}
-            {h.three_places?.length > 0 && (<div><h2 className="psec">My town in 3 places</h2><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></div>)}
-            {self.data && (self.data.towns?.length > 0) && (<div><h2 className="psec">Also travels</h2><p className="muted" style={{ margin: '0 0 .5rem' }}>{first} explores too. Wants to see:</p><div className="chips">{self.data.towns.map((t) => <span key={t} className="chip chip--solid">{t}</span>)}</div></div>)}
+            <div className="info-accordion">
+              {(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)?.label).filter(Boolean); return cats.length ? <details><summary>Vibe</summary><div className="chips">{cats.map((c) => <span key={c} className="chip">{c}</span>)}</div></details> : null; })()}
+              {h.three_places?.length > 0 && <details><summary>My town in 3 places</summary><ol className="places">{h.three_places.map((p) => <li key={p}>{p}</li>)}</ol></details>}
+              {self.data?.towns?.length > 0 && <details><summary>Also travels</summary><div className="chips">{self.data.towns.map((t) => <span key={t} className="chip chip--solid">{t}</span>)}</div></details>}
+              {h.availability && <details><summary>Availability</summary><p style={{margin:0}}>{h.availability}</p></details>}
+            </div>
                         {list.length > 0 && (
             <div className="card stack">
               <h2 className="psec" style={{ margin: 0 }}>Reviews</h2>
@@ -150,12 +151,6 @@ export default function HostProfile() {
           </div>
           <aside className="stack">
             {liveRates && <BookMeCard host={h} rates={liveRates} />}
-            {h.availability && <div className="card"><h2 style={{ fontSize: '1.2rem' }}>Availability</h2><p style={{ margin: 0 }}>{h.availability}</p></div>}
-                        <div className="wa-box">
-              <h3>Share {first}’s page</h3>
-              <p style={{ margin: 0, overflowWrap: 'anywhere' }}>{url.replace(/^https?:\/\//, '')}</p>
-              <button type="button" className="btn btn--amber" onClick={share}>{shared || 'Share this page'}</button>
-            </div>
             <Link to="/hosts" className="crumb">← All hosts</Link>
           </aside>
         </div>

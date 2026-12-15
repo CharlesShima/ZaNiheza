@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import FollowButton from './FollowButton';
 import { avatarSrc } from '../lib/avatars';
 import { CATEGORIES } from '../lib/categories';
 import { initials } from '../lib/format';
@@ -14,6 +13,7 @@ import { initials } from '../lib/format';
 // illustrated avatar, then initials) before rendering, so good pictures
 // always lead.
 function PersonPhoto({ p, className }) {
+  if (p.video) return <video className={className} src={p.video} muted loop autoPlay playsInline preload="metadata" />;
   if (p.photo) return <img className={className} src={p.photo} alt="" loading="lazy" />;
   if (p.illustration) return <img className={`${className} ${className}--illustration`} src={avatarSrc(p.illustration)} alt="Illustrated avatar — not a photo" loading="lazy" />;
   return <span className={`${className} ${className}--empty`} aria-hidden="true">{initials(p.name)}</span>;
@@ -63,14 +63,6 @@ export default function PeopleGrid({ people }) {
             <div className="person-photo-card__body">
               <span className="person-photo-card__place">{current.place}</span>
               <VibeChips cats={current.cats} max={2} />
-              {current.extra && <span className="person-photo-card__extra">{current.extra}</span>}
-              <div className="person-photo-card__actions">
-                <span style={{display:'flex',gap:'.5rem',alignItems:'center',flexWrap:'wrap'}}><FollowButton userId={current.userId} /><Link className="btn btn--amber btn--small" to={current.href}>View full profile</Link></span>
-                <span className="person-photo-card__arrows">
-                  <button type="button" aria-label="Previous people" onClick={() => go(-1)}>&larr;</button>
-                  <button type="button" aria-label="Next people" onClick={() => go(1)}>&rarr;</button>
-                </span>
-              </div>
             </div>
           </article>
         </div>

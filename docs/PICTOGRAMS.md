@@ -27,3 +27,5 @@ Charles loves this style (15 Dec 2026). Maintain it as we grow.
 - No map on profile. Map lives in Link Up.
 - No cold Message button. Messaging tied to roles.
 - Gallery clean pictures only. Edit/delete/share inside full view.
+
+- PictoHeart, PictoComment, PictoSave: full-view interaction bar (15 Dec 2026)

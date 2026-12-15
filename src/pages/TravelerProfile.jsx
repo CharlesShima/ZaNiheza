@@ -34,7 +34,7 @@ export default function TravelerProfile() {
   // Hosts keep one page: their host page
   if (m.is_host && m.host_slug) return <Navigate to={`/hosts/${m.host_slug}`} replace />;
 
-  const from = [m.home_city, m.country].filter(Boolean).join(', ');
+  const from = [m.home_city, m.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i && !(i>0 && a[0].includes(v))).join(', ');
   const dates = m.rwanda_from ? `${formatDate(m.rwanda_from, { day: 'numeric', month: 'short' })}${m.rwanda_to ? ` – ${formatDate(m.rwanda_to, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` : '';
   const cats = categoriesOf(m).map((c) => CATEGORIES.find((x) => x.key === c)?.label);
   const c = counts.data || { followers: 0, following: 0 };
@@ -82,8 +82,10 @@ export default function TravelerProfile() {
                 ) : <p className="small muted">Nothing saved yet.</p>}
               </div>
             )}
-            {cats.length > 0 && <div><h2 style={{ fontSize: '1.5rem' }}>Loves</h2><div className="chips">{cats.map((x) => <span key={x} className="chip">{x}</span>)}</div></div>}
-            {m.towns?.length > 0 && <div><h2 style={{ fontSize: '1.5rem' }}>Wants to see</h2><div className="chips">{m.towns.map((x) => <span key={x} className="chip chip--solid">{x}</span>)}</div></div>}
+            <div className="info-accordion">
+              {cats.length > 0 && <details><summary>Vibe</summary><div className="chips">{cats.map((x) => <span key={x} className="chip">{x}</span>)}</div></details>}
+              {m.towns?.length > 0 && <details><summary>Also travels</summary><div className="chips">{m.towns.map((x) => <span key={x} className="chip chip--solid">{x}</span>)}</div></details>}
+            </div>
             {going.data?.length > 0 && (
               <div>
                 <h2 style={{ fontSize: '1.5rem' }}>Going on</h2>
