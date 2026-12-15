@@ -45,6 +45,8 @@ export function AlbumsEditor() {
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const [newTitle, setNewTitle] = useState('');
+  const [view, setView] = useState(null); // {albumId,index}
+  const [editing, setEditing] = useState(false);
   const load = () => getAlbums(user.id).then(setAlbums).catch(() => setAlbums([]));
   useEffect(() => { load(); }, [user.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -102,7 +104,7 @@ export function AlbumsEditor() {
   return (
     <section className="card stack albums-edit">
       <h2 style={{ fontSize: '1.4rem', margin: 0 }}>Photo albums</h2>
-      <p className="small muted" style={{ margin: 0 }}>Make an album for each story, like “My trip to Rwanda”. Up to {MAX_PHOTOS} photos each, with a caption if you like. Tap ★ to choose the photo on your People card. Only your own real photos, please.</p>
+      <p className="small muted" style={{ margin: 0 }}>Make an album for each story, like “My trip to Rwanda”. Up to {MAX_PHOTOS} photos each, with a caption if you like. Tap a photo to view it full screen. Edit from there. Only your own real photos, please.</p>
       {albums.map((a) => (
         <div key={a.id} className="albums-edit__album">
           <div className="albums-edit__head">
@@ -111,12 +113,10 @@ export function AlbumsEditor() {
           </div>
           <div className="albums-edit__grid">
             {a.photos.map((p, i) => (
-              <figure key={p.url} className={featured === p.url ? 'is-featured' : ''}>
-                <img src={p.url} alt="" />
-                <button type="button" className="gallery-edit__star" aria-pressed={featured === p.url} aria-label="Use on my People card" onClick={() => star(p.url)}>★</button>
-                <button type="button" className="gallery-edit__x" aria-label="Remove photo" onClick={() => persist(a, { photos: a.photos.filter((_, k) => k !== i) })}>×</button>
-                <input aria-label={`Caption for photo ${i + 1}`} value={p.caption || ''} maxLength={80} placeholder="Caption (optional)" onChange={(e) => setCaption(a, i, e.target.value)} onBlur={() => persist(a, { photos: a.photos })} />
-              </figure>
+              <button key={p.url} type="button" className={`album__photo ${featured === p.url ? 'is-featured' : ''}`} onClick={() => { setView({ albumId: a.id, index: i }); setEditing(false); }} aria-label={`View photo ${i + 1}`}>
+                <img src={p.url} alt={p.caption || ''} loading="lazy" />
+                {featured === p.url && <span>Main photo</span>}
+              </button>
             ))}
             {a.photos.length < MAX_PHOTOS && (
               <label className="gallery-edit__add">
@@ -139,6 +139,21 @@ export function AlbumsEditor() {
           <button className="btn btn--outline btn--small" disabled={!newTitle.trim()}>+ New album</button>
         </form>
       )}
+      {view && (() => { const a = albums.find((x) => x.id === view.albumId); if (!a || !a.photos[view.index]) return null; const p = a.photos[view.index]; const go = (d) => setView({ albumId: a.id, index: (view.index + d + a.photos.length) % a.photos.length }); return (
+        <div className="photo-full" role="dialog" aria-label="Photo full view">
+          <button type="button" className="photo-full__close" aria-label="Close" onClick={() => setView(null)}>×</button>
+          <img src={p.url} alt={p.caption || ''} />
+          {a.photos.length > 1 && <><button type="button" className="photo-full__nav photo-full__nav--prev" aria-label="Previous photo" onClick={() => go(-1)}>‹</button><button type="button" className="photo-full__nav photo-full__nav--next" aria-label="Next photo" onClick={() => go(1)}>›</button></>}
+          <div className="photo-full__bar">
+            <span>{view.index + 1} / {a.photos.length}</span>
+            <button type="button" className="photo-full__edit" onClick={() => setEditing(!editing)}>✎ Edit photo</button>
+          </div>
+          {editing && <div className="photo-full__actions">
+            <button type="button" className="btn btn--amber btn--small" onClick={() => star(p.url)}>{featured === p.url ? '★ Main photo' : 'Make main photo'}</button>
+            <input aria-label="Caption" value={p.caption || ''} maxLength={80} placeholder="Caption (optional)" onChange={(e) => setCaption(a, view.index, e.target.value)} onBlur={() => persist(a, { photos: a.photos })} />
+            <ConfirmButton question="Delete this photo?" yes="Delete photo" no="Keep it" onConfirm={async () => { await persist(a, { photos: a.photos.filter((_, k) => k !== view.index) }); setView(null); }}>Delete photo</ConfirmButton>
+          </div>}
+        </div> ); })()}
       {msg && <p className="form-error" role="alert">{msg}</p>}
     </section>
   );
