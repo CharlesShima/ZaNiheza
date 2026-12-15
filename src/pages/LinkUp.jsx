@@ -61,17 +61,70 @@ export default function LinkUp() {
   useEffect(() => { localStorage.setItem('zn-linkup-going', JSON.stringify(going)); }, [going]);
   useEffect(() => { localStorage.setItem('zn-linkup-history', JSON.stringify(history)); }, [history]);
   function switchCity(next) { setSelected(null); setMsg(''); setCity(next); }
+  // City default order: a shared venue link or a city the member typed
+  // themselves (remembered manual override) always wins. Otherwise free
+  // browser geolocation + Photon reverse gives just the city name (exact
+  // coordinates are never stored or shared, and the map centers on the
+  // city, not the person). If location is denied or unavailable, fall
+  // back to the profile home city, then the City or town box as-is.
+  const manualCityRef = useRef(Boolean(sharedCity) || localStorage.getItem('zn-linkup-city-manual') === '1');
+  const geoSucceededRef = useRef(false);
+  const profileFallbackRef = useRef(false);
+  const [geoSettled, setGeoSettled] = useState(() => manualCityRef.current);
+  function applyCity(name, lat, lng) {
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      setCenters((prev) => { const next = { ...prev, [name]: [lat, lng] }; localStorage.setItem('zn-linkup-centers', JSON.stringify(next)); return next; });
+    }
+    setCityInput(name); switchCity(name);
+  }
+  async function lookupCityCenter(name, countryCode, country) {
+    const q = country ? `${name}, ${country}` : name;
+    const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&layer=city`);
+    const j = await r.json(); const features = j.features || [];
+    const f = features.find((x) => norm(x.properties.name) === norm(name) && (!countryCode || x.properties.countrycode === countryCode))
+      || features.find((x) => countryCode && x.properties.countrycode === countryCode) || features[0];
+    if (!f) return null;
+    const [lng, lat] = f.geometry.coordinates;
+    return { name: f.properties.name || name, lat, lng };
+  }
   async function chooseAnyCity() {
     const q = cityInput.trim(); if (!q) return;
+    manualCityRef.current = true;
     try {
-      const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1&layer=city`);
-      const j = await r.json(); const f = j.features?.[0];
-      if (!f) { setMsg(`Could not find ${q}. Try another spelling.`); return; }
-      const name = f.properties.name || q; const [lng, lat] = f.geometry.coordinates;
-      const next = { ...centers, [name]: [lat, lng] }; setCenters(next); localStorage.setItem('zn-linkup-centers', JSON.stringify(next));
-      setCityInput(name); switchCity(name);
+      const found = await lookupCityCenter(q);
+      if (!found) { setMsg(`Could not find ${q}. Try another spelling.`); return; }
+      localStorage.setItem('zn-linkup-city-manual', '1');
+      applyCity(found.name, found.lat, found.lng);
     } catch { setMsg('City search is offline right now. Try again.'); }
   }
+  useEffect(() => {
+    if (manualCityRef.current) return undefined;
+    let cancelled = false;
+    const fallback = () => { if (!cancelled) setGeoSettled(true); };
+    if (!navigator.geolocation) { fallback(); return undefined; }
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        const r = await fetch(`https://photon.komoot.io/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&limit=1`);
+        const j = await r.json(); const p = j.features?.[0]?.properties || {};
+        const name = p.city || p.locality || p.name;
+        if (!name) throw new Error('no city');
+        const found = await lookupCityCenter(name, p.countrycode, p.country);
+        if (cancelled || manualCityRef.current) return;
+        geoSucceededRef.current = true; setGeoSettled(true);
+        if (found) applyCity(found.name, found.lat, found.lng); else applyCity(name);
+        setMsg(`Showing ${found?.name || name}`);
+      } catch { fallback(); }
+    }, fallback, { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 });
+    return () => { cancelled = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!geoSettled || geoSucceededRef.current || manualCityRef.current || profileFallbackRef.current) return;
+    const home = profile?.home_city?.trim(); if (!home) return;
+    profileFallbackRef.current = true;
+    lookupCityCenter(home, null, profile?.country)
+      .then((found) => { if (manualCityRef.current) return; if (found) applyCity(found.name, found.lat, found.lng); else applyCity(home); })
+      .catch(() => { if (!manualCityRef.current) applyCity(home); });
+  }, [profile, geoSettled]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { localStorage.setItem('zn-linkup-view', view); }, [view]);
   useEffect(() => { if (profile?.avatar_name) setAvatarName(profile.avatar_name); if (profile?.avatar_key) setAvatarKey(profile.avatar_key); }, [profile]);
 
@@ -169,7 +222,10 @@ export default function LinkUp() {
         if (!pts.length) { map.setView((centers[city] || CENTERS.Lagos), 12); return; }
         const bounds = window.L.latLngBounds(pts);
         if (bounds.getNorthEast().equals(bounds.getSouthWest())) { map.setView(pts[0], Math.min(16, Math.max(map.getZoom() + 2, 14))); return; }
-        map.fitBounds(bounds, { padding: [56, 56], maxZoom });
+        // Generous padding: pin bubbles are 128px wide with the venue
+        // label underneath, so edge pins need room or labels clip off
+        // the side / under the bottom navigation after a cluster tap.
+        map.fitBounds(bounds, { paddingTopLeft: [84, 72], paddingBottomRight: [84, 116], maxZoom });
       }
       map.invalidateSize();
       frameVenues(cityVenues, 13);
