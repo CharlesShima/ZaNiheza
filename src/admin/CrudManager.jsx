@@ -16,7 +16,7 @@ export default function CrudManager({ config }) {
   const [q, setQ] = useState('');
   // Shown on the page (browser pop-ups get blocked, which made Save look like it did nothing)
   const [saveError, setSaveError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(''); const [sort,setSort]=useState({key:'',dir:1});
 
   const blank = useMemo(() => Object.fromEntries(fields.map((f) => [f.key, emptyFor(f)])), [fields]);
 
@@ -62,7 +62,7 @@ export default function CrudManager({ config }) {
     await load();
   }
 
-  const shown = rows.filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+  const shown = rows.filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>{if(!sort.key)return 0;const c=columns.find(x=>x.key===sort.key);const va=c?.sortValue?c.sortValue(a):a[sort.key];const vb=c?.sortValue?c.sortValue(b):b[sort.key];return String(va??'').localeCompare(String(vb??''),undefined,{numeric:true})*sort.dir;});
   const cell = (row, c) => (c.render ? c.render(row) : String(row[c.key] ?? ''));
 
   if (editing) {
@@ -121,7 +121,7 @@ export default function CrudManager({ config }) {
       ) : (
         <div className="table-wrap">
           <table className="data-table">
-            <thead><tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}<th><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr>{columns.map((c) => <th key={c.key}><button type="button" onClick={()=>setSort(x=>({key:c.key,dir:x.key===c.key?-x.dir:1}))}>{c.label} {sort.key===c.key?(sort.dir>0?'▲':'▼'):'↕'}</button></th>)}<th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r[idKey]}>

@@ -1,0 +1,1 @@
+export function fakeScore({email='',photo,about,activity=0}={}){let s=0;const local=email.split('@')[0]||'';if((local.match(/\./g)||[]).length>=3)s+=35;if(/\d{4,}/.test(local))s+=15;if(!photo)s+=20;if(!about)s+=20;if(!activity)s+=10;return {score:s,quarantine:s>=70,liveInPeople:s<70&&!!photo&&!!about};}

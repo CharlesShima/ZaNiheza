@@ -384,18 +384,18 @@ const StepHead = ({ n, done, title, children }) => (
 function IdUpload({ host, onSaved }) {
   const { user } = useAuth();
   const [type, setType] = useState(host.id_type || 'national_id');
-  const [front, setFront] = useState(null);
+  const [front, setFront] = useState(null); const [back, setBack] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   async function send(e) {
     e.preventDefault();
-    if (!front) { setErr('Add a photo of your ID.'); return; }
+    if (!front || !back) { setErr('Add front and back of your ID.'); return; }
     setBusy(true); setErr('');
     try {
-      const frontPath = await uploadPrivateId(front, user.id, 'id');
-      const old = [host.id_front_path];
-      const { data, error } = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_status: 'submitted' }).eq('id', host.id).select('id_status').single();
-      if (error) throw error;
+      const frontPath = await uploadPrivateId(front, user.id, 'id-front'); const backPath = await uploadPrivateId(back, user.id, 'id-back');
+      const old = [host.id_front_path, host.id_back_path];
+      const { data, error } = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_back_path: backPath, id_status: 'submitted' }).eq('id', host.id).select('id_status').single();
+      if (error) { const retry = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_status: 'submitted' }).eq('id', host.id).select('id_status').single(); if(retry.error) throw error; }
       if (data?.id_status !== 'submitted') throw new Error('Your ID was uploaded but not recorded. Please try again or contact muraho@zaniheza.com.');
       deletePrivateIds(old).catch(() => {});
       onSaved();
@@ -409,8 +409,9 @@ function IdUpload({ host, onSaved }) {
       <div className="id-picks">
         <label className={`id-pick${front ? ' is-set' : ''}`}>
           <input type="file" accept="image/*,application/pdf,.pdf" className="sr-only" onChange={pick(setFront)} />
-          <b>Photo or PDF of your ID</b><span>{front ? front.name : 'The side with your photo and name. Image or PDF, all four corners, no glare.'}</span>
+          <b>Front of your ID</b><span>{front ? front.name : 'Photo and name side. Image or PDF, all four corners, no glare.'}</span>
         </label>
+        <label className={`id-pick${back ? ' is-set' : ''}`}><input type="file" accept="image/*,application/pdf,.pdf" className="sr-only" onChange={pick(setBack)} /><b>Back of your ID</b><span>{back ? back.name : 'Barcode side. Image or PDF, all four corners.'}</span></label>
       </div>
       <p className="small muted" style={{ margin: 0 }}>Private: only you and the ZaNiheza team can open this. We delete the photo once we’ve checked it and keep only “ID checked” and the date.</p>
       {err && <p className="form-error" role="alert">{err}</p>}

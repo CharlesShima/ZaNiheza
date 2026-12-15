@@ -95,9 +95,9 @@ export const CONFIGS = {
     columns: [
       { key: 'name', label: 'Host', render: (r) => (r.possible_duplicate_of && r.status !== 'rejected' ? `${r.name} ⚠ possible duplicate` : r.name) },
       { key: 'email', label: 'Email' },
-      { key: 'place', label: 'Hosts in', render: (r) => hostPlace(r) },
+      { key: 'place', label: 'Hosts in', sortValue:(r)=>hostPlace(r), render: (r) => hostPlace(r) },
       { key: 'district', label: 'District' },
-      { key: 'vetting', label: 'Verification', render: (r) => `${VETTING_STEPS.filter(([k]) => r[k]).length} of ${VETTING_STEPS.length}${r.id_status === 'submitted' ? ' · ID waiting' : r.id_status === 'rejected' ? ' · ID sent back' : ''}` },
+      { key: 'vetting', label: 'Verification', sortValue:(r)=>VETTING_STEPS.filter(([k])=>r[k]).length, render: (r) => `${VETTING_STEPS.filter(([k]) => r[k]).length} of ${VETTING_STEPS.length}${r.id_status === 'submitted' ? ' · ID waiting' : r.id_status === 'rejected' ? ' · ID sent back' : ''}` },
       { key: 'status', label: 'Status' },
       { key: 'slug', label: 'Page', render: (r) => (r.slug ? `/hosts/${r.slug}` : '') },
     ],

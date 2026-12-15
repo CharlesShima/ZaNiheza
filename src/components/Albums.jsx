@@ -83,7 +83,7 @@ export function AlbumsView({ albums = [], ownerId = null }) {
           {upMsg && <p className="form-error" role="alert" style={{ margin: 0 }}>{upMsg}</p>}
           <div style={{ display: 'flex', gap: '.6rem' }}>
             <button type="button" className="btn btn--outline btn--small" onClick={() => setSheetType(null)}>Back</button>
-            <button type="button" className="btn btn--amber btn--small" disabled={upBusy || !upFiles.length} onClick={saveUpload}>{upBusy ? 'Saving…' : 'Add to my profile'}</button>
+            <p className="small muted">Music coming soon. Your video sound stays yours for now.</p><button type="button" className="btn btn--amber btn--small" disabled={upBusy || !upFiles.length} onClick={saveUpload}>{upBusy ? 'Saving…' : 'Add to my profile'}</button>
           </div>
         </div>}
       </div>}

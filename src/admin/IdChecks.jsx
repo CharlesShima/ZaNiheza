@@ -12,13 +12,13 @@ function Photos({ host }) {
   const [urls, setUrls] = useState([]);
   const [err, setErr] = useState('');
   useEffect(() => {
-    Promise.all([host.id_front_path, host.id_selfie_path].filter(Boolean).map(privateIdUrl))
+    Promise.all([host.id_front_path, host.id_back_path, host.id_selfie_path].filter(Boolean).map(privateIdUrl))
       .then(setUrls).catch((e) => setErr(e.message));
-  }, [host.id_front_path, host.id_selfie_path]);
+  }, [host.id_front_path, host.id_back_path, host.id_selfie_path]);
   if (err) return <p className="danger">Couldn’t open the photos: {err}</p>;
   return (
     <div className="idc-photos">
-      {urls.map((u, i) => { const path = i === 0 ? host.id_front_path : host.id_selfie_path; const pdf = /\.pdf$/i.test(path || ''); return <a key={u} href={u} target="_blank" rel="noreferrer">{pdf ? <iframe src={u} title="ID PDF" style={{ width: '100%', height: 420, border: 0 }} /> : <img src={u} alt={i === 0 ? 'ID' : 'Selfie with ID'} />}<span>{i === 0 ? typeName(host.id_type) : 'Selfie holding the ID'}{pdf ? ' (PDF, tap to open)' : ''}</span></a>; })}
+      {urls.map((u, i) => { const path = [host.id_front_path,host.id_back_path,host.id_selfie_path].filter(Boolean)[i]; const pdf = /\.pdf$/i.test(path || ''); return <a key={u} href={u} target="_blank" rel="noreferrer">{pdf ? <iframe src={u} title="ID PDF" style={{ width: '100%', height: 420, border: 0 }} /> : <img src={u} alt={i === 0 ? 'ID' : 'Selfie with ID'} />}<span>{path===host.id_front_path ? typeName(host.id_type)+' front' : path===host.id_back_path ? typeName(host.id_type)+' back' : 'Selfie holding the ID'}{pdf ? ' (PDF, tap to open)' : ''}</span></a>; })}
     </div>
   );
 }
@@ -32,8 +32,8 @@ function Check({ host, onDone }) {
     setBusy(true); setMsg('');
     try {
       // The decision is kept (who, when); the photos are deleted, as we promise hosts
-      await run(supabase.from('hosts').update({ id_status: status, id_note: status === 'rejected' ? reason : null, id_front_path: null, id_selfie_path: null }).eq('id', host.id).select('id'));
-      await deletePrivateIds([host.id_front_path, host.id_selfie_path]).catch(() => {});
+      try{await run(supabase.from('hosts').update({ id_status: status, id_note: status === 'rejected' ? reason : null, id_front_path: null, id_back_path: null, id_selfie_path: null }).eq('id', host.id).select('id'));}catch{await run(supabase.from('hosts').update({ id_status: status, id_note: status === 'rejected' ? reason : null, id_front_path: null, id_selfie_path: null }).eq('id', host.id).select('id'));}
+      await deletePrivateIds([host.id_front_path, host.id_back_path, host.id_selfie_path]).catch(() => {});
       onDone();
     } catch (e) { setMsg(e.message); setBusy(false); }
   }
@@ -52,7 +52,7 @@ function Check({ host, onDone }) {
       <div className="idc-actions">
         <button type="button" className="btn btn--navy" disabled={busy} onClick={() => decide('approved')}>ID is fine: approve</button>
         <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason">{REASONS.map((r) => <option key={r}>{r}</option>)}</select>
-        <button type="button" className="btn btn--ghost danger" disabled={busy} onClick={() => decide('rejected')}>Ask them to send it again</button>
+        <button type="button" className="btn btn--ghost danger" disabled={busy} onClick={() => decide('rejected')}>Ask them to send it again</button><button type="button" className="btn btn--ghost danger" disabled={busy} onClick={() => { if(window.confirm('Delete this ID file only? Admin only.')) decide('none'); }}>Delete ID</button>
       </div>
       {!(host.vet_profile && host.vet_liveness && host.vet_safety) && <p className="help" style={{ margin: 0 }}>Approving the ID now is fine: they become verified automatically as soon as their profile, live check and pledge are done.</p>}
       {msg && <p className="danger">{msg}</p>}
@@ -65,8 +65,8 @@ export default function IdChecks() {
   const [rows, setRows] = useState(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    run(supabase.from('hosts').select('id, name, photo_url, town, district, area, id_type, id_front_path, id_selfie_path, id_submitted_at, vet_profile, vet_liveness, vet_safety')
-      .eq('id_status', 'submitted').order('id_submitted_at')).then(setRows).catch(() => setRows([]));
+    run(supabase.from('hosts').select('id, name, photo_url, town, district, area, id_type, id_front_path, id_back_path, id_selfie_path, id_submitted_at, vet_profile, vet_liveness, vet_safety')
+      .eq('id_status', 'submitted').order('id_submitted_at')).then(setRows).catch(() => run(supabase.from('hosts').select('id, name, photo_url, town, district, area, id_type, id_front_path, id_selfie_path, id_submitted_at, vet_profile, vet_liveness, vet_safety').eq('id_status','submitted').order('id_submitted_at')).then(setRows).catch(()=>setRows([])));
   }, [tick]);
   return (
     <>
