@@ -62,7 +62,6 @@ export default function PeopleGrid({ people }) {
             </Link>
             <button type="button" className="people-arrow people-arrow--prev" aria-label="Previous person" onClick={() => go(-1)}>‹</button><button type="button" className="people-arrow people-arrow--next" aria-label="Next person" onClick={() => go(1)}>›</button>
             <div className="person-photo-card__body">
-              <span className="person-photo-card__place">{current.place}</span>
               <VibeChips cats={current.cats} max={2} />
             </div>
           </article>

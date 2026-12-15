@@ -94,12 +94,8 @@ export default function Community() {
     const topTowns = Object.entries(towns).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t);
     const cats = [...CATEGORIES].sort((a, b) => (myCats.includes(b.key) ? 1 : 0) - (myCats.includes(a.key) ? 1 : 0));
     const list = [
-      { key: 'all', label: 'Everyone', icon: <IconUsers />, test: () => true },
-      { key: 'hosts', label: 'Hosts', icon: <IconHome />, test: (p) => p.role === 'host' },
-      { key: 'travelers', label: 'Travelers', icon: <IconPlane />, test: (p) => p.role === 'traveler' || p.alsoTravels },
-      { key: 'now', label: 'In Rwanda now', icon: <IconPin />, test: (p) => p.now },
+      { key: 'all', label: 'All vibes', icon: <IconUsers />, test: () => true },
       ...cats.map((c) => ({ key: c.key, label: c.label, icon: CAT_ICONS[c.key], accent: c.accent, accentInk: c.accentInk, mine: myCats.includes(c.key), test: (p) => p.cats.includes(c.key) })),
-      ...topTowns.map((t) => ({ key: `town:${t}`, label: t, icon: <span className="bubble-town">{t.slice(0, 3).toUpperCase()}</span>, test: (p) => p.towns.includes(t) })),
     ];
     return list.filter((b) => b.key === 'all' || people.some(b.test));
   }, [people, myCats]);
