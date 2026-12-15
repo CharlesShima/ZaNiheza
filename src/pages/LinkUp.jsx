@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
-import AvatarSetup from '../components/AvatarSetup';
+import { LINKUP_AVATARS } from '../components/AvatarSetup';
 import SinglePlaceField from '../components/SinglePlaceField';
 
 const SEED = [
@@ -20,12 +20,23 @@ const POS = Object.fromEntries(SEED.map((v) => [v.slug, v]));
 
 
 const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08], Accra: [5.6, -0.19], Nairobi: [-1.29, 36.82] };
+const AVATAR_SRC = Object.fromEntries(LINKUP_AVATARS.map(([k, , src]) => [k, src]));
+const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function Faces({ people = [], max = 3 }) {
+  const shown = people.slice(0, max); const extra = Math.max(0, people.length - shown.length);
+  if (!people.length) return null;
+  return <span className="linkup-faces" aria-label={`${people.length} checked in`}>{shown.map((person) => (
+    <img key={person.id} className={person.isOwn ? 'is-own' : ''} src={AVATAR_SRC[person.avatar_key] || AVATAR_SRC['nightlife-woman']} alt={person.isOwn ? 'You' : (person.avatar_name || 'Member')} title={person.isOwn ? 'You' : (person.avatar_name || 'Member')} />
+  ))}{extra > 0 && <b>+{extra}</b>}</span>;
+}
 export default function LinkUp() {
   const { user, profile } = useAuth();
   const [city, setCity] = useState(() => localStorage.getItem('zn-linkup-city') || 'Lagos');
   const [view, setView] = useState(() => localStorage.getItem('zn-linkup-view') || 'map');
   const [venues, setVenues] = useState(SEED);
   const [counts, setCounts] = useState({});
+  const [peopleByVenue, setPeopleByVenue] = useState({});
   const [dbReady, setDbReady] = useState(false);
   const [selected, setSelected] = useState(null);
   const [optIn, setOptIn] = useState(() => localStorage.getItem('zn-linkup-optin') === '1');
@@ -33,6 +44,7 @@ export default function LinkUp() {
   const [avatarKey, setAvatarKey] = useState(() => localStorage.getItem('zn-avatar-key') || 'nightlife-woman');
   const [msg, setMsg] = useState(''); const [setupOpen, setSetupOpen] = useState(false);
   const [newVenue, setNewVenue] = useState('');
+  const [venuePick, setVenuePick] = useState(null);
 
   useEffect(() => { localStorage.setItem('zn-linkup-city', city); }, [city]);
   useEffect(() => { localStorage.setItem('zn-linkup-view', view); }, [view]);
@@ -44,13 +56,27 @@ export default function LinkUp() {
     if (error || !data?.length) { setDbReady(false); return; }
     setDbReady(true);
     setVenues(data.map((v, i) => ({ ...v, x: POS[v.slug]?.x || 18 + ((i * 17) % 64), y: POS[v.slug]?.y || 26 + ((i * 13) % 52), color: POS[v.slug]?.color || '#032F60' })));
-    const { data: checks } = await supabase.from('linkup_checkins').select('venue_id').gt('expires_at', new Date().toISOString());
+    const { data: checks } = await supabase.from('linkup_checkins').select('venue_id,user_id').gt('expires_at', new Date().toISOString());
     const c = {}; (checks || []).forEach((x) => { c[x.venue_id] = (c[x.venue_id] || 0) + 1; }); setCounts(c);
+    const ids = [...new Set((checks || []).map((x) => x.user_id))];
+    let profilesById = {};
+    if (ids.length) {
+      const { data: people } = await supabase.from('profiles').select('id,avatar_name,avatar_key').in('id', ids);
+      profilesById = Object.fromEntries((people || []).map((x) => [x.id, x]));
+    }
+    const grouped = {};
+    (checks || []).forEach((x) => {
+      const isOwn = x.user_id === user.id;
+      const person = { id: x.user_id, isOwn, avatar_name: isOwn ? (profile?.avatar_name || localStorage.getItem('zn-avatar-name') || 'You') : profilesById[x.user_id]?.avatar_name, avatar_key: isOwn ? (profile?.avatar_key || localStorage.getItem('zn-avatar-key') || 'nightlife-woman') : profilesById[x.user_id]?.avatar_key };
+      (grouped[x.venue_id] ||= []).push(person);
+    });
+    Object.values(grouped).forEach((list) => list.sort((a, b) => Number(b.isOwn) - Number(a.isOwn)));
+    setPeopleByVenue(grouped);
   }
   useEffect(() => { load(); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cityVenues = useMemo(() => venues.filter((v) => v.city === city)
-    .map((v) => ({ ...v, count: counts[v.id] || 0 })).sort((a, b) => b.count - a.count), [venues, city, counts]);
+    .map((v) => ({ ...v, count: counts[v.id] || 0, people: peopleByVenue[v.id] || [] })).sort((a, b) => b.count - a.count), [venues, city, counts, peopleByVenue]);
 
   const mapRef = useRef(null); const leafletRef = useRef(null);
   useEffect(() => {
@@ -66,17 +92,45 @@ export default function LinkUp() {
       const map = window.L.map(mapRef.current, { scrollWheelZoom: false }).setView(CENTERS[city], 12);
       leafletRef.current = map;
       window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
-      cityVenues.forEach((v) => {
-        const lat = v.lat || CENTERS[city][0]; const lng = v.lng || CENTERS[city][1];
-        const icon = window.L.divIcon({ className: 'linkup-leaflet-icon', html: `<b style="background:${v.color}">${v.count || '◎'}</b><span>${v.name}</span>`, iconSize: [92, 72], iconAnchor: [46, 36] });
-        window.L.marker([lat, lng], { icon }).addTo(map).on('click', () => setSelected(v));
-      });
+      const layer = window.L.layerGroup().addTo(map);
+      const bubbleHtml = (v) => {
+        const shown = (v.people || []).slice(0, 3);
+        const extra = Math.max(0, (v.people || []).length - shown.length);
+        const faces = shown.map((person) => `<img class="${person.isOwn ? 'is-own' : ''}" src="${esc(AVATAR_SRC[person.avatar_key] || AVATAR_SRC['nightlife-woman'])}" alt="" title="${esc(person.isOwn ? 'You' : (person.avatar_name || 'Member'))}" />`).join('');
+        const own = shown.some((person) => person.isOwn) ? '<em>YOU</em>' : '';
+        return `<span class="linkup-bubble-pin" style="background:${esc(v.color)}">${faces || `<b>${v.count || '◎'}</b>`}${extra ? `<b class="linkup-bubble-more">+${extra}</b>` : ''}${own}</span><span>${esc(v.name)}</span>`;
+      };
+      const renderMarkers = () => {
+        layer.clearLayers();
+        // Pixel clustering: nearby venue bubbles collapse into one tappable
+        // cluster; tapping zooms in and they spread apart. No overlap pile-up.
+        const clusters = [];
+        cityVenues.forEach((v) => {
+          const lat = v.lat || CENTERS[city][0]; const lng = v.lng || CENTERS[city][1];
+          const pt = map.latLngToContainerPoint([lat, lng]);
+          const hit = clusters.find((c) => Math.hypot(c.pt.x - pt.x, c.pt.y - pt.y) < 78);
+          if (hit) hit.venues.push(v); else clusters.push({ pt, lat, lng, venues: [v] });
+        });
+        clusters.forEach((cluster) => {
+          if (cluster.venues.length === 1) {
+            const v = cluster.venues[0];
+            const icon = window.L.divIcon({ className: 'linkup-leaflet-icon', html: bubbleHtml(v), iconSize: [104, 78], iconAnchor: [52, 39] });
+            window.L.marker([cluster.lat, cluster.lng], { icon }).addTo(layer).on('click', () => setSelected(v));
+          } else {
+            const people = cluster.venues.reduce((n, v) => n + (v.count || 0), 0);
+            const icon = window.L.divIcon({ className: 'linkup-leaflet-icon linkup-cluster-icon', html: `<span class="linkup-bubble-pin linkup-cluster-pin"><b>${cluster.venues.length}</b></span><span>${cluster.venues.length} venues${people ? ` · ${people} here` : ''}</span>`, iconSize: [104, 78], iconAnchor: [52, 39] });
+            window.L.marker([cluster.lat, cluster.lng], { icon }).addTo(layer).on('click', () => map.setView([cluster.lat, cluster.lng], Math.min(17, map.getZoom() + 2)));
+          }
+        });
+      };
       const pts = cityVenues.map((v) => [v.lat || CENTERS[city][0], v.lng || CENTERS[city][1]]);
       if (pts.length) map.fitBounds(pts, { padding: [85, 85], maxZoom: 13 });
+      renderMarkers();
+      map.on('zoomend moveend', renderMarkers);
     }
     init().catch(() => {});
     return () => { cancelled = true; if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } };
-  }, [view, city, cityVenues.map((v) => `${v.id}:${v.lat || ''}:${v.lng || ''}`).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, city, cityVenues.map((v) => `${v.id}:${v.lat || ''}:${v.lng || ''}:${v.count}:${(v.people || []).map((x) => x.id).join(',')}`).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   function useMyCity() {
     if (!navigator.geolocation) { setMsg('Location is not available on this device. Choose your city.'); return; }
     navigator.geolocation.getCurrentPosition((pos) => {
@@ -92,13 +146,6 @@ export default function LinkUp() {
     if (user && dbReady) await supabase.from('linkup_settings').upsert({ user_id: user.id, opted_in: nextOptIn, auto_city_visible: nextOptIn, city, paused: !nextOptIn });
     setMsg(nextOptIn ? `You are open to Link Up in ${city}. City only until you check in.` : 'Link Up paused. You are invisible.');
   }
-  async function saveAvatar() {
-    localStorage.setItem('zn-avatar-name', avatarName.trim()); localStorage.setItem('zn-avatar-key', avatarKey);
-    if (user) {
-      const { error } = await supabase.from('profiles').update({ avatar_name: avatarName.trim() || null, avatar_key: avatarKey }).eq('id', user.id);
-      setMsg(error ? 'Avatar saved on this device. Database setup pending for sync.' : `Your avatar is ${avatarName.trim() || 'ready'}.`);
-    } else setMsg('Avatar saved on this device. Join free to sync it.');
-  }
   async function checkIn(venue) {
     if (!user) { setMsg('Join free or sign in first. Link Up is members only.'); return; }
     if (!optIn) { setMsg('Turn on I am open to Link Up first.'); return; }
@@ -109,13 +156,32 @@ export default function LinkUp() {
     setMsg(`Checked in at ${venue.name}. Your avatar joins the bubble tonight.`); load();
   }
   async function addVenue() {
-    const name = newVenue.trim(); if (!name) return;
+    const typed = newVenue.trim(); if (!typed) return;
     if (!user) { setMsg('Join free or sign in first.'); return; }
     if (!dbReady) { setMsg('Venue capture database setup is pending.'); return; }
+    const pick = venuePick;
+    const name = pick?.name || typed.split(',')[0].trim();
     const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${city.toLowerCase()}`;
-    const { error } = await supabase.from('linkup_venues').insert({ slug, name, city, area: city, category: 'Nightlife', source: 'traveler', created_by: user.id });
+    const duplicate = venues.find((v) => v.city === city && (v.slug === slug || norm(v.name) === norm(name)
+      || (pick && v.lat && v.lng && Math.hypot(v.lat - pick.lat, v.lng - pick.lng) < 0.0015)));
+    if (duplicate) {
+      setSelected({ ...duplicate, count: counts[duplicate.id] || 0, people: peopleByVenue[duplicate.id] || [] });
+      setMsg(`${duplicate.name} is already on the ${city} map. No duplicate added.`);
+      return;
+    }
+    const center = CENTERS[city];
+    const cityMatches = pick && (norm(pick.label).includes(norm(city)) || Math.hypot(pick.lat - center[0], pick.lng - center[1]) < 0.75);
+    const pending = !pick || !cityMatches;
+    const { error } = await supabase.from('linkup_venues').insert({
+      slug: pending ? `${slug}-pending-${Date.now().toString(36)}` : slug,
+      name, city: pick?.city || city, area: pick?.city || city, category: 'Nightlife',
+      lat: pick?.lat || null, lng: pick?.lng || null,
+      source: 'traveler', created_by: user.id, status: pending ? 'pending' : 'active',
+    });
     if (error) { setMsg(error.message); return; }
-    setNewVenue(''); setMsg(`${name} captured. Travelers just built the map.`); load();
+    setNewVenue(''); setVenuePick(null);
+    if (pending) setMsg(pick ? `${name} is outside ${city}, so it was sent to pending review. It is not live on the map.` : `${name} has no real place match, so it was sent to pending review. It is not live on the map.`);
+    else { setMsg(`${name} captured in ${city}. Travelers just built the map.`); load(); }
   }
 
   return (
@@ -133,21 +199,21 @@ export default function LinkUp() {
         {view === 'grid' && (
           <div className="linkup-grid">{cityVenues.map((v) => (
             <article key={v.id} className="card linkup-venue"><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
-              <h3>{v.name}</h3><p>{v.area}, {v.city}<br />{v.count ? `${v.count} members here now` : 'Be the first to check in'}</p><span className="tag">{v.category}</span>
+              <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} members here now` : 'Be the first to check in'}</p><span className="tag">{v.category}</span>
               <button type="button" className="btn btn--navy" onClick={() => setSelected(v)}>See who is inside</button></article>))}
           </div>
         )}
         {selected && <div className="card linkup-detail"><h2>{selected.name}</h2><p>{selected.area}, {selected.city} · {selected.category} · {counts[selected.id] || 0} checked in</p>
-          <p>Miniature avatars inside appear here after check-in. Group connection in a public venue.</p>
+          <Faces people={peopleByVenue[selected.id] || selected.people || []} max={12} /><p>{(peopleByVenue[selected.id] || []).length ? 'Checked in now. Group connection in a public venue.' : 'Miniature avatars inside appear here after check-in. Group connection in a public venue.'}</p>
           <button type="button" className="btn btn--amber" onClick={() => checkIn(selected)}>I am here</button></div>}
-        <button type="button" className="btn btn--outline linkup-setup-toggle" onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? 'Close setup layer' : 'Your Link Up setup'}</button>{setupOpen && <div className="grid linkup__panels linkup-setup-layer">
+        <button type="button" className="btn btn--outline linkup-setup-toggle" onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? 'Close setup and Add venue' : 'Link Up setup and Add venue'}</button>{setupOpen && <div className="grid linkup__panels linkup-setup-layer">
           <div className="card"><h2>I am open to Link Up</h2><p>Auto shows {city} and dates only. Manual check-in joins a venue bubble tonight. Pause anytime.</p>
             <button type="button" className={`linkup-switch ${optIn ? 'is-on' : ''}`} aria-pressed={optIn} onClick={() => saveSettings(!optIn)}><span /></button>
             <p>{optIn ? 'Visible to signed-in members in your city.' : 'Invisible until you turn this on.'}</p></div>
-          {!(profile?.avatar_name || avatarName) ? <AvatarSetup /> : <div className="card"><h2>Your avatar</h2><p>{profile?.avatar_name || avatarName} is ready. Edit your miniature avatar and name in your profile.</p><Link className="btn btn--outline" to="/me">Optimize My Profile</Link></div>}
-          <div className="card"><h2>Add a venue</h2><p>Travelers create the map. Search and capture places, then check in. Venue data helps us onboard organizers and hosts by demand.</p>
-            <SinglePlaceField label="Venue name" value={newVenue} onChange={setNewVenue} placeholder="Type venue, pick match…" city={city} />
-            <button type="button" className="btn btn--amber" onClick={addVenue}>Capture venue</button></div>
+          {!(profile?.avatar_name || avatarName) && <div className="card linkup-avatar-prompt"><h2>Set up avatar for Link Me Up</h2><p>Your miniature avatar lives with your photo and cover in profile settings.</p><Link className="btn btn--outline" to="/me?tab=profile">Set up in profile</Link></div>}
+          <div className="card"><h2>Add a venue</h2><p>Pick a real Photon / OpenStreetMap match in {city}. No match or out-of-city venues go to pending review, never live.</p>
+            <SinglePlaceField label="Venue name" value={newVenue} onChange={setNewVenue} onPick={setVenuePick} placeholder="Type venue, pick the real match…" city={city} />
+            <button type="button" className="btn btn--amber" onClick={addVenue}>Add venue</button></div>
         </div>}
         {msg && <p className="linkup__msg" role="status">{msg}</p>}
         {!dbReady && <p className="muted">Venue names are seeded for {city}. Live counts and check-ins switch on after the Link Up database migration runs.</p>}
