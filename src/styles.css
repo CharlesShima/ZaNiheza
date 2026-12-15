@@ -2538,3 +2538,34 @@ a.stack-card--0 { cursor: pointer; }
 .linkup-vibe-picker button{display:inline-flex;align-items:center;gap:.45rem}
 .linkup-tag-vibe{display:inline-flex;align-items:center;gap:.4rem}
 .linkup-map .leaflet-control-zoom{margin-bottom:2.2rem}
+
+/* Link Up full-view stage (profile style): map fills the view, controls
+   overlay top (city, filter, vibes) and bottom (Now/Going/History), seen
+   once then glide out after a selection; handle pill pulls them back. */
+.linkup-stage{position:relative;height:calc(100svh - 215px);min-height:480px;border-radius:26px;overflow:hidden;background:var(--cream,#FFFAF2);box-shadow:0 18px 50px rgba(3,47,96,.18)}
+.linkup-stage .linkup-map-wrap{position:absolute;inset:0}
+.linkup-stage .linkup-map{height:100%;min-height:0;border-radius:0}
+.linkup-stage__scroll{position:absolute;inset:0;overflow-y:auto;padding:9.5rem .8rem 6.5rem;scrollbar-width:none}
+.linkup-stage__scroll::-webkit-scrollbar{display:none}
+.linkup-chrome{position:absolute;left:.55rem;right:.55rem;z-index:950;transition:transform .45s cubic-bezier(.22,.9,.3,1),opacity .35s ease,visibility .45s}
+.linkup-chrome--top{top:.55rem;display:grid;gap:.5rem}
+.linkup-chrome--bottom{bottom:.6rem;display:flex;justify-content:center;pointer-events:none}
+.linkup-stage.is-clean .linkup-chrome--top{transform:translateY(calc(-100% - 1rem));opacity:0;visibility:hidden;pointer-events:none}
+.linkup-stage.is-clean .linkup-chrome--bottom{transform:translateY(calc(100% + 1.2rem));opacity:0;visibility:hidden}
+.linkup-chrome .linkup__controls{position:static;margin:0;background:rgba(255,250,242,.94);border:1px solid rgba(3,47,96,.14);border-radius:22px;padding:.5rem .55rem;box-shadow:0 10px 28px rgba(3,47,96,.22);backdrop-filter:blur(6px);flex-wrap:nowrap}
+.linkup-chrome .linkup-city-search{flex:1;min-width:0}
+.linkup-chrome .linkup-city-search input{flex:1;min-width:0;max-width:none;width:100%}
+.linkup-chrome .linkup__toggle{margin-left:0;flex:none}
+.linkup-chrome__hide{flex:none;width:38px;height:38px;border-radius:50%!important;padding:0!important;font-size:1.1rem;line-height:1;color:var(--navy)}
+.linkup-chrome .linkup-filter{position:static}
+.linkup-chrome .linkup-tabs{margin:0;pointer-events:auto;background:rgba(255,250,242,.94);border:1px solid rgba(3,47,96,.14);border-radius:22px;padding:.4rem;box-shadow:0 10px 28px rgba(3,47,96,.22);backdrop-filter:blur(6px)}
+.linkup-chrome .linkup-tabs button{flex:none;min-width:86px;border-radius:16px;padding:.35rem .7rem}
+.linkup-chrome .linkup-tabs svg{width:28px;height:28px}
+.linkup-handle{position:absolute;top:.55rem;left:50%;transform:translateX(-50%);z-index:960;display:inline-flex;align-items:center;gap:.4rem;border:1px solid rgba(255,255,255,.35);background:rgba(3,47,96,.92);color:#fff;border-radius:999px;padding:.5rem 1rem;font-weight:800;font-size:.85rem;cursor:pointer;box-shadow:0 10px 28px rgba(3,47,96,.35);animation:linkup-handle-in .4s cubic-bezier(.22,.9,.3,1);white-space:nowrap;max-width:calc(100% - 1.1rem);overflow:hidden;text-overflow:ellipsis}
+.linkup-handle span{color:var(--amber);font-size:1rem;line-height:1}
+@keyframes linkup-handle-in{from{transform:translate(-50%,-16px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.linkup-stage .linkup-map-empty{z-index:940}
+@media(max-width:860px){.linkup-stage{height:calc(100svh - 238px);min-height:430px}.linkup-chrome .linkup-tabs button{min-width:76px}}
+@media(prefers-reduced-motion:reduce){.linkup-chrome,.linkup-handle{transition:none;animation:none}}
+.linkup-stage__scroll{transition:padding .45s cubic-bezier(.22,.9,.3,1)}
+.linkup-stage.is-clean .linkup-stage__scroll{padding-top:3.6rem;padding-bottom:1.2rem}

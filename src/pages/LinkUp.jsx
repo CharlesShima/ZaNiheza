@@ -88,6 +88,13 @@ export default function LinkUp() {
   const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('zn-linkup-history') || '[]'); } catch { return []; } });
   const [firstAt, setFirstAt] = useState({});
   const [ownVenueId, setOwnVenueId] = useState(null);
+  const [chrome, setChrome] = useState(true); const chromeTimer = useRef(null);
+  // Full-view map, profile style: controls overlay the map, are seen once,
+  // then glide out after a selection for a clean view. A handle pill stays
+  // visible to pull them back.
+  function glideOut(delay = 1100) { clearTimeout(chromeTimer.current); chromeTimer.current = setTimeout(() => { setChrome(false); setFilterOpen(false); }, delay); }
+  function showChrome() { clearTimeout(chromeTimer.current); setChrome(true); glideOut(7000); }
+  useEffect(() => { glideOut(7000); return () => clearTimeout(chromeTimer.current); }, []);
   const [presence, setPresence] = useState('all'); const [vibeFilter, setVibeFilter] = useState('All vibes');
   const [venueQuery, setVenueQuery] = useState(''); const [filterOpen, setFilterOpen] = useState(false);
   const [newVenue, setNewVenue] = useState('');
@@ -367,18 +374,18 @@ export default function LinkUp() {
           <PictoFilter /><span>Filter</span>{activeFilters > 0 && <b>{activeFilters}</b>}
         </button>
         <span className="linkup-vibes" role="group" aria-label="Vibe">
-          <button type="button" className={`linkup-vibe${vibeFilter === 'All vibes' ? ' is-on' : ''}`} aria-pressed={vibeFilter === 'All vibes'} onClick={() => { setVibeFilter('All vibes'); setSelected(null); }}>
+          <button type="button" className={`linkup-vibe${vibeFilter === 'All vibes' ? ' is-on' : ''}`} aria-pressed={vibeFilter === 'All vibes'} onClick={() => { setVibeFilter('All vibes'); setSelected(null); glideOut(); }}>
             <span className="linkup-vibe__ring" style={{ background: '#032F60', color: '#FEAC2C' }}><PictoVibeAll /></span><span className="linkup-vibe__label">All vibes</span>
           </button>
           {VIBES7.map((x) => (
-            <button key={x.name} type="button" className={`linkup-vibe${vibeFilter === x.name ? ' is-on' : ''}`} aria-pressed={vibeFilter === x.name} aria-label={`${x.name} venues`} onClick={() => { setVibeFilter(vibeFilter === x.name ? 'All vibes' : x.name); setSelected(null); }}>
+            <button key={x.name} type="button" className={`linkup-vibe${vibeFilter === x.name ? ' is-on' : ''}`} aria-pressed={vibeFilter === x.name} aria-label={`${x.name} venues`} onClick={() => { setVibeFilter(vibeFilter === x.name ? 'All vibes' : x.name); setSelected(null); glideOut(); }}>
               <span className="linkup-vibe__ring" style={{ background: x.accent, color: x.ink }}><x.Icon /></span><span className="linkup-vibe__label">{x.name}</span>
             </button>))}
         </span>
       </div>
       {filterOpen && <div className="linkup-filter__panel">
-        <span className="linkup-filter__group"><em>Presence</em><span className="linkup-filter__chips">{[['all', 'All venues'], ['people', 'People here']].map(([k, label]) => <button key={k} type="button" className={presence === k ? 'is-on' : ''} aria-pressed={presence === k} onClick={() => { setPresence(k); setSelected(null); }}>{label}</button>)}</span></span>
-        <input aria-label="Search venues" placeholder="Search venue" value={venueQuery} onChange={(e) => setVenueQuery(e.target.value)} />
+        <span className="linkup-filter__group"><em>Presence</em><span className="linkup-filter__chips">{[['all', 'All venues'], ['people', 'People here']].map(([k, label]) => <button key={k} type="button" className={presence === k ? 'is-on' : ''} aria-pressed={presence === k} onClick={() => { setPresence(k); setSelected(null); glideOut(); }}>{label}</button>)}</span></span>
+        <input aria-label="Search venues" placeholder="Search venue" value={venueQuery} onFocus={() => clearTimeout(chromeTimer.current)} onBlur={() => glideOut(2500)} onChange={(e) => setVenueQuery(e.target.value)} />
         {activeFilters > 0 && <button type="button" className="linkup-filter__clear" onClick={() => { setPresence('all'); setVibeFilter('All vibes'); setVenueQuery(''); setSelected(null); }}>Clear all</button>}
       </div>}
     </div>
@@ -390,25 +397,25 @@ export default function LinkUp() {
       <div className="container">
         <div className="linkup-head"><h1>Link Up</h1><Link className="linkup-help" to="/help#link-up" aria-label="Link Up help">?</Link></div>
         {!user && <div className="card linkup__gate"><strong>Members only.</strong><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
+        <div className={`linkup-stage${chrome ? '' : ' is-clean'}`}>
+        <div className="linkup-chrome linkup-chrome--top" aria-hidden={!chrome}>
         <div className="linkup__controls" role="group" aria-label="City">
-          <span className="linkup-city-search"><input aria-label="City or town" placeholder="City or town" value={cityInput} onChange={(e) => setCityInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && chooseAnyCity()} /><button type="button" onClick={chooseAnyCity}>Go</button></span>
-          <span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => setView('map')}>Map</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => setView('grid')}>Grid</button></span>
+          <span className="linkup-city-search"><input aria-label="City or town" placeholder="City or town" value={cityInput} onFocus={() => clearTimeout(chromeTimer.current)} onBlur={() => glideOut(2500)} onChange={(e) => setCityInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { chooseAnyCity(); glideOut(1400); } }} /><button type="button" onClick={() => { chooseAnyCity(); glideOut(1400); }}>Go</button></span>
+          <span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => { setView('map'); glideOut(); }}>Map</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => { setView('grid'); glideOut(); }}>Grid</button></span>
+          <button type="button" className="linkup-chrome__hide" aria-label="Hide controls" onClick={() => glideOut(0)}>⌃</button>
         </div>
-        <div className="linkup-tabs" role="tablist" aria-label="Link Up">
-          {[['now', PictoNow, 'Now'], ['going', PictoGoing, 'Going'], ['history', PictoHistory, 'History']].map(([key, Icon, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => { setTab(key); setSelected(null); }}><Icon /><span>{label}</span></button>))}
+        {tab === 'now' && filterBar}
         </div>
-        {tab === 'going' && <div className="card linkup-panel"><h2>Going</h2>{going.length ? going.map((v) => <p key={v.id}><strong>{v.name}</strong> · {v.city} <button type="button" className="btn btn--outline" onClick={() => setGoing((g) => g.filter((x) => x.id !== v.id))}>Remove</button></p>) : <p>No plans yet.</p>}</div>}
-        {tab === 'history' && <div className="card linkup-panel"><h2>History</h2>{history.length ? history.map((v) => <p key={v.id + v.at}><strong>{v.name}</strong> · {v.city} · {new Date(v.at).toLocaleString()}</p>) : <p>No history yet.</p>}</div>}
+        {!chrome && <button type="button" className="linkup-handle" aria-expanded="false" aria-label="Show Link Up controls" onClick={showChrome}><span aria-hidden="true">⌄</span>{city}{vibeFilter !== 'All vibes' ? ` · ${vibeFilter}` : ''}{tab !== 'now' ? ` · ${tab === 'going' ? 'Going' : 'History'}` : ''}</button>}
+        {tab === 'going' && <div className="linkup-stage__scroll"><div className="card linkup-panel"><h2>Going</h2>{going.length ? going.map((v) => <p key={v.id}><strong>{v.name}</strong> · {v.city} <button type="button" className="btn btn--outline" onClick={() => setGoing((g) => g.filter((x) => x.id !== v.id))}>Remove</button></p>) : <p>No plans yet.</p>}</div></div>}
+        {tab === 'history' && <div className="linkup-stage__scroll"><div className="card linkup-panel"><h2>History</h2>{history.length ? history.map((v) => <p key={v.id + v.at}><strong>{v.name}</strong> · {v.city} · {new Date(v.at).toLocaleString()}</p>) : <p>No history yet.</p>}</div></div>}
         <div className="linkup-map-wrap" style={{ display: tab === 'now' && view === 'map' ? 'block' : 'none' }}>
           <div ref={mapRef} className="linkup-map" aria-label={`${city} venue map`} />
-          {tab === 'now' && filterBar}
           {!cityVenues.length && <div className="linkup-map-empty"><strong>No venues in {city} yet</strong>
             <button type="button" className="btn btn--amber" onClick={() => setSetupOpen(true)}>Add a venue</button></div>}
         </div>
-        {tab === 'now' && view === 'grid' && filterBar}
         {tab === 'now' && view === 'grid' && (
-          <div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>{allCityVenues.length ? 'No venue matches that filter' : `No venues in ${city} yet`}</h3></article>}{cityVenues.map((v) => (
+          <div className="linkup-stage__scroll"><div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>{allCityVenues.length ? 'No venue matches that filter' : `No venues in ${city} yet`}</h3></article>}{cityVenues.map((v) => (
             <article key={v.id} className="card linkup-venue linkup-venue--tap" role="button" tabIndex={0} aria-label={`Open ${v.name}`} onClick={() => setSelected(v)} onKeyDown={(e) => e.key === 'Enter' && setSelected(v)}><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
               <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} here now` : 'No one here yet'}</p><span className="tag linkup-tag-vibe"><span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: communityOf(vibeOf(v)).accent, color: communityOf(vibeOf(v)).ink }}>{(() => { const VibeIcon = communityOf(vibeOf(v)).Icon; return <VibeIcon />; })()}</span>{vibeOf(v)}</span>
               <span className="linkup-actions" onClick={(e) => e.stopPropagation()}>
@@ -417,8 +424,15 @@ export default function LinkUp() {
                 {isHere(v) && <button type="button" className="linkup-action is-active is-active--leave" aria-label={`Leave ${v.name}`} onClick={() => leave(v)}><PictoLeave /><span>Leave</span></button>}
                 {!v.count && !isHere(v) && <button type="button" className={`linkup-action${notify.includes(v.id) ? ' is-active is-active--notify' : ''}`} aria-pressed={notify.includes(v.id)} aria-label={`Notify me about ${v.name}`} onClick={() => toggleNotify(v)}><PictoBell /><span>Notify</span></button>}
               </span></article>))}
-          </div>
+          </div></div>
         )}
+        <div className="linkup-chrome linkup-chrome--bottom" aria-hidden={!chrome}>
+        <div className="linkup-tabs" role="tablist" aria-label="Link Up">
+          {[['now', PictoNow, 'Now'], ['going', PictoGoing, 'Going'], ['history', PictoHistory, 'History']].map(([key, Icon, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => { setTab(key); setSelected(null); glideOut(); }}><Icon /><span>{label}</span></button>))}
+        </div>
+        </div>
+        </div>
         {selected && <div className="linkup-sheet-backdrop" onClick={() => setSelected(null)}><div className="card linkup-detail linkup-sheet" role="dialog" aria-modal="true" aria-label={selected.name} onClick={(e) => e.stopPropagation()}><span className="linkup-sheet__handle" aria-hidden="true" /><button type="button" className="linkup-sheet__close" aria-label="Close venue" onClick={() => setSelected(null)}>×</button><h2>{selected.name}</h2><p>{selected.area}, {selected.city} · {vibeOf(selected)} · {counts[selected.id] || 0} checked in</p><p className="linkup-community-link"><Link to={`/communities/${communityOf(vibeOf(selected)).group}`}>{communityOf(vibeOf(selected)).community} community →</Link></p>
           <Faces people={peopleByVenue[selected.id] || selected.people || []} max={12} />
           {firstAt[selected.id] && <p className="muted">First checked in {new Date(firstAt[selected.id]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</p>}
