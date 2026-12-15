@@ -108,7 +108,7 @@ export default function HostProfile() {
             <p className="phero-verified small"><span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>{from && <> From {from}.</>}{h.languages?.length > 0 && <> Speaks {h.languages.join(', ')}.</>}</p>
             {h.bio && h.bio !== h.tagline && !(h.bio.length <= 120 && !h.tagline) && <p className="lead" style={{ margin: 0 }}>{h.bio}</p>}
             {(albums.data || []).length > 0 ? <AlbumsView albums={albums.data} /> : <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />}
-            {user?.id === h.user_id && <AlbumsEditor />}
+            
             {upcoming.length > 0 && (
               <div id="trips" style={{ scrollMarginTop: 90 }}>
                 <h2 className="psec">Upcoming Trips</h2>

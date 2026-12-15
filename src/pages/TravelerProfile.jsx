@@ -65,7 +65,7 @@ export default function TravelerProfile() {
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
             {(albums.data || []).length > 0 ? <AlbumsView albums={albums.data} /> : <PhotoGallery photos={m.gallery || []} featured={m.featured_photo} name={m.first_name} />}
-            {user?.id === m.id && <AlbumsEditor />}
+            
             {Array.isArray(myList.data) && (myList.data.length > 0 || user?.id === m.id) && (
               <div>
                 <h2 className="psec">My List</h2>

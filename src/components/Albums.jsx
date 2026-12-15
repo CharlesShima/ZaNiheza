@@ -9,9 +9,14 @@ const MAX_PHOTOS = 20;
 
 // Someone's albums on their public page: each with a title and photos with captions. Tap a photo for the slider.
 export function AlbumsView({ albums = [] }) {
+  const { user, host, profile, refresh } = useAuth();
   const [open, setOpen] = useState(null); // { album, index }
   const [all, setAll] = useState({});
-  const list = albums.filter((a) => (a.photos || []).length);
+  const [editing, setEditing] = useState(false);
+  const [manage, setManage] = useState(false);
+  const [local, setLocal] = useState(null);
+  const data = local || albums;
+  const list = data.filter((a) => (a.photos || []).length);
   if (!list.length) return null;
   return (
     <section className="albums" aria-label="Photo albums">
@@ -32,7 +37,20 @@ export function AlbumsView({ albums = [] }) {
           </div>
         );
       })}
-      {open && <Lightbox photos={open.album.photos.map((p) => p.url)} captions={open.album.photos.map((p) => p.caption)} start={open.index} onClose={() => setOpen(null)} label={open.album.title} />}
+      {open && user?.id === open.album.owner_id ? (() => { const a = data.find((x) => x.id === open.album.id) || open.album; const p = a.photos[open.index]; if (!p) return null; const go = (d) => setOpen({ album: a, index: (open.index + d + a.photos.length) % a.photos.length }); const persist = async (photos) => { const saved = await saveAlbum({ ...a, photos }); const next = data.map((x) => x.id === a.id ? saved : x); setLocal(next); await syncGallery(user.id, host?.id, next.flatMap((x) => x.photos.map((y) => y.url)), profile?.featured_photo || host?.featured_photo); }; return (
+        <div className="photo-full" role="dialog" aria-label="Photo full view">
+          <button type="button" className="photo-full__close" aria-label="Close" onClick={() => setOpen(null)}>×</button>
+          <img src={p.url} alt={p.caption || ''} />
+          {a.photos.length > 1 && <><button type="button" className="photo-full__nav photo-full__nav--prev" aria-label="Previous photo" onClick={() => go(-1)}>‹</button><button type="button" className="photo-full__nav photo-full__nav--next" aria-label="Next photo" onClick={() => go(1)}>›</button></>}
+          <div className="photo-full__bar"><span>{open.index + 1} / {a.photos.length}</span><button type="button" className="photo-full__edit" onClick={() => setEditing(!editing)}>✎ Edit photo</button></div>
+          {editing && <div className="photo-full__actions">
+            <button type="button" className="btn btn--amber btn--small" onClick={async () => { await syncGallery(user.id, host?.id, data.flatMap((x) => x.photos.map((y) => y.url)), p.url); refresh(); }}>Make main photo</button>
+            <input aria-label="Caption" defaultValue={p.caption || ''} maxLength={80} placeholder="Caption (optional)" onBlur={(e) => persist(a.photos.map((y,k)=>k===open.index?{...y,caption:e.target.value}:y))} />
+            <ConfirmButton question="Delete this photo?" yes="Delete photo" no="Keep it" onConfirm={async () => { await persist(a.photos.filter((_,k)=>k!==open.index)); setOpen(null); }}>Delete photo</ConfirmButton>
+          </div>}
+        </div> ); })() : open && <Lightbox photos={open.album.photos.map((p) => p.url)} captions={open.album.photos.map((p) => p.caption)} start={open.index} onClose={() => setOpen(null)} label={open.album.title} />}
+      {user && list.some((a) => a.owner_id === user.id) && <button type="button" className="btn btn--outline btn--small" onClick={() => setManage(!manage)}>{manage ? 'Close manage photos' : 'Manage photos'}</button>}
+      {manage && <AlbumsEditor />}
     </section>
   );
 }
