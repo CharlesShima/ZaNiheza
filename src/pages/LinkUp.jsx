@@ -57,6 +57,16 @@ function suggestVibe(text) {
 const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08], Accra: [5.6, -0.19], Nairobi: [-1.29, 36.82], Barcelona: [41.387, 2.17] };
 const AVATAR_SRC = Object.fromEntries(LINKUP_AVATARS.map(([k, , src]) => [k, src]));
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Nearby radius for map panning: Greater Vancouver subdivisions
+// (Burnaby, Coquitlam, Richmond...) are one Link Up area, so venues
+// within this radius of where the map is looking stay on the map.
+const NEARBY_KM = 35;
+const kmBetween = (aLat, aLng, bLat, bLng) => {
+  const rad = (d) => (d * Math.PI) / 180;
+  const dLat = rad(bLat - aLat); const dLng = rad(bLng - aLng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+};
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 function Faces({ people = [], max = 3 }) {
   const shown = people.slice(0, max); const extra = Math.max(0, people.length - shown.length);
@@ -88,13 +98,18 @@ export default function LinkUp() {
   const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('zn-linkup-history') || '[]'); } catch { return []; } });
   const [firstAt, setFirstAt] = useState({});
   const [ownVenueId, setOwnVenueId] = useState(null);
-  const [chrome, setChrome] = useState(true); const chromeTimer = useRef(null);
+  const [chrome, setChrome] = useState(true); const chromeTimer = useRef(null); const preservedViewRef = useRef(null);
   // Full-view map, profile style: controls overlay the map, are seen once,
   // then glide out after a selection for a clean view. A handle pill stays
   // visible to pull them back.
   function glideOut(delay = 1100) { clearTimeout(chromeTimer.current); chromeTimer.current = setTimeout(() => { setChrome(false); setFilterOpen(false); }, delay); }
   function showChrome() { clearTimeout(chromeTimer.current); setChrome(true); glideOut(7000); }
   useEffect(() => { glideOut(7000); return () => clearTimeout(chromeTimer.current); }, []);
+  // Area label follows the map: pan from Vancouver to Burnaby and the
+  // handle says Burnaby, with nearby venues (radius above) still shown.
+  const [areaLabel, setAreaLabel] = useState(city);
+  const [mapCenter, setMapCenter] = useState(null);
+  const reverseTimerRef = useRef(null); const reverseSeqRef = useRef(0);
   const [presence, setPresence] = useState('all'); const [vibeFilter, setVibeFilter] = useState('All vibes');
   const [venueQuery, setVenueQuery] = useState(''); const [filterOpen, setFilterOpen] = useState(false);
   const [newVenue, setNewVenue] = useState('');
@@ -110,7 +125,22 @@ export default function LinkUp() {
   useEffect(() => { const onKey = (e) => { if (e.key === 'Escape') { setSelected(null); setSetupOpen(false); } }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, []);
   useEffect(() => { localStorage.setItem('zn-linkup-going', JSON.stringify(going)); }, [going]);
   useEffect(() => { localStorage.setItem('zn-linkup-history', JSON.stringify(history)); }, [history]);
-  function switchCity(next) { setSelected(null); setMsg(''); setCity(next); }
+  function switchCity(next) { setSelected(null); setMsg(''); setCity(next); setAreaLabel(next); setMapCenter(null); preservedViewRef.current = null; }
+  // After a user pan, name the area under the map center (Photon
+  // reverse, city/subdivision only) and load venues near that center.
+  function onMapPanned(center) {
+    setMapCenter({ lat: center.lat, lng: center.lng });
+    const seq = ++reverseSeqRef.current;
+    clearTimeout(reverseTimerRef.current);
+    reverseTimerRef.current = setTimeout(async () => {
+      try {
+        const r = await fetch(`https://photon.komoot.io/reverse?lat=${center.lat}&lon=${center.lng}&limit=1`);
+        const j = await r.json(); const props = j.features?.[0]?.properties || {};
+        const name = props.city || props.locality || props.district || props.name;
+        if (name && seq === reverseSeqRef.current) setAreaLabel(name);
+      } catch { /* keep the last area label */ }
+    }, 500);
+  }
   // City default order: a shared venue link or a city the member typed
   // themselves (remembered manual override) always wins. Otherwise free
   // browser geolocation + Photon reverse gives just the city name (exact
@@ -210,8 +240,9 @@ export default function LinkUp() {
   }
   useEffect(() => { load(); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const allCityVenues = useMemo(() => venues.filter((v) => v.city === city)
-    .map((v) => ({ ...v, count: counts[v.id] || 0, people: peopleByVenue[v.id] || [] })).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id))), [venues, city, counts, peopleByVenue]);
+  const allCityVenues = useMemo(() => venues.filter((v) => v.city === city
+    || (mapCenter && v.lat != null && v.lng != null && kmBetween(mapCenter.lat, mapCenter.lng, Number(v.lat), Number(v.lng)) <= NEARBY_KM))
+    .map((v) => ({ ...v, count: counts[v.id] || 0, people: peopleByVenue[v.id] || [] })).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id))), [venues, city, mapCenter, counts, peopleByVenue]);
   // Presence (who is there) and Vibe (what kind of place) are two
   // questions; they combine: "People here + Culture in Kigali".
   const cityVenues = useMemo(() => allCityVenues.filter((v) =>
@@ -239,7 +270,8 @@ export default function LinkUp() {
       if (!window.L) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
       if (cancelled || !mapRef.current || !window.L) return;
       if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; }
-      const map = window.L.map(mapRef.current, { scrollWheelZoom: false, zoomControl: false }).setView((centers[city] || CENTERS.Lagos), 12);
+      const preserved = preservedViewRef.current?.city === city ? preservedViewRef.current : null;
+      const map = window.L.map(mapRef.current, { scrollWheelZoom: false, zoomControl: false }).setView(preserved?.center || (centers[city] || CENTERS.Lagos), preserved?.zoom || 12);
       window.L.control.zoom({ position: 'bottomright' }).addTo(map);
       leafletRef.current = map;
       window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
@@ -286,12 +318,21 @@ export default function LinkUp() {
         map.fitBounds(bounds, { paddingTopLeft: [84, 72], paddingBottomRight: [84, 116], maxZoom });
       }
       map.invalidateSize();
-      frameVenues(cityVenues, 13);
+      if (!preserved) frameVenues(cityVenues, 13);
       renderMarkers();
       // Re-frame once layout settles (full-height map on phones), so no pin
-      // is left outside or below the visible map.
-      requestAnimationFrame(() => { if (!cancelled && leafletRef.current === map) { map.invalidateSize(); frameVenues(cityVenues, 13); renderMarkers(); } });
-      map.on('zoomend moveend', renderMarkers);
+      // is left outside or below the visible map. After a user pan the
+      // view is preserved instead, so nearby-venue updates never yank
+      // the map back to the city center.
+      requestAnimationFrame(() => { if (!cancelled && leafletRef.current === map) { map.invalidateSize(); if (!preserved) frameVenues(cityVenues, 13); renderMarkers(); } });
+      let userDrag = false;
+      map.on('dragstart', () => { userDrag = true; });
+      map.on('zoomend', renderMarkers);
+      map.on('moveend', () => {
+        renderMarkers();
+        preservedViewRef.current = { city, center: map.getCenter(), zoom: map.getZoom() };
+        if (userDrag) { userDrag = false; onMapPanned(map.getCenter()); }
+      });
     }
     init().catch(() => {});
     return () => { cancelled = true; if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } };
@@ -406,16 +447,16 @@ export default function LinkUp() {
         </div>
         {tab === 'now' && filterBar}
         </div>
-        {!chrome && <button type="button" className="linkup-handle" aria-expanded="false" aria-label="Show Link Up controls" onClick={showChrome}><span aria-hidden="true">⌄</span>{city}{vibeFilter !== 'All vibes' ? ` · ${vibeFilter}` : ''}{tab !== 'now' ? ` · ${tab === 'going' ? 'Going' : 'History'}` : ''}</button>}
+        {!chrome && <button type="button" className="linkup-handle" aria-expanded="false" aria-label="Show Link Up controls" onClick={showChrome}><span aria-hidden="true">⌄</span>{areaLabel}{vibeFilter !== 'All vibes' ? ` · ${vibeFilter}` : ''}{tab !== 'now' ? ` · ${tab === 'going' ? 'Going' : 'History'}` : ''}</button>}
         {tab === 'going' && <div className="linkup-stage__scroll"><div className="card linkup-panel"><h2>Going</h2>{going.length ? going.map((v) => <p key={v.id}><strong>{v.name}</strong> · {v.city} <button type="button" className="btn btn--outline" onClick={() => setGoing((g) => g.filter((x) => x.id !== v.id))}>Remove</button></p>) : <p>No plans yet.</p>}</div></div>}
         {tab === 'history' && <div className="linkup-stage__scroll"><div className="card linkup-panel"><h2>History</h2>{history.length ? history.map((v) => <p key={v.id + v.at}><strong>{v.name}</strong> · {v.city} · {new Date(v.at).toLocaleString()}</p>) : <p>No history yet.</p>}</div></div>}
         <div className="linkup-map-wrap" style={{ display: tab === 'now' && view === 'map' ? 'block' : 'none' }}>
           <div ref={mapRef} className="linkup-map" aria-label={`${city} venue map`} />
-          {!cityVenues.length && <div className="linkup-map-empty"><strong>No venues in {city} yet</strong>
+          {!cityVenues.length && <div className="linkup-map-empty"><strong>No venues {areaLabel === city ? `in ${city}` : `near ${areaLabel}`} yet</strong>
             <button type="button" className="btn btn--amber" onClick={() => setSetupOpen(true)}>Add a venue</button></div>}
         </div>
         {tab === 'now' && view === 'grid' && (
-          <div className="linkup-stage__scroll"><div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>{allCityVenues.length ? 'No venue matches that filter' : `No venues in ${city} yet`}</h3></article>}{cityVenues.map((v) => (
+          <div className="linkup-stage__scroll"><div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>{allCityVenues.length ? 'No venue matches that filter' : `No venues ${areaLabel === city ? `in ${city}` : `near ${areaLabel}`} yet`}</h3></article>}{cityVenues.map((v) => (
             <article key={v.id} className="card linkup-venue linkup-venue--tap" role="button" tabIndex={0} aria-label={`Open ${v.name}`} onClick={() => setSelected(v)} onKeyDown={(e) => e.key === 'Enter' && setSelected(v)}><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
               <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} here now` : 'No one here yet'}</p><span className="tag linkup-tag-vibe"><span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: communityOf(vibeOf(v)).accent, color: communityOf(vibeOf(v)).ink }}>{(() => { const VibeIcon = communityOf(vibeOf(v)).Icon; return <VibeIcon />; })()}</span>{vibeOf(v)}</span>
               <span className="linkup-actions" onClick={(e) => e.stopPropagation()}>
@@ -451,9 +492,12 @@ export default function LinkUp() {
           {!(profile?.avatar_name || avatarName) && <div className="card linkup-avatar-prompt"><h2>Avatar</h2><Link className="btn btn--outline" to="/me?tab=profile">Set up in profile</Link></div>}
           <div className="card"><h2>Add a venue</h2>
             <SinglePlaceField label="Venue name" value={newVenue} onChange={setNewVenue} onPick={setVenuePick} placeholder="Type venue, pick the real match…" city={city} />
-            <p className="linkup-vibe-label">Vibe{suggestedVibe && !vibeTouched ? ` · suggested ${suggestedVibe}, tap to change` : ''}</p>
-            <span className="linkup-vibe-picker" role="group" aria-label="Venue vibe">{VIBES7.map((x) => <button key={x.name} type="button" className={newVibe === x.name ? 'is-on' : ''} aria-pressed={newVibe === x.name} onClick={() => { setNewVibe(x.name); setVibeTouched(true); }}><span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: x.accent, color: x.ink }}><x.Icon /></span>{x.name}{suggestedVibe === x.name && !vibeTouched ? ' ✓' : ''}</button>)}</span>
-            <button type="button" className="btn btn--amber" onClick={addVenue}>Add venue</button></div>
+            <p className="linkup-vibe-label">Venue vibe</p>
+            <p className="muted">What kind of place this is, not your vibe. {suggestedVibe && !vibeTouched
+              ? <>ZaNiheza suggests <strong>{suggestedVibe}</strong> for this place. Keep it to confirm, or tap another vibe to change it.</>
+              : newVibe ? <>You picked <strong>{newVibe}</strong> for this venue.</> : 'Pick the vibe that fits this place.'}</p>
+            <span className="linkup-vibe-picker" role="group" aria-label="Venue vibe">{VIBES7.map((x) => <button key={x.name} type="button" className={newVibe === x.name ? 'is-on' : ''} aria-pressed={newVibe === x.name} onClick={() => { setNewVibe(x.name); setVibeTouched(true); }}><span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: x.accent, color: x.ink }}><x.Icon /></span>{x.name}{suggestedVibe === x.name && !vibeTouched ? ' · Suggested' : newVibe === x.name ? ' ✓' : ''}</button>)}</span>
+            <button type="button" className="btn btn--amber" onClick={addVenue}>{newVibe ? (suggestedVibe && !vibeTouched ? `Confirm ${newVibe} and add venue` : `Add venue · ${newVibe}`) : 'Add venue'}</button></div>
         </div></div>}
         {waves.length>0 && <div className="card"><h2>Waves {waves.length}</h2>{waves.slice(0,5).map(w=><p key={w.id}>{w.name} · {w.venue}</p>)}</div>}{msg && <p className="linkup__msg" role="status">{msg}</p>}
       </div>
