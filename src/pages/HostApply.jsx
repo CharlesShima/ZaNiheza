@@ -572,22 +572,25 @@ function Verification({ go }) {
   );
 }
 
+// Create = selection to build something new. Current inventory lives separately
+// below it on Offerings (Charles, 15 Dec 2026): never mix My Trips / My events
+// manage buttons into the create cards.
+const CREATE_CHOICES = [
+  { key: 'trips', create: 'create-trip', Icon: PictoTrips, title: 'Trips', text: 'Dated small-group plans, paid per seat.', createCta: '+ Create a Trip' },
+  { key: 'events', create: 'create-event', Icon: PictoEvents, title: 'Events', text: 'Host a gathering, or take travelers to one.', createCta: '+ Create an event' },
+  { key: 'rates', create: 'rates', Icon: PictoBookMe, title: 'Book-Me', text: 'Travelers book your time: per hour, half day or full day.', createCta: 'Set Book-Me rates' },
+];
+
 function CreateOptions({ go }) {
-  const cards = [
-    { key: 'trips', create: 'create-trip', Icon: PictoTrips, title: 'Trips', text: 'Dated small-group plans, paid per seat. Build and manage your Trips.', cta: 'My Trips', createCta: '+ Create a Trip' },
-    { key: 'events', create: 'create-event', Icon: PictoEvents, title: 'Events', text: 'Host a gathering, or take travelers to one. See who is coming.', cta: 'My events', createCta: '+ Create an event' },
-    { key: 'rates', create: 'rates', Icon: PictoBookMe, title: 'Book-Me', text: 'Travelers book your time: per hour, half day or full day.', cta: 'My Book-Me rates', createCta: 'Set my rates' },
-  ];
   return (
     <div className="offering-cards">
-      {cards.map(({ key, create, Icon, title, text, cta, createCta }) => (
+      {CREATE_CHOICES.map(({ key, create, Icon, title, text, createCta }) => (
         <article key={key} className="offering-card">
           <span className="offering-card__icon" aria-hidden="true"><Icon /></span>
           <h3>{title}</h3>
           <p>{text}</p>
           <div className="offering-card__actions">
-            <button type="button" className="btn btn--navy btn--small" onClick={() => go(key)}>{cta}</button>
-            <button type="button" className="btn btn--outline btn--small" onClick={() => go(create)}>{createCta}</button>
+            <button type="button" className="btn btn--amber btn--small" onClick={() => go(create)}>{createCta}</button>
           </div>
         </article>
       ))}
@@ -595,13 +598,94 @@ function CreateOptions({ go }) {
   );
 }
 
-function OfferingsHub({ go }) {
-  const { host } = useAuth();
+// Orange + Create opens this popup (bottom sheet on phones): pick what to build.
+function CreateSheet({ onClose, go }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
-    <div className="stack" style={{ maxWidth: 900 }}>
-      <div><h2 style={{ fontSize: '1.8rem', margin: 0 }}>Offerings</h2><p className="muted" style={{ margin: '.25rem 0 0' }}>Trips, Events and Book-Me. Pick one to build or manage.</p></div>
-      <CreateOptions go={go} />
-      {host.status !== 'approved' && <p className="note" style={{ margin: 0 }}><strong>Not verified yet?</strong> Build drafts now. Offerings go live once you are verified; your badge can show after 24 hours once your ID is checked.</p>}
+    <div className="sheet" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="sheet__panel create-sheet" role="dialog" aria-modal="true" aria-labelledby="create-sheet-title">
+        <div className="sheet__head">
+          <strong id="create-sheet-title">Create</strong>
+          <button type="button" className="sheet__x" aria-label="Close create menu" autoFocus onClick={onClose}>×</button>
+        </div>
+        <p className="muted" style={{ margin: '.35rem 0 0' }}>What do you want to build?</p>
+        <div className="create-sheet__choices">
+          {CREATE_CHOICES.map(({ key, create, Icon, title, text, createCta }) => (
+            <button key={key} type="button" className="create-choice" onClick={() => { onClose(); go(create); }}>
+              <span className="offering-card__icon" aria-hidden="true"><Icon /></span>
+              <span className="create-choice__text"><b>{createCta.replace(/^\+ /, '')}</b><small>{title} · {text}</small></span>
+              <span className="create-choice__go" aria-hidden="true">›</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InventoryCard({ Icon, title, count, manageLabel, onManage, empty, children }) {
+  return (
+    <article className="inventory-card">
+      <div className="inventory-card__head">
+        <span className="offering-card__icon" aria-hidden="true"><Icon /></span>
+        <span><h3>{title}</h3><small>{count}</small></span>
+      </div>
+      {children || <p className="muted inventory-card__empty">{empty}</p>}
+      <button type="button" className="btn btn--navy btn--small" style={{ justifySelf: 'start' }} onClick={onManage}>{manageLabel}</button>
+    </article>
+  );
+}
+
+function OfferingsHub({ go, tick }) {
+  const { user, host } = useAuth();
+  const trips = useAsync(() => supabase.from('trips').select('id, title, status, starts_at').eq('submitted_by', user.id).order('starts_at', { ascending: false }).then((r) => r.data || []), [user.id, tick]);
+  const events = useAsync(() => getHostEvents(host.id).catch(() => []), [host.id, tick]);
+  const rates = useAsync(() => getHostRates(host.id).catch(() => null), [host.id, tick]);
+  const tripLabel = { pending: 'Pending review', approved: 'Live', paused: 'Paused', completed: 'Completed', rejected: 'Not approved', draft: 'Draft' };
+  const eventLabel = { approved: 'Live', pending: 'Waiting for review', draft: 'Draft', cancelled: 'Cancelled', rejected: 'Not approved' };
+  const r = rates.data;
+  const rateRows = r ? [['Per hour', r.hourly], ['Half day', r.half_day], ['Full day', r.full_day]].filter(([, v]) => v !== null && v !== undefined && v !== '') : [];
+  const count = (q, one, many) => (q.loading && !q.data ? 'Loading…' : `${(q.data || []).length} ${((q.data || []).length === 1 ? one : many)}`);
+  return (
+    <div className="stack" style={{ maxWidth: 980, gap: '1.6rem' }}>
+      <div><h2 style={{ fontSize: '1.8rem', margin: 0 }}>Offerings</h2><p className="muted" style={{ margin: '.25rem 0 0' }}>Build something new, or manage what you already have.</p></div>
+
+      <section className="stack" aria-label="Create" style={{ gap: '.9rem' }}>
+        <div className="offerings-section-head"><h3>Create</h3><p>Pick one to build.</p></div>
+        <CreateOptions go={go} />
+        {host.status !== 'approved' && <p className="note" style={{ margin: 0 }}><strong>Not verified yet?</strong> Build drafts now. Offerings go live once you are verified; your badge can show after 24 hours once your ID is checked.</p>}
+      </section>
+
+      <section className="stack" aria-label="Your inventory" style={{ gap: '.9rem' }}>
+        <div className="offerings-section-head"><h3>Your inventory</h3><p>What you have now.</p></div>
+        <div className="inventory-cards">
+          <InventoryCard Icon={PictoTrips} title="Trips" count={count(trips, 'Trip', 'Trips')} manageLabel="Manage my Trips" onManage={() => go('trips')} empty="No Trips yet. Create one above.">
+            {trips.data?.length ? (
+              <ul className="inventory-list">{trips.data.slice(0, 3).map((t) => (
+                <li key={t.id}><span><strong>{t.title}</strong><small>{t.starts_at ? formatDate(t.starts_at) : ''}</small></span><span className={`status-pill ${t.status === 'approved' ? 'status-pill--live' : ''}`}>{tripLabel[t.status] || t.status}</span></li>
+              ))}</ul>
+            ) : null}
+          </InventoryCard>
+          <InventoryCard Icon={PictoEvents} title="Events" count={count(events, 'event', 'events')} manageLabel="Manage my events" onManage={() => go('events')} empty="No events yet. Create one above.">
+            {events.data?.length ? (
+              <ul className="inventory-list">{events.data.slice(0, 3).map((e) => (
+                <li key={e.id}><span><strong>{e.title}</strong><small>{e.starts_at ? formatDate(e.starts_at) : ''} · {e.going_count || 0} going</small></span><span className={`status-pill ${e.status === 'approved' ? 'status-pill--live' : ''}`}>{eventLabel[e.status] || e.status}</span></li>
+              ))}</ul>
+            ) : null}
+          </InventoryCard>
+          <InventoryCard Icon={PictoBookMe} title="Book-Me" count={rates.loading && !rates.data ? 'Loading…' : rateRows.length ? `${rateRows.length} rate${rateRows.length > 1 ? 's' : ''} set${r.active === false ? ' · paused' : ''}` : 'No rates set'} manageLabel="Manage Book-Me rates" onManage={() => go('rates')} empty="No Book-Me rates yet. Set them above.">
+            {rateRows.length ? (
+              <ul className="inventory-list">{rateRows.map(([label, v]) => (
+                <li key={label}><span><strong>{label}</strong></span><span className="small">{formatPrice(v, r.currency || 'USD')}</span></li>
+              ))}</ul>
+            ) : null}
+          </InventoryCard>
+        </div>
+      </section>
     </div>
   );
 }
@@ -951,8 +1035,10 @@ export default function HostApply() {
   const tab = params.get('tab') || 'overview';
   const setTab = (k) => setParams(k && k !== 'overview' ? { tab: k } : {});
   const [tick, setTick] = useState(0);
+  const [createOpen, setCreateOpen] = useState(false);
   const conversations = useAsync(() => (user ? getConversations().catch(() => []) : Promise.resolve([])), [user?.id]);
   useEffect(() => { if (host) setMode('hosting'); }, [host]);
+  useEffect(() => { if (tab === 'create') setCreateOpen(true); }, [tab]);
   if (loading) return <div className="container section"><Loading /></div>;
 
   // Not a host yet: the application page
@@ -1004,6 +1090,7 @@ export default function HostApply() {
   ];
   // Phones: Today, Create, Bookings, Feed and Menu sit in the bottom menu; Menu lists the rest
   const menuItems = [
+    { key: 'create', label: '+ Create', icon: <PictoOfferings />, onClick: () => setCreateOpen(true) },
     { key: 'offerings', label: 'Offerings', icon: <PictoOfferings /> },
     { key: 'stats', label: 'Stats', icon: <PictoStats /> },
     { key: 'reviews', label: 'Reviews', icon: <PictoReviews /> },
@@ -1020,11 +1107,11 @@ export default function HostApply() {
   return (
     <>
       <Seo title="Host dashboard" noindex />
-      <DashLayout role="host" kicker="Host dashboard" subtitle={`${host.status === 'waitlist' ? 'Waitlist for' : 'Hosting in'} ${hostPlace(host) || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={sel} onSelect={(k) => setTab(k === 'create' ? 'offerings' : k)}
+      <DashLayout role="host" kicker="Host dashboard" subtitle={`${host.status === 'waitlist' ? 'Waitlist for' : 'Hosting in'} ${hostPlace(host) || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={sel} onSelect={(k) => (k === 'create' ? setCreateOpen(true) : setTab(k))}
         menuKey="menu" menuItems={menuItems} backTo={() => backTo(tab)}
         switchTo={{ to: '/me', label: 'Switch to traveling' }}>
         {tab === 'overview' && <HostOverview go={go} />}
-        {(tab === 'create' || tab === 'offerings') && <OfferingsHub go={go} />}
+        {(tab === 'create' || tab === 'offerings') && <OfferingsHub go={go} tick={tick} />}
         {tab === 'create-trip' && (
           <div className="detail">
             <div className="stack">
@@ -1051,6 +1138,7 @@ export default function HostApply() {
         {tab === 'reviews' && <HostReviews />}
         {(tab === 'settings' || tab === 'profile') && <HostSettings />}
       </DashLayout>
+      {createOpen && <CreateSheet go={go} onClose={() => { setCreateOpen(false); if (tab === 'create') setTab('offerings'); }} />}
     </>
   );
 }

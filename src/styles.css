@@ -2681,3 +2681,34 @@ a.stack-card--0 { cursor: pointer; }
   .today-create .offering-cards { grid-template-columns: 1fr; }
   .today-bottom { grid-template-columns: 1fr; }
 }
+
+/* Offerings: Create selection separate from current inventory; + Create popup (15 Dec 2026) */
+.offerings-section-head h3 { margin: 0; font-size: 1.3rem; color: var(--navy); }
+.offerings-section-head p { margin: .15rem 0 0; color: var(--muted); }
+.inventory-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; align-items: start; }
+.inventory-card { background: #fff; border: 2px solid var(--line); border-radius: 20px; padding: 1.1rem; display: grid; gap: .7rem; align-content: start; }
+.inventory-card__head { display: flex; gap: .75rem; align-items: center; }
+.inventory-card__head .offering-card__icon { width: 52px; height: 52px; border-radius: 16px; flex: none; }
+.inventory-card__head .offering-card__icon svg { width: 34px; height: 34px; }
+.inventory-card__head h3 { margin: 0; font-size: 1.2rem; color: var(--navy); }
+.inventory-card__head small { color: var(--muted); font-weight: 700; }
+.inventory-card__empty { margin: 0; }
+.inventory-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.inventory-list li { display: flex; justify-content: space-between; gap: .6rem; align-items: center; background: var(--sand); border-radius: 12px; padding: .55rem .7rem; min-width: 0; }
+.inventory-list strong { display: block; color: var(--navy); overflow-wrap: anywhere; }
+.inventory-list small { color: var(--muted); }
+.inventory-list .status-pill { flex: none; }
+.create-sheet { width: min(520px, 100%); }
+.create-sheet__choices { display: grid; gap: .6rem; margin-top: 1rem; }
+.create-choice { display: flex; gap: .85rem; align-items: center; text-align: left; width: 100%; background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: .8rem .9rem; cursor: pointer; font: inherit; }
+.create-choice:hover, .create-choice:focus-visible { border-color: var(--amber); outline: none; }
+.create-choice .offering-card__icon { width: 56px; height: 56px; border-radius: 16px; flex: none; }
+.create-choice .offering-card__icon svg { width: 36px; height: 36px; }
+.create-choice__text { flex: 1; min-width: 0; display: grid; gap: .15rem; }
+.create-choice__text b { color: var(--navy); font-size: 1.05rem; }
+.create-choice__text small { color: var(--muted); line-height: 1.35; }
+.create-choice__go { color: var(--navy); font-size: 1.5rem; font-weight: 800; flex: none; }
+@media (max-width: 900px) {
+  .inventory-cards { grid-template-columns: 1fr; }
+  .offering-cards { grid-template-columns: 1fr; }
+}
