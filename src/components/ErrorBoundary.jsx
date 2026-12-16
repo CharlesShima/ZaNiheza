@@ -8,8 +8,12 @@ export default class ErrorBoundary extends Component {
   componentDidCatch(error) {
     // A new deploy replaced old files: reload once to get the fresh ones
     const stale = /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError/i.test(String(error?.message));
-    if (stale && !sessionStorage.getItem('zn-reloaded')) {
-      sessionStorage.setItem('zn-reloaded', '1');
+    // Reload to pick up the fresh bundle, but not in a loop: at most once
+    // a minute, so a later deploy in the same tab can still self-heal
+    // instead of sitting on a blank cream screen (Charles, 15 Dec 2026).
+    const last = Number(sessionStorage.getItem('zn-reloaded') || 0);
+    if (stale && Date.now() - last > 60000) {
+      sessionStorage.setItem('zn-reloaded', String(Date.now()));
       window.location.reload();
     }
   }
