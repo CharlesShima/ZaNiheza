@@ -169,19 +169,34 @@ export default function Onboarding() {
     //    A real photo wins over an illustrated avatar: the avatar is fallback-only,
     //    for members who prefer not to show a photo. Hosts always use a real photo.
     const base = { full_name: v.full_name.trim(), avatar_url: v.avatar_url || null, avatar_illustration: !host && !v.avatar_url ? (v.avatar_illustration || null) : null, phone: normalizePhone(v.phone) || null, languages: v.languages, interests: v.interests, tagline: v.tagline.trim() || null, travel_style: v.travel_style || null, rwanda_from: v.rwanda_from || null, rwanda_to: v.rwanda_to || null };
-    const profilePatch = host ? base : { ...base, home_city: v.home_city || null, country: v.country || null, towns: v.towns };
+    // Host profile submitted here counts as profile complete, even though ID,
+    // selfie and pledge continue in-flow. A stale profile_done=false must
+    // never send a returning host back to Step 1 on another device.
+    const profilePatch = host ? { ...base, profile_done: true } : { ...base, home_city: v.home_city || null, country: v.country || null, towns: v.towns };
     const { error } = await supabase.from('profiles').update(profilePatch).eq('id', user.id);
     if (error) { setBusy(false); setErr(friendlyError(error)); return; }
     // 2. Host application (the database stops a second application from the same person under another account).
     //    hosts.user_id is unique, so a repeat from this account can never create a second record.
     if (host) {
       const d = findDistrict(v.district);
+      // vet_profile (database trigger) needs photo + bio of 20+ chars + phone.
+      // A short one-liner alone left the flag unchecked even though the
+      // profile was fully submitted, so build the bio from the host's own
+      // tagline plus where/what they host when the tagline is short.
+      const place = v.area.trim() || d?.town || v.district;
+      const bio = hostRecord?.bio && hostRecord.bio.length >= 20
+        ? hostRecord.bio
+        : v.tagline.trim().length >= 20
+          ? v.tagline.trim()
+          : `${v.tagline.trim()} I host ${v.formats.join(' and ')} in ${place}.`;
       const payload = {
         name: v.full_name.trim(), photo_url: v.avatar_url || null, photo_hash: v.photo_hash || hostRecord?.photo_hash || null,
         province: d?.province || v.province, district: v.district, town: d?.town || v.district, area: v.area.trim() || null,
         home_city: v.home_city || null, home_country: v.country || null, languages: v.languages, formats: v.formats,
-        interests: v.interests, tagline: v.tagline.trim() || null,
-        bio: hostRecord?.bio && hostRecord.bio.length >= 20 ? hostRecord.bio : v.tagline.trim(),
+        interests: v.interests, tagline: v.tagline.trim() || null, bio,
+        // Set the complete flag from the submitted fields themselves; the
+        // trigger recomputes the same way, so flag and record agree.
+        vet_profile: Boolean(v.avatar_url && bio.length >= 20 && normalizePhone(v.phone)),
       };
       const existing = hostRecord || authHost;
       const { error: hErr } = existing
@@ -366,7 +381,7 @@ export default function Onboarding() {
                 </>
               ) : resume.next === 'selfie' ? (
                 <>
-                  <p className="form-ok" role="status">ID submitted for checking.</p>
+                  <p className="form-ok" role="status">Your ID is saved — no need to redo it. Continue to the live selfie.</p>
                   <h2 style={{ margin: 0 }}>Step 3 — Live selfie check</h2>
                   <LivenessStep host={hostRecord} onSaved={fetchHostRecord} />
                 </>

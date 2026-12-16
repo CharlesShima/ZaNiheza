@@ -628,16 +628,16 @@ function Verification({ go }) {
       </section>
 
       <section className="card vstep" id="verify-profile">
-        <StepHead n={2} done={host.vet_profile} title="Complete your profile">A clear photo of you, a few lines about yourself and your phone (WhatsApp) number. Travelers see your photo and words; only our team sees your phone.</StepHead>
-        {!host.vet_profile && <button type="button" className="btn btn--outline btn--small" onClick={() => go('settings')}>Edit my host page</button>}
+        <StepHead n={2} done={resume.profileSubmitted} title="Complete your profile">A clear photo of you, a few lines about yourself and your phone (WhatsApp) number. Travelers see your photo and words; only our team sees your phone.</StepHead>
+        {!resume.profileSubmitted && <button type="button" className="btn btn--outline btn--small" onClick={() => go('settings')}>Edit my host page</button>}
       </section>
 
       <section className="card vstep" id="verify-id">
         <StepHead n={3} done={idDone} title="Your ID">
-          {idDone ? 'Checked by ZaNiheza.' : host.id_status === 'submitted' ? 'Submitted. We check within 24 hours.' : 'A photo of your ID.'}
+          {idDone ? 'Checked by ZaNiheza.' : resume.idSubmitted ? 'Your ID is saved — no need to redo it. We check within 24 hours.' : 'A photo of your ID.'}
         </StepHead>
         {host.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {host.id_note || 'We couldn’t read your ID.'}</p>}
-        {(host.id_status === 'none' || host.id_status === 'rejected') && <IdUpload host={host} onSaved={refresh} />}
+        {!resume.idSubmitted && <IdUpload host={host} onSaved={refresh} />}
       </section>
 
       <section className="card vstep" id="verify-selfie">
