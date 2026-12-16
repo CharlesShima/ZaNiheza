@@ -4,6 +4,8 @@ import { avatarSrc } from '../lib/avatars';
 import { CATEGORIES } from '../lib/categories';
 import { initials } from '../lib/format';
 import { PictoSpeaker } from './Icons';
+import { badgeForHref } from '../lib/badges';
+import { HostBadgeDisc, HostBadgePill } from './HostBadge';
 
 // People, redesigned: photo-led, as slides.
 // One person at a time, on phones and on computers — no grid, no sliding
@@ -58,7 +60,15 @@ export default function PeopleGrid({ people }) {
               <PersonPhoto p={current} className="person-photo-card__img" muted={muted} />
               <span className="person-photo-card__shade" aria-hidden="true" />
               <span className="person-photo-card__over">
-                <b>{current.name}</b>
+                {badgeForHref(current.href) ? (
+                  <span className="person-photo-card__badgerow">
+                    <HostBadgeDisc badge={badgeForHref(current.href)} size={76} />
+                    <span className="person-photo-card__badgename">
+                      <b>{current.name}</b>
+                      <HostBadgePill badge={badgeForHref(current.href)} />
+                    </span>
+                  </span>
+                ) : <b>{current.name}</b>}
                 <RolePill p={current} />
               </span>
             </Link>

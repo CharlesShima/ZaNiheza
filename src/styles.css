@@ -2827,3 +2827,16 @@ a.stack-card--0 { cursor: pointer; }
 .home-cta__btn{padding:.95rem 2.6rem;font-size:1.05rem}
 @media(max-width:760px){.signin-art{min-height:170px;flex:none}.signin-art__text{display:none}.signin-panel{margin-top:0;border-radius:0;padding-top:1.25rem}}
 @media(max-width:760px){.home-memories{grid-template-columns:repeat(3,1fr);gap:.6rem}.home-memories .product-card img{aspect-ratio:1}.home-memories .product-card__body{padding:.65rem .7rem .8rem}.home-memories .product-card__body h3{font-size:1rem}.home-memories .product-card__body p{font-size:.85rem}}
+
+/* Host badge tiers: Rising / Star / Pioneer (15 Dec 2026) */
+.host-badge-disc{display:inline-grid;place-items:center;border-radius:50%;border:4px solid #fff;box-shadow:0 10px 24px rgba(0,0,0,.4);flex:0 0 auto}
+.host-badge-disc__core{width:78%;height:78%;border-radius:50%;background:#032F60;display:grid;place-items:center}
+.host-badge-disc__core svg{width:72%;height:72%}
+.host-badge-pill{display:inline-block;color:#fff;font-weight:800;border-radius:999px;padding:5px 11px;font-size:.8rem;line-height:1.2}
+.host-badge-pill--pioneer{background:linear-gradient(90deg,#FEAC2C,#ff5a8a)}
+.host-badge-pill--star{background:linear-gradient(90deg,#ff5a8a,#6C4FD8)}
+.host-badge-pill--rising{background:linear-gradient(90deg,#00c2a8,#2E7D4F)}
+.person-photo-card__badge{position:absolute;left:.9rem;bottom:8.6rem;z-index:3;display:flex;align-items:flex-end;gap:.7rem}
+@media (max-width:760px){.person-photo-card__badge{bottom:8.2rem}}
+.person-photo-card__badgerow{display:flex;align-items:flex-end;gap:.7rem}
+.person-photo-card__badgename{display:grid;gap:.35rem;justify-items:start;padding-bottom:.3rem}

@@ -12,6 +12,8 @@ import { useAsync } from '../lib/useAsync';
 import { getAlbums, getHostActionPhoto, getHost, getHostGroupEvents, getHostPastEventCount, getHostPublicEvents, getHostRates, getHostTrips, getReviews } from '../lib/api';
 import { useView } from '../lib/track';
 import ProfileHero from '../components/ProfileHero';
+import { badgeForSlug } from '../lib/badges';
+import { HostBadgeDisc, HostBadgePill } from '../components/HostBadge';
 import { AlbumsEditor, AlbumsView } from '../components/Albums';
 import { useAuth } from '../lib/auth';
 import { useReactions } from '../components/EventActions';
@@ -89,7 +91,7 @@ export default function HostProfile() {
         cover={h.cover_url || self.data?.cover_url || actionPhoto.data || h.featured_photo}
         photo={h.photo_url || self.data?.avatar_url}
         name={h.name}
-        badge={<span className="ev-badge ev-badge--host">{h.status === 'approved' ? 'Host' : 'Host · preview'}</span>}
+        badge={<><span className="ev-badge ev-badge--host">{h.status === 'approved' ? 'Host' : 'Host · preview'}</span>{badgeForSlug(h.slug) && <><HostBadgeDisc badge={badgeForSlug(h.slug)} size={44} /><HostBadgePill badge={badgeForSlug(h.slug)} /></>}</>}
         place={[h.town || hostPlace(h), h.area].filter(Boolean).join(' · ')}
         tagline={h.tagline || self.data?.tagline || (h.bio && h.bio.length <= 120 ? h.bio : null)}
         stats={[

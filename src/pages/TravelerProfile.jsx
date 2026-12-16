@@ -8,6 +8,8 @@ import FollowButton from '../components/FollowButton';
 import { useAsync } from '../lib/useAsync';
 import { getAlbums, getFollowCounts, getFollowedHosts, getGoing, getPublicList, getReviewsBy, getSavedCount, getTraveler } from '../lib/api';
 import ProfileHero from '../components/ProfileHero';
+import { badgeForSlug } from '../lib/badges';
+import { HostBadgeDisc, HostBadgePill } from '../components/HostBadge';
 import { AlbumsEditor, AlbumsView } from '../components/Albums';
 import { useAuth } from '../lib/auth';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
@@ -53,7 +55,7 @@ export default function TravelerProfile() {
         photo={m.avatar_url}
         illustration={m.avatar_illustration || null}
         name={m.first_name}
-        badge={<span className="ev-badge">Member</span>}
+        badge={<><span className="ev-badge">Member</span>{badgeForSlug(slug) && <><HostBadgeDisc badge={badgeForSlug(slug)} size={44} /><HostBadgePill badge={badgeForSlug(slug)} /></>}</>}
         place={[from, dates && `In Rwanda ${dates}`].filter(Boolean).join(' · ')}
         tagline={m.tagline}
         stats={[
