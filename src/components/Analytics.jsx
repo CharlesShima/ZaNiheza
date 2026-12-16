@@ -19,9 +19,9 @@ export function RangePicker({ days, onChange }) {
   );
 }
 
-export function Tiles({ items }) {
+export function Tiles({ items, className = '' }) {
   return (
-    <div className="an-tiles">
+    <div className={`an-tiles${className ? ` ${className}` : ''}`}>
       {items.filter(Boolean).map((t) => (
         <div key={t.label} className={`an-tile${t.parts ? ' an-tile--wide' : ''}`}>
           {t.parts ? (
