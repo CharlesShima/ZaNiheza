@@ -5,13 +5,15 @@ import ConfirmButton from '../components/ConfirmButton';
 import AuthPanel from '../components/AuthPanel';
 import PhotoField, { analyse, BLUR_WARN, DARK_WARN } from '../components/PhotoField';
 import HostTypePick from '../components/HostTypePick';
+import LanguagePick from '../components/LanguagePick';
+import AreaField from '../components/AreaField';
 import { Loading, Pick, ReviewCard } from '../components/Common';
 import DashLayout from '../components/DashLayout';
 import { IconCalendar, IconHome, IconPin, IconTicket, IconUser, IconUsers, PictoBell, PictoBookMe, PictoEvents, PictoOfferings, PictoPayout, PictoReviews, PictoStats, PictoTrips, PictoVerification } from '../components/Icons';
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
 import PhotosField from '../components/PhotosField';
-import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getConversations, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
+import { cancelEvent, deleteMyEvent, deleteMyTrip, getAlbums, getAllHostBookings, getConversations, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
 import HostStats from '../components/HostStats';
 import LivenessCheck from '../components/LivenessCheck';
 import SelfiePhoneHandoff from '../components/SelfiePhoneHandoff';
@@ -32,110 +34,120 @@ import { hostResumeState, HOST_RESUME_LABEL } from '../lib/hostResume';
 export function HostProfileForm({ compactIntro = false }) {
   const { user, profile, host, refresh } = useAuth();
   const [v, setV] = useState(() => ({
-    name: host?.name || profile?.full_name || '', photo_url: host?.photo_url || profile?.avatar_url || '',
+    name: host?.name || profile?.full_name || '', photo_url: host?.photo_url || profile?.avatar_url || '', photo_hash: host?.photo_hash || null,
     province: host?.province || findDistrict(host?.district)?.province || '', district: host?.district || '', area: host?.area || '',
-    home_city: host?.home_city || '', home_country: host?.home_country || '', interests: host?.interests || [],
-    languages: host?.languages || [], formats: (host?.formats || []).filter((x) => HOST_CATEGORIES.includes(x)).slice(0, 2), three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
-    availability: host?.availability || '', bio: host?.bio || '',
-    cover_url: host?.cover_url || '', tagline: host?.tagline || '',
+    home_city: host?.home_city || profile?.home_city || '', home_country: host?.home_country || profile?.country || '', interests: host?.interests || profile?.interests || [],
+    languages: host?.languages || profile?.languages || [], formats: (host?.formats || []).filter((x) => HOST_CATEGORIES.includes(x)).slice(0, 2), three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
+    availability: host?.availability || '', bio: host?.bio || '', cover_url: host?.cover_url || profile?.cover_url || '', tagline: host?.tagline || profile?.tagline || '',
   }));
-  // Phone lives on the member's profile (private), not on the public host record
   const [phone, setPhone] = useState(profile?.phone || '');
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [fieldErr, setFieldErr] = useState({});
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
+  const donePhotos = Boolean(v.photo_url && v.cover_url), doneAbout = Boolean(v.name.trim() && v.tagline.trim() && v.bio.trim()), donePlace = Boolean(v.province && v.district && v.area.trim());
+  const doneHosting = Boolean(v.formats.length && v.interests.length);
+
+  async function syncProfile(patch) {
+    await supabase.from('profiles').update(patch).eq('id', user.id);
+  }
+  // Cover/profile uploads save immediately. Previously they only saved on
+  // "Save changes", so adding a cover then tapping Add a video lost it.
+  async function savePhoto(kind, url, meta) {
+    setV((x) => kind === 'cover' ? { ...x, cover_url: url } : { ...x, photo_url: url, photo_hash: meta?.hash || x.photo_hash });
+    if (!host) { setMsg('Photo ready. Save your application to keep it.'); return; }
+    const hostPatch = kind === 'cover' ? { cover_url: url } : { photo_url: url, photo_hash: meta?.hash || host.photo_hash || null };
+    const profilePatch = kind === 'cover' ? { cover_url: url } : { avatar_url: url, avatar_illustration: null };
+    const [{ error }, profileRes] = await Promise.all([
+      supabase.from('hosts').update(hostPatch).eq('id', host.id),
+      supabase.from('profiles').update(profilePatch).eq('id', user.id),
+    ]);
+    if (error || profileRes.error) { setMsg(`Photo uploaded but not saved: ${(error || profileRes.error).message}. Tap Save changes to retry.`); return; }
+    await refresh(); setMsg(kind === 'cover' ? 'Cover saved.' : 'Profile photo saved.');
+  }
 
   async function save(e) {
     e.preventDefault();
-    if (!v.district || !v.formats.length || v.formats.length > 2) { setMsg('Choose your district and 1 or 2 host categories: Local Guides, DJs, Travel Creators or Culinary Hosts.'); return; }
-    const p = normalizePhone(phone);
-    if (!p || !phoneLooksRight(p)) { setMsg('Add your phone (WhatsApp) number with the country code, e.g. +250 788 123 456. Hosts need one so we and your guests can reach you.'); return; }
-    if (busy) return;
-    setBusy(true); setMsg('');
-    if (p !== profile?.phone) {
-      const { error: pErr } = await supabase.from('profiles').update({ phone: p }).eq('id', user.id);
-      if (pErr) { setBusy(false); setMsg(friendlyError(pErr)); return; }
-    }
+    const fe = {}; const p = normalizePhone(phone);
+    if (!v.photo_url) fe.photo = 'Add a profile photo. A clear smaller photo can work.';
+    if (!v.name.trim()) fe.name = 'Add your name.';
+    if (!v.tagline.trim()) fe.tagline = 'Add one line that sells you.';
+    if (!v.bio.trim()) fe.bio = 'Add a few lines about you.';
+    if (!p || !phoneLooksRight(p)) fe.phone = 'Add your WhatsApp number with country code, e.g. +250 788 123 456.';
+    if (!v.province) fe.province = 'Choose your province.';
+    if (!v.district) fe.district = 'Choose your district.';
+    if (!v.area.trim()) fe.area = 'Add your area or neighbourhood.';
+    if (!v.formats.length || v.formats.length > 2) fe.formats = 'Choose 1 or 2 host categories.';
+    setFieldErr(fe);
+    if (Object.keys(fe).length) { setMsg('A few required fields are missing. They are marked below. Languages are optional.'); return; }
+    if (busy) return; setBusy(true); setMsg('');
     const d = findDistrict(v.district);
-    const payload = { ...v, cover_url: v.cover_url || null, tagline: v.tagline?.trim() || null, province: d?.province || v.province, town: d?.town || v.district, area: v.area.trim() || null, three_places: v.three_places.map((p) => p.trim()).filter(Boolean) };
+    const payload = { ...v, cover_url: v.cover_url || null, tagline: v.tagline.trim(), bio: v.bio.trim(), province: d?.province || v.province, town: d?.town || v.district, area: v.area.trim(), three_places: v.three_places.map((x) => x.trim()).filter(Boolean) };
     const { error } = host
       ? await supabase.from('hosts').update(payload).eq('id', host.id)
       : await supabase.from('hosts').insert({ ...payload, user_id: user.id, status: isLaunchDistrict(v.district) ? 'pending' : 'waitlist' });
+    if (error) { setBusy(false); setMsg(friendlyError(error)); return; }
+    // One identity everywhere: host onboarding info fills the traveler
+    // profile too, so Add a video never lands on a blank page.
+    const { error: pErr } = await supabase.from('profiles').update({
+      full_name: v.name.trim(), avatar_url: v.photo_url || null, avatar_illustration: null, cover_url: v.cover_url || null,
+      tagline: v.tagline.trim(), phone: p, languages: v.languages, interests: v.interests,
+      home_city: v.home_city || profile?.home_city || null, country: v.home_country || profile?.country || null, profile_done: true,
+    }).eq('id', user.id);
     setBusy(false);
-    if (error) { setMsg(friendlyError(error)); return; }
-    await refresh();
-    setMsg('Saved.');
+    if (pErr) { setMsg(friendlyError(pErr)); return; }
+    await refresh(); setMsg('Saved.');
   }
-
+  const Section = ({ title, done, summary, children, open }) => (
+    <details className="optimize-section" open={open ?? !done}>
+      <summary><span className={done ? 'optimize-check is-done' : 'optimize-check'} aria-hidden="true">{done ? '✓' : '•'}</span><span><strong>{title}</strong>{summary && <small>{summary}</small>}</span><span className="optimize-section__edit">{done ? 'Edit' : 'Add'}</span></summary>
+      <div className="optimize-section__body stack">{children}</div>
+    </details>
+  );
   return (
-    <form className="form card" id="host-profile-form" onSubmit={save}>
+    <form className="form card host-optimize-form" id="host-profile-form" onSubmit={save}>
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{host ? 'Your host page' : 'Create your host profile'}</h2>
-      <section className="host-photos" aria-label="Profile and cover photos">
-        <PhotoField label="Cover photo" sizeHint="Recommended 1600 × 900 landscape · minimum 1000 × 500" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" variant="banner" actionLabel={v.cover_url ? 'Change cover' : 'Add cover photo'} />
-        <PhotoField label="Profile photo" sizeHint="Recommended 800 × 800" value={v.photo_url} onChange={(url, m) => setV((x) => ({ ...x, photo_url: url, photo_hash: m?.hash || null }))} userId={user.id} variant="overlap" actionLabel={v.photo_url ? 'Change profile photo' : 'Add profile photo'} avatarName={v.name || profile?.full_name || '?'} />
-        <details className="photo-help">
-          <summary aria-label="Help choosing profile and cover photos"><span aria-hidden="true">?</span> Photo help</summary>
-          <div className="photo-help__body">
-            <p><strong>Profile photo:</strong> a clear photo of you, recommended <strong>800 × 800</strong>. Travelers use it to recognize you in person.</p>
-            <p><strong>Cover photo:</strong> a wide landscape photo across the top of your page, recommended <strong>1600 × 900</strong> (minimum 1000 × 500). A photo of you hosting works best.</p>
-            <ul>
-              <li>Keep faces and heads away from the edges. Phones crop the sides.</li>
-              <li>Keep the important part near the center, in the phone-safe area.</li>
-              <li>No text, logos, or posters. Real people and places work best.</li>
-              <li>Use JPG, PNG, or WebP.</li>
-            </ul>
-            <p>More answers in the <Link to="/help">Help Center</Link>.</p>
-          </div>
-        </details>
-      </section>
-      <div className="form-grid">
-        <label>Name<input required value={v.name} onChange={(e) => set('name')(e.target.value)} /></label>
-        <label>Phone (WhatsApp)<input type="tel" inputMode="tel" autoComplete="tel" required value={phone} placeholder="+250 788 123 456" onChange={(e) => setPhone(e.target.value)} onBlur={() => setPhone(normalizePhone(phone))} /><span className="hint">Private: only the ZaNiheza team sees it.</span></label>
-      </div>
-      <fieldset>
-        <legend>Where you host <span className="hint">(Rwanda for now)</span></legend>
+      <p className="muted" style={{ margin: 0 }}>What you already gave us is saved and collapsed. Open only what you want to change.</p>
+      <Section title="Photos" done={donePhotos} summary={[v.photo_url && 'Profile photo', v.cover_url && 'Cover'].filter(Boolean).join(' · ') || 'Profile photo required · cover recommended'}>
+        <section className="host-photos" aria-label="Profile and cover photos">
+          <PhotoField label="Cover photo" sizeHint="Recommended 1600 × 900 landscape · smaller can work" value={v.cover_url} onChange={(url) => savePhoto('cover', url)} userId={user.id} round={false} kind="cover" variant="banner" actionLabel={v.cover_url ? 'Change cover' : 'Add cover photo'} />
+          <PhotoField label="Profile photo — required" sizeHint="Recommended 800 × 800 · clear smaller photos can work" value={v.photo_url} onChange={(url, m) => savePhoto('photo', url, m)} userId={user.id} variant="overlap" actionLabel={v.photo_url ? 'Change profile photo' : 'Add profile photo'} avatarName={v.name || profile?.full_name || '?'} />
+          {fieldErr.photo && <span className="form-error" role="alert">{fieldErr.photo}</span>}
+          <details className="photo-help"><summary aria-label="Help choosing profile and cover photos"><span aria-hidden="true">?</span> Photo help</summary>
+            <div className="photo-help__body"><p><strong>Profile:</strong> clear photo of you, 800 × 800 recommended. A clear 400 × 400 or bigger photo can work; check the round preview.</p><p><strong>Cover:</strong> wide landscape across the top, 1600 × 900 recommended. Uploads save immediately.</p><ul><li>Keep faces away from edges; phones crop sides.</li><li>No text, logos, or posters.</li><li>JPG, PNG, or WebP.</li></ul><p>More in the <Link to="/help">Help Center</Link>.</p></div>
+          </details>
+        </section>
+      </Section>
+      <Section title="About you" done={doneAbout} summary={[v.tagline, v.bio].filter(Boolean).join(' · ').slice(0, 110) || 'Name, one line and about'}>
+        <div className="form-grid">
+          <label>Name <span className="hint">(required)</span><input required aria-invalid={!!fieldErr.name} value={v.name} onChange={(e) => set('name')(e.target.value)} />{fieldErr.name && <span className="form-error">{fieldErr.name}</span>}</label>
+          <label>Phone (WhatsApp) <span className="hint">(required)</span><input type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={!!fieldErr.phone} value={phone} placeholder="+250 788 123 456" onChange={(e) => setPhone(e.target.value)} onBlur={() => setPhone(normalizePhone(phone))} /><span className="hint">Private: only the ZaNiheza team sees it.</span>{fieldErr.phone && <span className="form-error">{fieldErr.phone}</span>}</label>
+        </div>
+        <label>One line that sells you <span className="hint">(required, up to 120 characters)</span><input required aria-invalid={!!fieldErr.tagline} maxLength={120} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. I show you the Kigali I grew up in" />{fieldErr.tagline && <span className="form-error">{fieldErr.tagline}</span>}</label>
+        <label>About you <span className="hint">(required)</span><textarea required aria-invalid={!!fieldErr.bio} value={v.bio} placeholder="Why you love your town, what you study or do, what hosting with you feels like" onChange={(e) => set('bio')(e.target.value)} />{fieldErr.bio && <span className="form-error">{fieldErr.bio}</span>}</label>
+        <div className="form-grid">
+          <label>Where you’re from: city <span className="hint">(optional)</span><input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>
+          <label>Country <span className="hint">(optional)</span><input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
+        </div>
+      </Section>
+      <Section title="Where you host" done={donePlace} summary={[v.area, v.district, v.province].filter(Boolean).join(', ') || 'Province, district and area required'}>
         <div className="form-grid">
           <label>Country<select value="Rwanda" disabled><option>Rwanda</option></select></label>
-          <label>Province
-            <select required value={v.province} onChange={(e) => setV((x) => ({ ...x, province: e.target.value, district: '', area: '' }))}>
-              <option value="">Choose a province</option>
-              {PROVINCES.map((p) => <option key={p.name}>{p.name}</option>)}
-            </select>
-          </label>
-          <label>District
-            <select required value={v.district} disabled={!v.province} onChange={(e) => setV((x) => ({ ...x, district: e.target.value, area: '' }))}>
-              <option value="">{v.province ? 'Choose a district' : 'Choose a province first'}</option>
-              {(PROVINCES.find((p) => p.name === v.province)?.districts || []).map((d) => <option key={d.name}>{d.name}</option>)}
-            </select>
-          </label>
-          <label>Area or neighbourhood <span className="hint">(optional)</span>
-            <input list="area-options" value={v.area} placeholder={findDistrict(v.district)?.areas[0] || 'e.g. Kimironko'} onChange={(e) => set('area')(e.target.value)} disabled={!v.district} />
-            <datalist id="area-options">{(findDistrict(v.district)?.areas || []).map((a) => <option key={a} value={a} />)}</datalist>
-          </label>
+          <label>Province <span className="hint">(required)</span><select required aria-invalid={!!fieldErr.province} value={v.province} onChange={(e) => setV((x) => ({ ...x, province: e.target.value, district: '', area: '' }))}><option value="">Choose a province</option>{PROVINCES.map((pr) => <option key={pr.name}>{pr.name}</option>)}</select>{fieldErr.province && <span className="form-error">{fieldErr.province}</span>}</label>
+          <label>District <span className="hint">(required)</span><select required aria-invalid={!!fieldErr.district} value={v.district} disabled={!v.province} onChange={(e) => setV((x) => ({ ...x, district: e.target.value, area: '' }))}><option value="">{v.province ? 'Choose a district' : 'Choose a province first'}</option>{(PROVINCES.find((pr) => pr.name === v.province)?.districts || []).map((d) => <option key={d.name}>{d.name}</option>)}</select>{fieldErr.district && <span className="form-error">{fieldErr.district}</span>}</label>
+          <AreaField value={v.area} district={v.district} required error={fieldErr.area} onChange={set('area')} />
         </div>
-        {v.district && !isLaunchDistrict(v.district) && !host && (
-          <p className="note" style={{ marginTop: '.75rem' }}>We’re starting in Kigali, Musanze, Nyanza, Huye and Rubavu. You can still apply: you’ll join our list for {v.district}, and we’ll contact you when hosting opens there.</p>
-        )}
-      </fieldset>
-      <div className="form-grid">
-        <label>Where you’re from: city <span className="hint">(optional)</span><input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>
-        <label>Country<input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
-      </div>
-      <label>One line that sells you <span className="hint">(optional, up to 120 characters, in your own words)</span><input maxLength={120} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. I show you the Kigali I grew up in: the markets, the hills, the aunties who feed everyone" /></label>
-      <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
-      <HostTypePick value={v.formats} onChange={set('formats')} />
-      <Pick legend="Your vibe" hint="(puts you in Communities like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
-      <fieldset>
-        <legend>My town in 3 places <span className="hint">(the places you’d show a friend)</span></legend>
-        <div className="stack">
-          {v.three_places.map((p, i) => (
-            <input key={i} aria-label={`Place ${i + 1}`} value={p} placeholder={`Place ${i + 1}`} onChange={(e) => set('three_places')(v.three_places.map((x, j) => (j === i ? e.target.value : x)))} />
-          ))}
-        </div>
-      </fieldset>
-      <label>Availability<input value={v.availability} placeholder="e.g. Saturdays, and weekday evenings" onChange={(e) => set('availability')(e.target.value)} /></label>
-      <label>About you<textarea value={v.bio} placeholder="Why you love your town, what you study or do" onChange={(e) => set('bio')(e.target.value)} /></label>
-      {msg && <p className={msg === 'Saved.' ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
+        {v.district && !isLaunchDistrict(v.district) && !host && <p className="note" style={{ margin: 0 }}>We’re starting in Kigali, Musanze, Nyanza, Huye and Rubavu. You can still apply for {v.district}.</p>}
+      </Section>
+      <Section title="How you host" done={doneHosting} summary={[...v.formats, ...v.languages].join(' · ') || 'Categories, vibe and languages'}>
+        <LanguagePick value={v.languages} onChange={set('languages')} />
+        <HostTypePick value={v.formats} onChange={set('formats')} />
+        {fieldErr.formats && <span className="form-error" role="alert">{fieldErr.formats}</span>}
+        <Pick legend="Your vibe" hint="(puts you in Communities like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
+      </Section>
+      <Section title="Places and availability" done={Boolean(v.three_places.some(Boolean) || v.availability)} summary={v.three_places.filter(Boolean).join(' · ') || v.availability || 'Optional, helps travelers choose you'}>
+        <fieldset><legend>My town in 3 places <span className="hint">(the places you’d show a friend)</span></legend><div className="stack">{v.three_places.map((pl, i) => <input key={i} aria-label={`Place ${i + 1}`} value={pl} placeholder={`Place ${i + 1}`} onChange={(e) => set('three_places')(v.three_places.map((x, j) => (j === i ? e.target.value : x)))} />)}</div></fieldset>
+        <label>Availability<input value={v.availability} placeholder="e.g. Saturdays, and weekday evenings" onChange={(e) => set('availability')(e.target.value)} /></label>
+      </Section>
+      {msg && <p className={msg.startsWith('Saved') || msg.endsWith('saved.') ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
       <button className="btn btn--navy" disabled={busy}>{busy ? 'Saving…' : host ? 'Save changes' : 'Send my application'}</button>
     </form>
   );
@@ -211,7 +223,7 @@ export function AddTrip({ onAdded }) {
         <label>Booking closes<select value={v.booking_cutoff_hours} onChange={ev('booking_cutoff_hours')}>{[['1', '1 hour before'], ['2', '2 hours before'], ['6', '6 hours before'], ['12', '12 hours before'], ['24', '1 day before'], ['48', '2 days before']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       </div>
       <Pick legend="Good for people who love" options={INTERESTS} value={v.interests} onChange={set('interests')} />
-      <Pick legend="Hosted in" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
+      <LanguagePick legend="Hosted in" value={v.languages} onChange={set('languages')} />
       <PhotosField value={v.photos} onChange={set('photos')} userId={user.id} />
       {msg && <p className={msg.startsWith('Sent') ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
       <button className="btn btn--amber" disabled={busy}>{busy ? 'Sending…' : 'Send for review'}</button>
@@ -307,7 +319,7 @@ function PublicPageCard({ host }) {
       <div className="url-box">{SITE}{path}</div>
       <p className="muted" style={{ margin: 0 }}>{host.status === 'approved' ? 'Share it with friends and family back home.' : 'Goes live once you’re vetted.'}</p>
       <div className="public-page-card__actions">
-        {host.status === 'approved' && <Link className="btn btn--navy btn--small" to={path}>View my page</Link>}
+        <Link className="btn btn--navy btn--small" to={path}>{host.status === 'approved' ? 'View my page' : 'Preview my host page'}</Link>
         <button type="button" className="btn btn--outline btn--small" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
       </div>
     </section>
@@ -974,37 +986,44 @@ function PayoutForm() {
 }
 
 function HostSettings() {
-  const { host, profile } = useAuth();
+  const { host, profile, user } = useAuth();
   const [params] = useSearchParams();
   const [tab, setTab] = useState(params.get('payout') ? 'payout' : 'page');
+  const albums = useAsync(() => getAlbums(user.id).catch(() => []), [user.id]);
+  const media = (albums.data || []).flatMap((a) => a.photos || []);
+  const hasVideo = media.some((x) => /\.(mp4|webm|mov)(\?|$)/i.test(x.url || ''));
+  const hostPath = `/hosts/${host.slug || host.id}`;
+  const checks = [
+    { label: 'Profile photo', done: Boolean(host.photo_url || profile?.avatar_url), href: '#host-profile-form', action: 'Add photo' },
+    { label: 'Cover photo', done: Boolean(host.cover_url || profile?.cover_url), href: '#host-profile-form', action: 'Add cover' },
+    { label: 'About you', done: Boolean((host.bio || '').trim() && (host.tagline || profile?.tagline || '').trim()), href: '#host-profile-form', action: 'Write about you' },
+    { label: 'A video of you hosting', done: hasVideo, to: `${hostPath}?add=video`, action: 'Add a video' },
+    { label: 'Where and how you host', done: Boolean(host.area && host.district && host.formats?.length), href: '#host-profile-form', action: 'Finish details' },
+  ];
+  const next = checks.find((c) => !c.done);
+  const doneCount = checks.filter((c) => c.done).length;
   return (
     <div style={{ maxWidth: 820 }} className="stack">
-      <div>
-        <h2 style={{ fontSize: '1.8rem', margin: 0 }}>Settings</h2>
-        <p className="muted" style={{ margin: '.25rem 0 0' }}>Your public host page, private account information, and payout details.</p>
-      </div>
+      <div><h2 style={{ fontSize: '1.8rem', margin: 0 }}>Settings</h2><p className="muted" style={{ margin: '.25rem 0 0' }}>Your public host page, private account information, and payout details.</p></div>
       <div className="segmented" role="tablist" aria-label="Settings">
-        {[['page', 'Host page'], ['account', 'Account information'], ['payout', 'Payout']].map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{label}</button>
-        ))}
+        {[['page', 'Host page'], ['account', 'Account information'], ['payout', 'Payout']].map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{label}</button>)}
       </div>
-      {tab === 'page' ? (
-        <>
-          {params.get('optimize') && (
-            <section className="card stack optimize-host" aria-label="Optimize your host profile">
-              <h3 style={{ margin: 0 }}>While we check your ID within 24 hours</h3>
-              <p style={{ margin: 0 }}>Optimize your host profile now: add your best photo and cover below, add a video, and finalize your page so travelers are ready to meet you once verified.</p>
-              <div className="optimize-host__actions">
-                <a className="btn btn--amber btn--small" href="#host-profile-form">Add photo and finalize</a>
-                {profile?.slug && <Link className="btn btn--outline btn--small" to={`/travelers/${profile.slug}`}>Add a video</Link>}
-                {host.slug && <Link className="btn btn--outline btn--small" to={`/hosts/${host.slug}`}>Preview host page</Link>}
-              </div>
-            </section>
-          )}
-          <PublicPageCard host={host} />
-          <HostProfileForm />
-        </>
-      ) : tab === 'account' ? <AccountInfoForm /> : <PayoutForm />}
+      {tab === 'page' ? (<>
+        <section className="card stack optimize-host" aria-label="Optimize your host profile">
+          <div><h3 style={{ margin: 0 }}>{next ? 'Finish your host profile' : 'Your host profile is ready'}</h3>
+          <p className="muted" style={{ margin: '.3rem 0 0' }}>{doneCount} of {checks.length} done. {host.status !== 'approved' ? 'While we check your ID within 24 hours, do the next one only. Everything you already gave us is saved below.' : 'Completed parts stay collapsed below.'}</p></div>
+          <ol className="optimize-checklist">{checks.map((c) => <li key={c.label} className={c.done ? 'is-done' : c === next ? 'is-next' : ''}><span aria-hidden="true">{c.done ? '✓' : '•'}</span><span>{c.label}</span><small>{c.done ? 'Done' : c === next ? 'Next' : 'Later'}</small></li>)}</ol>
+          <div className="optimize-host__actions">
+            {next ? (next.to ? <Link className="btn btn--amber btn--small" to={next.to}>{next.action}</Link> : <a className="btn btn--amber btn--small" href={next.href}>{next.action}</a>)
+              : <Link className="btn btn--amber btn--small" to={hostPath}>Preview host page</Link>}
+            {!hasVideo && next?.label !== 'A video of you hosting' && <Link className="btn btn--outline btn--small" to={`${hostPath}?add=video`}>Add a video</Link>}
+            <Link className="btn btn--outline btn--small" to={hostPath}>Preview host page</Link>
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>Your link: <strong>{SITE}{hostPath}</strong></p>
+        </section>
+        <PublicPageCard host={host} />
+        <HostProfileForm />
+      </>) : tab === 'account' ? <AccountInfoForm /> : <PayoutForm />}
       <Link className="btn btn--outline dash-wide-only" to="/me">Switch to traveling</Link>
     </div>
   );

@@ -10,6 +10,7 @@ import { IconFeed, IconHome, IconPlane, IconSparkle, IconTicket, IconUser, IconU
 import { Avatar, Loading, Pick, TripCard } from '../components/Common';
 import AvatarPicker from '../components/AvatarPicker';
 import AvatarSetup from '../components/AvatarSetup';
+import LanguagePick from '../components/LanguagePick';
 import { useAuth } from '../lib/auth';
 import { hostResumeState } from '../lib/hostResume';
 import { setMode } from '../lib/mode';
@@ -76,7 +77,7 @@ export function ProfileForm({ onSaved }) {
         <label>Home city<input value={v.home_city} onChange={ev('home_city')} autoComplete="address-level2" /></label>
         <label>Country<input value={v.country} onChange={ev('country')} autoComplete="country-name" /></label>
       </div>
-      <Pick legend="4. Languages you speak" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
+      <LanguagePick legend="4. Languages you speak" value={v.languages} onChange={set('languages')} />
       <Pick legend="5. What you love" options={INTERESTS} value={v.interests} onChange={set('interests')} />
       <Pick legend="6. Towns you’d love to see" options={TOWNS} value={v.towns} onChange={set('towns')} />
       <label>7. Travel style
@@ -337,7 +338,7 @@ function ProfileCard({ go }) {
       )}
       <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <button className="btn btn--outline btn--small" onClick={() => go('profile')}>Optimize My Profile</button>
-        {profile?.slug && <Link className="btn btn--text btn--small" to={`/travelers/${profile.slug}`}>See my public profile</Link>}
+        {host?.slug ? <Link className="btn btn--text btn--small" to={`/hosts/${host.slug}`}>See my host page</Link> : profile?.slug && <Link className="btn btn--text btn--small" to={`/travelers/${profile.slug}`}>See my public profile</Link>}
       </div>
     </div>
   );

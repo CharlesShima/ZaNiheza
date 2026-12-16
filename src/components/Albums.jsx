@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Lightbox } from './PhotoGallery';
 import { uploadImage } from '../lib/supabase';
 import { deleteAlbum, getAlbums, saveAlbum, syncGallery } from '../lib/api';
@@ -13,6 +14,7 @@ const MAX_PHOTOS = 20;
 // Someone's albums on their public page: each with a title and photos with captions. Tap a photo for the slider.
 export function AlbumsView({ albums = [], ownerId = null }) {
   const { user, host, profile, refresh } = useAuth();
+  const [params] = useSearchParams();
   const [open, setOpen] = useState(null); // { album, index }
   const [all, setAll] = useState({});
   const [editing, setEditing] = useState(false);
@@ -60,6 +62,10 @@ export function AlbumsView({ albums = [], ownerId = null }) {
     .filter((a) => a.photos.length);
   // Owner = signed in as the profile owner. Visitors/signed-out see share only, never the plus.
   const isOwner = !!user && (ownerId ? user.id === ownerId : list.some((a) => a.owner_id === user.id));
+  const addParam = params.get('add');
+  useEffect(() => {
+    if (isOwner && ['video', 'photo', 'album'].includes(addParam)) { setSheet(true); setSheetType(addParam); chooseTab(addParam === 'album' ? 'album' : addParam); }
+  }, [isOwner, addParam]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!list.length && !isOwner) return null;
   return (
     <section className="albums" aria-label="Photo albums">
@@ -126,8 +132,8 @@ export function AlbumsView({ albums = [], ownerId = null }) {
             {a.id !== 'charles-videos' && <ConfirmButton question="Delete this photo?" yes="Delete photo" no="Keep it" onConfirm={async () => { await persist(a.photos.filter((_,k)=>k!==open.index)); setOpen(null); }}><PictoDelete /> Delete photo</ConfirmButton>}
           </div>}
         </div> ); })() : null}
-      {isOwner && <button type="button" className="btn btn--outline btn--small" onClick={() => setManage(!manage)}>{manage ? 'Close manage photos' : 'Manage photos'}</button>}
-      {manage && <AlbumsEditor />}
+      {isOwner && tab === 'photo' && shownList.some((a) => a.photos.length) && <button type="button" className="btn btn--outline btn--small" onClick={() => setManage(!manage)}>{manage ? 'Close manage photos' : 'Manage photos'}</button>}
+      {manage && tab === 'photo' && <AlbumsEditor />}
     </section>
   );
 }

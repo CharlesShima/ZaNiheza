@@ -29,7 +29,7 @@ export default function BottomNav() {
     );
   }
 
-  const ownProfile = host?.slug && host.status === 'approved' ? `/hosts/${host.slug}` : profile?.slug ? `/travelers/${profile.slug}` : '/me?tab=profile';
+  const ownProfile = host?.slug ? `/hosts/${host.slug}` : profile?.slug ? `/travelers/${profile.slug}` : '/me?tab=profile';
   const meActive = ['/me', '/host', '/join', '/login'].includes(pathname) || pathname === ownProfile;
   const items = [
     ['/feed', 'Feed', <PictoFeed key="i" />, pathname === '/feed', ''],

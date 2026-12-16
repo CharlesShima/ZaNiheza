@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import PhotoField from '../components/PhotoField';
 import PlaceField from '../components/PlaceField';
-import { Pick } from '../components/Common';
+import LanguagePick from '../components/LanguagePick';
+import AreaField from '../components/AreaField';
 import { PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeHiking, PictoVibeNightlife, PictoVibePosh } from '../components/Icons';
 import { IdUpload, LivenessStep, SafetyPledgeStep } from './HostApply';
 import HostTypePick from '../components/HostTypePick';
@@ -14,7 +15,7 @@ import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { groupsOf } from '../lib/categories';
 import { JOIN_AS_KEY } from '../components/JoinChooser';
 import { hostResumeState, HOST_RESUME_LABEL } from '../lib/hostResume';
-import { HOST_CATEGORIES, LANGUAGES, TRAVEL_STYLES } from '../lib/content';
+import { HOST_CATEGORIES, TRAVEL_STYLES } from '../lib/content';
 import { PROVINCES, findDistrict, isLaunchDistrict } from '../lib/rwanda';
 import AvatarPicker from '../components/AvatarPicker';
 
@@ -65,6 +66,7 @@ export default function Onboarding() {
   const interacted = useRef(false);
   const resumeAppliedFor = useRef(authHost && hostIntent ? `${authHost.id}:${initialResume.next}` : null);
   const [err, setErr] = useState('');
+  const [fieldErr, setFieldErr] = useState({});
   const [busy, setBusy] = useState(false);
   // QR resume must never silently show a blank Step 1: if this signed-in
   // account has no host record, say so with the email and offer switch.
@@ -236,12 +238,16 @@ export default function Onboarding() {
     setErr('');
     if (step === 0 && !role) return;
     if (step === 1) {
-      if (!v.full_name.trim()) { setErr('Please add your name.'); return; }
-      if (!v.tagline.trim()) { setErr('Add one line about you — it is how people meet you.'); return; }
-      const phone = normalizePhone(v.phone);
-      if (host && !phone) { setErr('Add your phone (WhatsApp) number. Hosts need one so we and your guests can reach you.'); return; }
-      if (phone && !phoneLooksRight(phone)) { setErr('That phone number doesn’t look right. Include the country code, e.g. +250 788 123 456.'); return; }
-      if (host && !v.district) { setErr('Choose the district where you’d host.'); return; }
+      const fe = {}; const phone = normalizePhone(v.phone);
+      if (!v.full_name.trim()) fe.full_name = 'Add your name.';
+      if (!v.tagline.trim()) fe.tagline = 'Add one line about you — it is how people meet you.';
+      if (host && !phone) fe.phone = 'Add your phone (WhatsApp) number so we and your guests can reach you.';
+      else if (phone && !phoneLooksRight(phone)) fe.phone = 'Include the country code, e.g. +250 788 123 456.';
+      if (host && !v.province) fe.province = 'Choose your province.';
+      if (host && !v.district) fe.district = 'Choose the district where you’d host.';
+      if (host && !v.area.trim()) fe.area = 'Add your area or neighbourhood.';
+      setFieldErr(fe);
+      if (Object.keys(fe).length) { setErr('A few required fields are missing. They are marked below. Languages are optional.'); return; }
       if (!v.avatar_url && (host || !v.avatar_illustration)) { setPhotoPrompt(true); return; }
     }
     if (step === 2) { save(); return; }
@@ -396,7 +402,7 @@ export default function Onboarding() {
           {!resumeGate && step === 1 && (
             <section className="card stack" style={{ maxWidth: 720 }}>
               <h1 style={{ fontSize: '2rem', margin: 0 }}>About you</h1>
-              <PhotoField label="Your photo — recommended" value={v.avatar_url} onChange={(url, m) => setV((x) => ({ ...x, avatar_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
+              <PhotoField label={host ? "Your photo — required" : "Your photo — recommended"} sizeHint="800 × 800 recommended · clear smaller photos can work" value={v.avatar_url} onChange={(url, m) => setV((x) => ({ ...x, avatar_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
               <p className="small muted" style={{ margin: 0 }}>Add your most amazing travel photo — the one that says who you are.</p>
               {host ? (
                 <p className="small muted" style={{ margin: 0 }}>Hosts use a real photo — it’s part of verification, and travelers meet you in person.</p>
@@ -408,39 +414,36 @@ export default function Onboarding() {
                 </details>
               )}
               <div className="form-grid">
-                <label>Your name<input value={v.full_name} onChange={(e) => set('full_name')(e.target.value)} autoComplete="name" /></label>
+                <label>Your name <span className="hint">(required)</span><input aria-invalid={!!fieldErr.full_name} value={v.full_name} onChange={(e) => set('full_name')(e.target.value)} autoComplete="name" />{fieldErr.full_name && <span className="form-error">{fieldErr.full_name}</span>}</label>
                 <label>One line about you <span className="hint">(required — {v.tagline.length}/90)</span>
-                  <input maxLength={90} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. Market hunter, coffee first, always up for a sunrise walk." />
+                  <input aria-invalid={!!fieldErr.tagline} maxLength={90} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. Market hunter, coffee first, always up for a sunrise walk." />{fieldErr.tagline && <span className="form-error">{fieldErr.tagline}</span>}
                 </label>
-                <label>Phone (WhatsApp) {host ? '' : <span className="hint">(optional)</span>}
-                  <input type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={(e) => set('phone')(e.target.value)} onBlur={() => set('phone')(normalizePhone(v.phone))} />
-                  <span className="hint">Private: never shown on your profile. So your host can reach you on WhatsApp.{host ? ' Hosts need one so we and your guests can reach you.' : ''}</span>
+                <label>Phone (WhatsApp) {host ? <span className="hint">(required)</span> : <span className="hint">(optional)</span>}
+                  <input aria-invalid={!!fieldErr.phone} type="tel" inputMode="tel" autoComplete="tel" value={v.phone} placeholder="+250 788 123 456" onChange={(e) => set('phone')(e.target.value)} onBlur={() => set('phone')(normalizePhone(v.phone))} />
+                  <span className="hint">Private: never shown on your profile. So your host can reach you on WhatsApp.{host ? ' Hosts need one so we and your guests can reach you.' : ''}</span>{fieldErr.phone && <span className="form-error">{fieldErr.phone}</span>}
                 </label>
                 {!host && <label>Home city<input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>}
                 {!host && <label>Country<input value={v.country} placeholder="e.g. Nigeria" onChange={(e) => set('country')(e.target.value)} autoComplete="country-name" /></label>}
                 {host && (
                   <>
-                    <label>Province
-                      <select value={v.province} onChange={(e) => setV((x) => ({ ...x, province: e.target.value, district: '', area: '' }))}>
+                    <label>Province <span className="hint">(required)</span>
+                      <select aria-invalid={!!fieldErr.province} value={v.province} onChange={(e) => setV((x) => ({ ...x, province: e.target.value, district: '', area: '' }))}>
                         <option value="">Choose a province</option>
                         {PROVINCES.map((p) => <option key={p.name}>{p.name}</option>)}
-                      </select>
+                      </select>{fieldErr.province && <span className="form-error">{fieldErr.province}</span>}
                     </label>
-                    <label>District
-                      <select value={v.district} disabled={!v.province} onChange={(e) => setV((x) => ({ ...x, district: e.target.value, area: '' }))}>
+                    <label>District <span className="hint">(required)</span>
+                      <select aria-invalid={!!fieldErr.district} value={v.district} disabled={!v.province} onChange={(e) => setV((x) => ({ ...x, district: e.target.value, area: '' }))}>
                         <option value="">{v.province ? 'Choose a district' : 'Choose a province first'}</option>
                         {(PROVINCES.find((p) => p.name === v.province)?.districts || []).map((d) => <option key={d.name}>{d.name}</option>)}
-                      </select>
+                      </select>{fieldErr.district && <span className="form-error">{fieldErr.district}</span>}
                     </label>
-                    <label className="span-2">Area or neighbourhood <span className="hint">(optional)</span>
-                      <input list="ob-areas" value={v.area} disabled={!v.district} placeholder={findDistrict(v.district)?.areas[0] || 'e.g. Kimironko'} onChange={(e) => set('area')(e.target.value)} />
-                      <datalist id="ob-areas">{(findDistrict(v.district)?.areas || []).map((a) => <option key={a} value={a} />)}</datalist>
-                    </label>
+                    <div className="span-2"><AreaField value={v.area} district={v.district} required error={fieldErr.area} onChange={set('area')} /></div>
                     {v.district && !isLaunchDistrict(v.district) && <p className="note span-2" style={{ margin: 0 }}>We’re vetting hosts in Kigali, Musanze, Nyanza, Huye and Rubavu first. You’ll join our list for {v.district}.</p>}
                   </>
                 )}
               </div>
-              <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
+              <LanguagePick value={v.languages} onChange={set('languages')} />
             </section>
           )}
 
@@ -546,11 +549,11 @@ export default function Onboarding() {
                 <h2 id="photo-prompt-title" style={{ margin: 0 }}>Add a photo so people recognize you?</h2>
                 <p className="muted" style={{ margin: 0 }}>
                   ZaNiheza is about meeting in person. A clear photo helps travelers and hosts recognize you and feel safe meeting.
-                  {host ? ' Hosts need a real photo to complete their profile for the verification badge.' : ' Photo profiles also show first in People.'}
+                  {host ? ' Hosts need a real photo before continuing. A clear smaller photo can work; 800 × 800 is recommended.' : ' Photo profiles also show first in People.'}
                 </p>
                 <div className="photo-prompt__actions">
                   <button type="button" className="btn btn--amber" onClick={() => setPhotoPrompt(false)}>Add a photo</button>
-                  <button type="button" className="btn btn--outline" onClick={() => { setPhotoPrompt(false); setStep(2); window.scrollTo(0, 0); }}>Continue without photo</button>
+                  {!host && <button type="button" className="btn btn--outline" onClick={() => { setPhotoPrompt(false); setStep(2); window.scrollTo(0, 0); }}>Continue without photo</button>}
                 </div>
               </div>
             </div>

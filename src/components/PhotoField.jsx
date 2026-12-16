@@ -13,8 +13,8 @@ const DARK_DECLINE = 25;
 export const DARK_WARN = 45;
 const MAX_ORIGINAL_MB = 15; // phone photos are often 3-8 MB; we shrink them before upload (always well under 5 MB)
 const KINDS = {
-  person: { minW: 800, minH: 800, label: '800 × 800' },
-  cover: { minW: 1000, minH: 500, label: '1000 × 500', soft: true }, // event and Trip photos: warn only
+  person: { minW: 800, minH: 800, hardW: 300, hardH: 300, label: '800 × 800', soft: true },
+  cover: { minW: 1600, minH: 900, hardW: 400, hardH: 225, label: '1600 × 900', soft: true },
 };
 
 export async function analyse(file) {
@@ -68,17 +68,17 @@ export default function PhotoField({ label, value, onChange, userId, round = tru
     let a;
     try { a = await analyse(f); } catch { setErr('We couldn’t open this photo. Please try a JPG or PNG.'); return; }
     const small = a.width < rules.minW || a.height < rules.minH;
-    const retake = 'Please retake it in good light and upload a sharper one.';
-    if (!rules.soft) {
-      if (small) { setErr(`This photo is too small (${a.width} × ${a.height}). Please use one at least ${rules.label} pixels.`); return; }
-      if (a.blur < BLUR_DECLINE) { setErr(`This photo looks blurry. ${retake}`); return; }
-      if (a.brightness < DARK_DECLINE) { setErr(`This photo is too dark. ${retake}`); return; }
-    }
-    // Event and Trip photos are never declined (posters can be dark or soft on purpose), only flagged
+    const tiny = a.width < (rules.hardW || 300) || a.height < (rules.hardH || 300);
+    if (tiny) { setErr(`This photo is too small to show clearly (${a.width} × ${a.height}). Please choose one at least ${rules.hardW || 300} × ${rules.hardH || 300} pixels. ${rules.label} is recommended.`); return; }
+    // Good-photo standard without discouraging people: warn and let them
+    // retake or use it anyway. Google/profile photos around 554 × 554 work.
     const warnings = [];
-    if (rules.soft && small) warnings.push(`This photo is small (${a.width} × ${a.height}) and may look soft on the card. ${rules.label} or bigger works best.`);
-    if (a.blur < BLUR_WARN) warnings.push('This photo looks a bit blurry. Are you sure?');
-    if (a.brightness < DARK_WARN) warnings.push('This photo is quite dark. Are you sure?');
+    if (small) warnings.push(kind === 'person'
+      ? `This photo is ${a.width} × ${a.height}. ${rules.label} is recommended for the sharpest card, but this can work. Check the round preview: if your face is clear, use it.`
+      : `This cover is ${a.width} × ${a.height}. ${rules.label} landscape is recommended; smaller covers may look soft across the top of your page.`);
+    if (a.blur < BLUR_WARN) warnings.push('This photo looks a bit blurry. Retake in good light if you can, or use it anyway.');
+    if (a.brightness < DARK_WARN) warnings.push('This photo is quite dark. Retake in brighter light if you can, or use it anyway.');
+    if (a.glare > 0.18) warnings.push('This photo has bright glare. Check your face is easy to see, or retake it.');
     setCheck({ file: f, preview: URL.createObjectURL(f), warnings });
   }
 
@@ -97,7 +97,7 @@ export default function PhotoField({ label, value, onChange, userId, round = tru
   return (
     <div className={`label photo-field photo-field--${variant}`}>
       <span className="photo-field__label">{label}{sizeHint && <span className="hint photo-field__size">{sizeHint}</span>}</span>
-      {variant === 'default' && kind === 'person' && !value && !check && <span className="hint photo-rule">A clear, bright photo of you, ideally doing something you love. Not blurry, not a close-up passport-style headshot, at least 800 × 800 pixels.</span>}
+      {variant === 'default' && kind === 'person' && !value && !check && <span className="hint photo-rule">A clear, bright photo of you, ideally doing something you love. Not blurry, not a close-up passport-style headshot, 800 × 800 pixels is recommended. A clear smaller photo, about 400 × 400 or bigger, can still work.</span>}
       {check ? (
         <div className="photo-check">
           <div className="photo-check__preview">

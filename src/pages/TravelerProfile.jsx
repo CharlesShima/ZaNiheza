@@ -28,7 +28,7 @@ export default function TravelerProfile() {
   const hosts = useAsync(() => (m ? getFollowedHosts(m.id).catch(() => []) : Promise.resolve([])), [m?.id]);
   const reviews = useAsync(() => (m ? getReviewsBy(m.id).catch(() => []) : Promise.resolve([])), [m?.id]);
   const [delta, setDelta] = useState(0);
-  const { user } = useAuth();
+  const { user, host: myHost } = useAuth();
   const albums = useAsync(() => (m ? getAlbums(m.id).catch(() => []) : Promise.resolve([])), [m?.id]);
   const myList = useAsync(() => (m ? getPublicList(m.id) : Promise.resolve(null)), [m?.id]);
   const saved = useAsync(() => (m ? getSavedCount(m.id) : Promise.resolve(null)), [m?.id]);
@@ -37,6 +37,7 @@ export default function TravelerProfile() {
   if (!m) return <NotFound />;
   // Hosts keep one page: their host page
   if (m.is_host && m.host_slug) return <Navigate to={`/hosts/${m.host_slug}`} replace />;
+  if (user?.id === m.id && myHost?.slug) return <Navigate to={`/hosts/${myHost.slug}`} replace />;
 
   const from = [m.home_city, m.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i && !(i>0 && a[0].includes(v))).join(', ');
   const dates = m.rwanda_from ? `${formatDate(m.rwanda_from, { day: 'numeric', month: 'short' })}${m.rwanda_to ? ` – ${formatDate(m.rwanda_to, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` : '';

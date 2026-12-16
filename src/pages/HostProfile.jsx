@@ -50,7 +50,8 @@ export default function HostProfile() {
   const evIds = [...(events.data || []).map((e) => e.id), ...(groupEvents.data || []).map((g) => g.event.id)];
   const reactions = useReactions(evIds);
   if (host.loading) return <div className="container section"><Loading /></div>;
-  if (!h || h.status !== 'approved') return <NotFound />;
+  const isOwner = Boolean(user?.id && h?.user_id === user.id);
+  if (!h || (h.status !== 'approved' && !isOwner)) return <NotFound />;
   // Old links used the host's id: send them to the named address
   if (isUuid(slug) && h.slug) return <Navigate to={`/hosts/${h.slug}`} replace />;
 
@@ -78,12 +79,12 @@ export default function HostProfile() {
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Person', name: h.name, image: h.photo_url || undefined, homeLocation: h.town, url }} />
       <ProfileHero
         userId={h.user_id}
-        cover={h.cover_url || actionPhoto.data || h.featured_photo}
-        photo={h.photo_url}
+        cover={h.cover_url || self.data?.cover_url || actionPhoto.data || h.featured_photo}
+        photo={h.photo_url || self.data?.avatar_url}
         name={h.name}
-        badge={<span className="ev-badge ev-badge--host">Host</span>}
+        badge={<span className="ev-badge ev-badge--host">{h.status === 'approved' ? 'Host' : 'Host · preview'}</span>}
         place={[h.town || hostPlace(h), h.area].filter(Boolean).join(' · ')}
-        tagline={h.tagline || (h.bio && h.bio.length <= 120 ? h.bio : null)}
+        tagline={h.tagline || self.data?.tagline || (h.bio && h.bio.length <= 120 ? h.bio : null)}
         stats={[
           { label: 'Followers', value: counts.data ? <FollowersCount userId={h.user_id} count={Number(counts.data.followers) + delta} label="" /> : '…' },
           { label: 'Following', value: counts.data ? Number(counts.data.following) || 0 : '…' },
@@ -100,7 +101,7 @@ export default function HostProfile() {
       <section className="section" style={{ paddingTop: '1.5rem' }}>
         <div className="container detail">
           <div className="stack" style={{ gap: '1.75rem' }}>
-            <p className="phero-verified small"><span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span>{from && <> From {from}.</>}{h.languages?.length > 0 && <> Speaks {h.languages.join(', ')}.</>}</p>
+            <p className="phero-verified small">{h.status === 'approved' ? <span className="status-pill status-pill--navy">ID-verified by ZaNiheza</span> : <span className="status-pill">Preview only — goes live once you’re vetted</span>}{from && <> From {from}.</>}{h.languages?.length > 0 && <> Speaks {h.languages.join(', ')}.</>}</p>
             <div className="profile-about"><h2 className="psec" style={{marginTop:0}}>About</h2>{h.bio && <><p className={aboutOpen?'lead':'lead about-snapshot'} style={{ margin: 0 }}>{h.bio}</p>{h.bio.length>140 && <button type="button" className="btn btn--text" onClick={()=>setAboutOpen(!aboutOpen)}>{aboutOpen?'Show less':'Read more'}</button>}</>}{(() => { const cats = [...new Set([...categoriesOf(h), ...(self.data ? categoriesOf(self.data) : [])])].map((c) => CATEGORIES.find((x) => x.key === c)).filter(Boolean); return cats.length ? <div className="chips" style={{marginTop:'.7rem'}}>{cats.map((c) => <VibeChip key={c.key} cat={c} />)}</div> : null; })()}{h.formats?.length > 0 && <div className="chips" style={{marginTop:'.5rem'}}>{h.formats.map((f) => <span key={f} className="chip chip--solid">{f}</span>)}</div>}</div>
             {(() => { const seed = /charles/i.test(h.name) ? [{ id:'charles-videos', owner_id:h.user_id, title:'My videos', photos:[{url:'/profile-videos/charles-1.mp4',caption:'Saying hello'},{url:'/profile-videos/charles-2.mp4',caption:'By the water'},{url:'/profile-videos/charles-3.mp4',caption:'Outside the arena'},{url:'/profile-videos/charles-4.mp4',caption:'Walking in Kigali'}] }] : []; const all=[...seed,...(albums.data||[])]; return (all.length || user?.id === h.user_id) ? <AlbumsView albums={all} ownerId={h.user_id} /> : <PhotoGallery photos={h.gallery || []} featured={h.featured_photo} name={first} />; })()}
             
