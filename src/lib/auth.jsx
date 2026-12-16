@@ -34,7 +34,14 @@ export function AuthProvider({ children }) {
     if (uid && loadedFor !== uid) {
       try {
         const c = JSON.parse(sessionStorage.getItem('zn_me') || 'null');
-        if (c?.uid === uid) { setProfile(c.p); setHost(c.h); setLoadedFor(uid); }
+        if (c?.uid === uid) {
+          setProfile(c.p); setHost(c.h);
+          // A cached "no host yet" can be stale when onboarding was started on
+          // another device (web -> QR -> phone). Do not mark loading done in
+          // that case, or onboarding mounts at Step 1 before the fresh host
+          // record arrives. The refresh below settles it from the server.
+          if (c.h || c.p?.profile_done) setLoadedFor(uid);
+        }
       } catch { /* nothing saved */ }
     }
     refresh();

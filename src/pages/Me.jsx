@@ -11,6 +11,7 @@ import { Avatar, Loading, Pick, TripCard } from '../components/Common';
 import AvatarPicker from '../components/AvatarPicker';
 import AvatarSetup from '../components/AvatarSetup';
 import { useAuth } from '../lib/auth';
+import { hostResumeState } from '../lib/hostResume';
 import { setMode } from '../lib/mode';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { supabase, uploadImage } from '../lib/supabase';
@@ -401,8 +402,14 @@ export default function Me() {
   if (loading) return <div className="container section"><Loading /></div>;
   if (!user) return <Navigate to="/login?next=/me" replace />;
 
-  const hostOnboarding = (() => { try { return localStorage.getItem('zn_host_onboarding') === user.id; } catch { return false; } })();
-  if (!profile?.profile_done && (!host || hostOnboarding)) return <Onboarding />;
+  // Server-state resume, no localStorage: an existing host record means host
+  // onboarding continues at its exact missing step on any device (QR handoff).
+  // Explicit host intent (?as=host / ?resume=) resumes even if profile_done.
+  const hostIntent = params.get('as') === 'host' || params.get('resume');
+  if (host && hostIntent && hostResumeState(host).complete && profile?.profile_done) {
+    return <Navigate to="/host?tab=settings&optimize=1" replace />;
+  }
+  if (!profile?.profile_done || (host && hostIntent)) return <Onboarding />;
 
   const current = tab || (profile?.profile_done ? 'overview' : 'profile');
   const upcoming = (trips.data || []).filter((t) => t.status === 'approved' && (!t.starts_at || new Date(t.starts_at) > new Date()));

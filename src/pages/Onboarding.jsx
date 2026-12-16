@@ -13,6 +13,7 @@ import { joinGroups, requestAiMatches } from '../lib/api';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { groupsOf } from '../lib/categories';
 import { JOIN_AS_KEY } from '../components/JoinChooser';
+import { hostResumeState, HOST_RESUME_LABEL } from '../lib/hostResume';
 import { HOST_CATEGORIES, LANGUAGES, TRAVEL_STYLES } from '../lib/content';
 import { PROVINCES, findDistrict, isLaunchDistrict } from '../lib/rwanda';
 import AvatarPicker from '../components/AvatarPicker';
@@ -45,8 +46,13 @@ export default function Onboarding() {
     if (p === 'host' || p === 'traveler') return p;
     try { const s = localStorage.getItem(JOIN_AS_KEY); return s === 'host' || s === 'traveler' ? s : null; } catch { return null; }
   })();
-  const [step, setStep] = useState(chosen === 'host' && authHost ? 3 : chosen ? 1 : 0);
-  const [role, setRole] = useState(chosen);
+  // Server-state resume: an existing host record wins over this device's
+  // localStorage, so web -> QR -> phone lands on the exact missing step.
+  const initialResume = hostResumeState(authHost);
+  const resumeStep = (r) => (r.next === 'profile' ? 1 : r.next === 'optimize' ? 4 : 3);
+  const hostIntent = chosen === 'host' || params.get('resume') || (authHost && params.get('as') !== 'traveler');
+  const [step, setStep] = useState(authHost && hostIntent ? resumeStep(initialResume) : chosen ? 1 : 0);
+  const [role, setRole] = useState(authHost && hostIntent ? 'host' : chosen);
   const [v, setV] = useState({
     full_name: authHost?.name || profile?.full_name || '', avatar_url: authHost?.photo_url || profile?.avatar_url || '', avatar_illustration: profile?.avatar_illustration || '', photo_hash: authHost?.photo_hash || null, phone: profile?.phone || '', home_city: authHost?.home_city || '', country: authHost?.home_country || '',
     province: authHost?.province || '', district: authHost?.district || '', area: authHost?.area || '', languages: authHost?.languages?.length ? authHost.languages : profile?.languages?.length ? profile.languages : ['English'],
@@ -56,6 +62,8 @@ export default function Onboarding() {
   const [hostRecord, setHostRecord] = useState(authHost || null);
   const [photoPrompt, setPhotoPrompt] = useState(false);
   const finalized = useRef(false);
+  const interacted = useRef(false);
+  const resumeAppliedFor = useRef(authHost && hostIntent ? `${authHost.id}:${initialResume.next}` : null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const host = role === 'host';
@@ -67,10 +75,9 @@ export default function Onboarding() {
     else if (v.interests.length < 3) set('interests')([...v.interests, k]);
   };
 
-  const idSubmitted = ['submitted', 'approved'].includes(hostRecord?.id_status);
-  const liveDone = Boolean(hostRecord?.vet_liveness || hostRecord?.liveness_at);
-  const pledgeDone = Boolean(hostRecord?.vet_safety || hostRecord?.safety_pledge_at);
-  const verifySub = !idSubmitted ? 0 : !liveDone ? 1 : !pledgeDone ? 2 : 3;
+  const resume = hostResumeState(hostRecord);
+  const { idSubmitted, liveDone, pledgeDone } = resume;
+  const verifySub = resume.next === 'id' ? 0 : resume.next === 'selfie' ? 1 : resume.next === 'pledge' ? 2 : 3;
 
   async function fetchHostRecord() {
     const { data } = await supabase.from('hosts').select('*').eq('user_id', user.id).maybeSingle();
@@ -78,6 +85,47 @@ export default function Onboarding() {
     await refresh();
     return data;
   }
+
+  function applyServerResume(record) {
+    if (!record || interacted.current) return;
+    const r = hostResumeState(record);
+    resumeAppliedFor.current = `${record.id}:${r.next}`;
+    setHostRecord(record);
+    setRole('host');
+    setV((x) => ({
+      ...x,
+      full_name: x.full_name || record.name || profile?.full_name || '',
+      avatar_url: x.avatar_url || record.photo_url || profile?.avatar_url || '',
+      photo_hash: x.photo_hash || record.photo_hash || null,
+      phone: x.phone || profile?.phone || '',
+      province: x.province || record.province || '',
+      district: x.district || record.district || '',
+      area: x.area || record.area || '',
+      languages: record.languages?.length ? record.languages : x.languages,
+      interests: record.interests?.length ? record.interests : x.interests,
+      formats: (record.formats || []).filter((f) => HOST_CATEGORIES.includes(f)).slice(0, 2).length
+        ? (record.formats || []).filter((f) => HOST_CATEGORIES.includes(f)).slice(0, 2) : x.formats,
+      tagline: x.tagline || record.tagline || profile?.tagline || '',
+    }));
+    setStep(resumeStep(r));
+  }
+
+  // Fresh server check on mount: auth cache on this device may predate the
+  // host record created on web. Never trust localStorage for the step.
+  useEffect(() => {
+    if (!user?.id || !hostIntent) return;
+    let cancelled = false;
+    supabase.from('hosts').select('*').eq('user_id', user.id).maybeSingle().then(({ data }) => {
+      if (!cancelled && data && resumeAppliedFor.current !== `${data.id}:${hostResumeState(data).next}`) applyServerResume(data);
+      else if (!cancelled && data) setHostRecord(data);
+    });
+    return () => { cancelled = true; };
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // If the auth refresh delivers the host record after mount, resume then.
+  useEffect(() => {
+    if (authHost && hostIntent && resumeAppliedFor.current !== `${authHost.id}:${hostResumeState(authHost).next}`) applyServerResume(authHost);
+  }, [authHost?.id, authHost?.id_status, authHost?.liveness_at, authHost?.safety_pledge_at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function finalizeHost() {
     if (finalized.current) return;
@@ -91,10 +139,11 @@ export default function Onboarding() {
   }
 
   useEffect(() => {
-    if (host && step === 3 && idSubmitted && liveDone && pledgeDone) finalizeHost();
-  }, [host, step, idSubmitted, liveDone, pledgeDone]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (host && (step === 3 || step === 4) && resume.complete) finalizeHost();
+  }, [host, step, resume.complete]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function next() {
+    interacted.current = true;
     setErr('');
     if (step === 0 && !role) return;
     if (step === 1) {
@@ -298,22 +347,24 @@ export default function Onboarding() {
           {host && step === 3 && (
             <section className="card stack" style={{ maxWidth: 760 }}>
               <div>
-                <h1 style={{ fontSize: '2rem', margin: 0 }}>Now let’s verify your ID</h1>
+                <h1 style={{ fontSize: '2rem', margin: 0 }}>{resume.next === 'selfie' ? 'Continue where you left off' : 'Now let’s verify your ID'}</h1>
                 <p className="muted" style={{ margin: '.3rem 0 0' }}>
-                  Step 2 Your ID, Step 3 Live selfie check, Step 4 Safety pledge. All submitted here, in one flow.
+                  {hostRecord && resume.next !== 'id'
+                    ? `Your earlier steps are saved. Next: ${HOST_RESUME_LABEL[resume.next]}.`
+                    : 'Step 2 Your ID, Step 3 Live selfie check, Step 4 Safety pledge. All submitted here, in one flow.'}
                   {!v.avatar_url && ' Add a profile photo in Settings to complete your profile for the badge.'}
                 </p>
               </div>
               <p className="verify-status-small" role="status">ID check within 24 hours after submission. Offerings stay drafts until verified.</p>
               {!hostRecord ? (
                 <p className="note">Loading your host record… <button type="button" className="btn btn--outline btn--small" onClick={fetchHostRecord}>Try again</button></p>
-              ) : verifySub === 0 ? (
+              ) : resume.next === 'id' ? (
                 <>
                   <h2 style={{ margin: 0 }}>Step 2 — Your ID</h2>
                   {hostRecord.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {hostRecord.id_note || 'We couldn’t read your ID.'}</p>}
                   <IdUpload host={hostRecord} onSaved={fetchHostRecord} />
                 </>
-              ) : verifySub === 1 ? (
+              ) : resume.next === 'selfie' ? (
                 <>
                   <p className="form-ok" role="status">ID submitted for checking.</p>
                   <h2 style={{ margin: 0 }}>Step 3 — Live selfie check</h2>
@@ -326,7 +377,7 @@ export default function Onboarding() {
                   <SafetyPledgeStep host={hostRecord} onSaved={fetchHostRecord} />
                 </>
               )}
-              <button type="button" className="btn btn--text" style={{ justifySelf: 'start' }} onClick={() => setStep(2)}>‹ Back to profile and vibe</button>
+              <button type="button" className="btn btn--text" style={{ justifySelf: 'start' }} onClick={() => { interacted.current = true; setStep(2); }}>‹ Back to profile and vibe</button>
             </section>
           )}
 
@@ -372,7 +423,7 @@ export default function Onboarding() {
           {err && <p className="form-error" role="alert">{err}</p>}
           {step > 0 && step < 3 && (
             <div className="onboard-actions">
-              {step > 0 && <button type="button" className="onboard-back" aria-label="Back" onClick={() => { setStep((s) => s - 1); setErr(''); }}>‹</button>}
+              {step > 0 && <button type="button" className="onboard-back" aria-label="Back" onClick={() => { interacted.current = true; setStep((s) => s - 1); setErr(''); }}>‹</button>}
               <button type="button" className="btn btn--amber btn--big" disabled={(step === 0 && !role) || busy} onClick={next}>{busy ? 'Saving…' : 'Continue'}</button>
             </div>
           )}

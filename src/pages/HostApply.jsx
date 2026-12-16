@@ -27,6 +27,7 @@ import { PROVINCES, findDistrict, hostPlace, isLaunchDistrict } from '../lib/rwa
 import { VIBES } from '../lib/categories';
 import { slugify, formatDate, formatPrice, formatTime, fromKigali } from '../lib/format';
 import { extractIdFeatures, selfFlags } from '../lib/idFeatures';
+import { hostResumeState, HOST_RESUME_LABEL } from '../lib/hostResume';
 
 export function HostProfileForm({ compactIntro = false }) {
   const { user, profile, host, refresh } = useAuth();
@@ -375,19 +376,16 @@ function StatusNote() {
 // What the host should do next to get verified (all online: profile, ID, live selfie check, safety pledge — pledge last)
 function nextStep(host) {
   if (host.status === 'approved') return null;
-  if (!host.vet_profile) return ['settings', 'Add a photo, a few lines about you and your phone'];
-  if (host.id_status === 'rejected') return ['verification', 'Upload your ID again'];
-  if (host.id_status === 'submitted' && !(host.vet_liveness || host.liveness_at)) return ['verification', 'Do the live selfie check'];
-  if (host.id_status === 'submitted' && !(host.vet_safety || host.safety_pledge_at)) return ['verification', 'Agree to the safety pledge'];
-  if (host.id_status === 'submitted') return null;
-  if (host.id_status !== 'approved') return ['verification', 'Upload your ID'];
-  if (!host.vet_liveness) return ['verification', 'Do the live selfie check'];
-  if (!host.vet_safety) return ['verification', 'Agree to the safety pledge'];
-  return ['verification', 'Almost there: we’re finishing your verification'];
+  const r = hostResumeState(host);
+  if (r.next === 'profile') return ['settings', 'Add a photo, a few lines about you and your phone'];
+  if (r.next === 'id') return ['verification', host.id_status === 'rejected' ? 'Upload your ID again' : 'Upload your ID'];
+  if (r.next === 'selfie') return ['verification', 'Do the live selfie check'];
+  if (r.next === 'pledge') return ['verification', 'Agree to the safety pledge'];
+  return null;
 }
 
 function VerificationBanner({ host, onOpen }) {
-  const submitted = ['submitted', 'approved'].includes(host.id_status) && (host.vet_liveness || host.liveness_at) && (host.vet_safety || host.safety_pledge_at) && host.vet_profile;
+  const submitted = hostResumeState(host).complete;
   const ok = host.status === 'approved';
   const key = `zn_verify_status_dismissed_${host.id}_${ok ? 'approved' : 'submitted'}`;
   const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
@@ -606,25 +604,35 @@ function Verification({ go }) {
   const { host, refresh } = useAuth();
   const ok = host.status === 'approved';
   const idDone = host.id_status === 'approved';
+  const resume = hostResumeState(host);
+  // Land on the exact missing step (server state), e.g. QR phone handoff.
+  useEffect(() => {
+    if (resume.complete) return;
+    const el = document.getElementById(`verify-${resume.next}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <section className="card stack">
         <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{ok ? 'You’re verified' : 'Get verified'}</h2>
         <p style={{ margin: 0 }}>{ok
           ? 'Your host page is public with the Verified badge, and you can create Trips, events and Book-me rates.'
-          : 'Everything happens here, online. Offerings stay drafts until verified.'}</p>
+          : resume.complete
+            ? 'All submitted. While we check your ID within 24 hours, optimize your host profile: add your best photo and a video.'
+            : `Continue where you left off: ${HOST_RESUME_LABEL[resume.next]}. Your earlier steps are saved. Offerings stay drafts until verified.`}</p>
+        {resume.complete && !ok && <button type="button" className="btn btn--amber btn--small" style={{ justifySelf: 'start' }} onClick={() => go('settings')}>Optimize my host profile</button>}
       </section>
 
       <section className="card vstep">
         <StepHead n={1} done title="Application sent">Thanks for applying to host.</StepHead>
       </section>
 
-      <section className="card vstep">
+      <section className="card vstep" id="verify-profile">
         <StepHead n={2} done={host.vet_profile} title="Complete your profile">A clear photo of you, a few lines about yourself and your phone (WhatsApp) number. Travelers see your photo and words; only our team sees your phone.</StepHead>
         {!host.vet_profile && <button type="button" className="btn btn--outline btn--small" onClick={() => go('settings')}>Edit my host page</button>}
       </section>
 
-      <section className="card vstep">
+      <section className="card vstep" id="verify-id">
         <StepHead n={3} done={idDone} title="Your ID">
           {idDone ? 'Checked by ZaNiheza.' : host.id_status === 'submitted' ? 'Submitted. We check within 24 hours.' : 'A photo of your ID.'}
         </StepHead>
@@ -632,18 +640,18 @@ function Verification({ go }) {
         {(host.id_status === 'none' || host.id_status === 'rejected') && <IdUpload host={host} onSaved={refresh} />}
       </section>
 
-      <section className="card vstep">
-        <StepHead n={4} done={host.vet_liveness} title="Live selfie check">
-          {host.vet_liveness
+      <section className="card vstep" id="verify-selfie">
+        <StepHead n={4} done={resume.liveDone} title="Live selfie check">
+          {resume.liveDone
             ? `Live check passed${host.liveness_at ? ` on ${formatDate(host.liveness_at)}` : ''}. A real person was in front of the camera.`
             : 'Turn your head left and right on camera, live — about 10 seconds.'}
         </StepHead>
-        {!host.vet_liveness && <LivenessStep host={host} onSaved={refresh} />}
+        {!resume.liveDone && <LivenessStep host={host} onSaved={refresh} />}
       </section>
 
-      <section className="card vstep">
-        <StepHead n={5} done={host.vet_safety} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
-        {!host.vet_safety && <SafetyPledgeStep host={host} onSaved={refresh} />}
+      <section className="card vstep" id="verify-pledge">
+        <StepHead n={5} done={resume.pledgeDone} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
+        {!resume.pledgeDone && <SafetyPledgeStep host={host} onSaved={refresh} />}
       </section>
 
       <ul className="verify-list">
@@ -1147,7 +1155,7 @@ export default function HostApply() {
 
   // Not a host yet: the application page
   // New members choose traveler or host in onboarding first
-  if (user && !host && !profile?.profile_done) return <Navigate to="/me?as=host" replace />;
+  if (user && !host && !profile?.profile_done) return <Navigate to="/me?as=host&resume=verification" replace />;
   // Not signed in: the Become a host page is zaniheza.com/hosts
   if (!user) return <Navigate to="/hosts" replace />;
   if (!user || !host) {

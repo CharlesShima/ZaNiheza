@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabase';
 
 // Web-to-phone selfie handoff v1 (Charles, 15 Dec 2026): no SQL, no email/SMS.
 // The QR points at sign-in with a return address, so the phone proves it owns
-// the same account, lands on Verification, and this page watches the host
+// the same account and resumes host onboarding at the exact missing step from
+// server state (live selfie when profile + ID are submitted), and this page watches the host
 // record and advances on its own when liveness_at appears.
 export default function SelfiePhoneHandoff({ host, onDone, autoOpen = false }) {
   const [open, setOpen] = useState(false);
@@ -16,7 +17,7 @@ export default function SelfiePhoneHandoff({ host, onDone, autoOpen = false }) {
 
   const url = useMemo(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://zaniheza.com';
-    return `${origin}/login?next=${encodeURIComponent('/host?tab=verification')}`;
+    return `${origin}/login?next=${encodeURIComponent('/me?as=host&resume=verification')}`;
   }, []);
 
   const qrPath = useMemo(() => {
@@ -97,7 +98,7 @@ export default function SelfiePhoneHandoff({ host, onDone, autoOpen = false }) {
               </div>
               <div className="phone-handoff__text">
                 <strong>Scan with your phone camera</strong>
-                <span>Sign in with the <b>same account</b> on your phone. You will land right on the live selfie check. Finish it there and this page moves on by itself.</span>
+                <span>Sign in with the <b>same account</b> on your phone. You will land right where you left off, on the live selfie check. Finish it there and this page moves on by itself.</span>
                 <span className="phone-handoff__link">{url.replace(/^https?:\/\//, '')}</span>
                 <span className="phone-handoff__actions">
                   <button type="button" className="btn btn--outline btn--small" onClick={copyLink}>{copied ? 'Link copied' : 'Copy link'}</button>
