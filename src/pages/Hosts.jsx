@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
-import { IconUsers, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeNightlife } from '../components/Icons';
+import { IconUsers, PictoEvents, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeNightlife } from '../components/Icons';
 import HostCardStack, { hostCards } from '../components/HostCardStack';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
@@ -93,10 +93,12 @@ export default function Hosts() {
                 <Link to={apply} className="btn btn--outline btn--small" style={{ alignSelf: 'flex-start' }}>{host ? 'Open my host dashboard' : 'Host as one of us'}</Link>
               </article>
             ))}
-            <article className="card stack" style={{ gap: '.6rem', background: 'var(--navy)', color: '#fff' }}>
-              <h3 style={{ margin: 0, color: '#fff' }}>Events, organizers & venues</h3>
-              <p style={{ margin: 0 }}>Go here to publish events, feature your venue on the Link Up map, and see who is coming.</p>
-              <a href="https://organizer.zaniheza.com" className="btn btn--amber btn--small" style={{ alignSelf: 'flex-start' }}>Go to the organizer side</a>
+            <article className="card stack" style={{ gap: '.6rem' }}>
+              <span className="linkup-vibe__ring" style={{ background: '#FCE7F1', color: '#032F60' }}><PictoEvents /></span>
+              <h3 style={{ margin: 0 }}>Events</h3>
+              <p style={{ margin: 0 }}>Host events travelers can join, see who is coming, and meet your people there.</p>
+              <p className="muted" style={{ margin: 0 }}>Turn the gatherings you love into paid Gigs.</p>
+              <Link to={apply} className="btn btn--outline btn--small" style={{ alignSelf: 'flex-start' }}>{host ? 'Open my host dashboard' : 'Host an event'}</Link>
             </article>
           </div>
         </div>
