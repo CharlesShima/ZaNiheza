@@ -305,7 +305,7 @@ function GoingTo() {
 }
 
 function ProfileCard({ go }) {
-  const { profile } = useAuth();
+  const { profile, host } = useAuth();
   const missing = PROFILE_PARTS.filter(([k]) => !filled(profile?.[k])).map(([, l]) => l);
   const pct = Math.round(((PROFILE_PARTS.length - missing.length) / PROFILE_PARTS.length) * 100);
   return (

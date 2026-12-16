@@ -458,7 +458,8 @@ legend { font-weight: 600; margin-bottom: .45rem; padding: 0; }
 .dash-hero--host .dash-switch { background: rgba(255, 255, 255, .12); border-color: transparent; }
 .dash-hero--host .dash-switch a { color: #fff; }
 .dash-hero--host .dash-switch a.is-on { background: var(--amber); color: var(--navy-deep); }
-.dash-hero--host .dash-logout { color: #fff; }
+.dash-logout { min-height: 44px; padding: 0 1.1rem; border: 2px solid var(--navy); border-radius: 999px; background: #fff; color: var(--navy); font: 700 1rem var(--font-body); cursor: pointer; white-space: nowrap; }
+.dash-hero--host .dash-logout { border-color: #fff; background: transparent; color: #fff; }
 .dash-body { display: flex; gap: 1.75rem; align-items: flex-start; padding: 1.75rem 0 4rem; }
 .dash-side { flex: 0 0 230px; display: flex; flex-direction: column; gap: .25rem; position: sticky; top: 90px; }
 .dash-side button { display: flex; align-items: center; gap: .7rem; min-height: 48px; padding: 0 1rem; border: 0; border-radius: 12px; background: transparent; font: 600 1rem var(--font-body); color: var(--ink); cursor: pointer; text-align: left; }
@@ -1131,7 +1132,10 @@ a.op-plan__cta--outline { display: inline-flex; align-items: center; justify-con
   .dash-menu--phones { display: flex; }
   .dash-back { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; margin-bottom: .5rem; padding: 0 .9rem 0 .6rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: 700 .95rem var(--font-body); color: var(--navy); cursor: pointer; }
   .dash-back span { font-size: 1.4rem; line-height: 1; }
-  .dash-actions { display: none; }
+  /* Log out stays visible on phones (Charles, 15 Dec 2026): only the
+     Traveling/Hosting switch hides, the switch pill covers that. */
+  .dash-actions { display: flex; width: 100%; justify-content: flex-end; }
+  .dash-actions .dash-switch { display: none; }
   .dash-hero--sub { display: none; }
   .dash-wide-only { display: none !important; }
   .switch-pill { display: inline-flex; align-items: center; gap: .5rem; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 69; min-height: 50px; padding: 0 1.3rem; border-radius: 999px; background: #1f1f1f; color: #fff; font-weight: 700; text-decoration: none; white-space: nowrap; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }

@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { supabase } from '../lib/supabase';
 
 // Safety net: if a page ever crashes, visitors see a friendly message instead of a white screen.
 export default class ErrorBoundary extends Component {
@@ -12,6 +13,13 @@ export default class ErrorBoundary extends Component {
       window.location.reload();
     }
   }
+  // A stuck user must always be able to sign out (Charles, 15 Dec 2026),
+  // even when the page itself crashed before any dashboard loaded.
+  async logOut() {
+    try { sessionStorage.removeItem('zn_me'); } catch { /* private mode */ }
+    try { await supabase.auth.signOut(); } catch { /* still leave */ }
+    window.location.href = '/login';
+  }
   render() {
     if (!this.state.error) return this.props.children;
     return (
@@ -19,7 +27,10 @@ export default class ErrorBoundary extends Component {
         <div>
           <h1 style={{ fontSize: '2rem' }}>Something went wrong loading this page</h1>
           <p className="muted">Please reload. If it keeps happening, email us at muraho@zaniheza.com.</p>
-          <button className="btn btn--navy" onClick={() => window.location.reload()}>Reload the page</button>
+          <div style={{ display: 'flex', gap: '.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button className="btn btn--navy" onClick={() => window.location.reload()}>Reload the page</button>
+            <button className="btn btn--outline" onClick={() => this.logOut()}>Log out</button>
+          </div>
         </div>
       </div>
     );
