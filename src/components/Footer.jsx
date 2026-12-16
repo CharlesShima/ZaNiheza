@@ -14,7 +14,7 @@ export default function Footer() {
       <div className="container footer-slim">
         <div className="footer-slim__brand">
           <span className="brand-word">Za<b>Niheza</b></span>
-          <span className="small">{c.footer_tagline || 'Travel with people, not crowds.'}</span>
+          <span className="small">{c.footer_tagline || 'Life happens together.'}</span>
         </div>
         <nav aria-label="Footer" className="footer-slim__links">
           <Link to="/trips">Trips</Link>
@@ -33,7 +33,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="container footer-base">
-        <span>© {new Date().getFullYear()} ZaNiheza · Travel with people, not crowds.</span>
+        <span>© {new Date().getFullYear()} ZaNiheza · Life happens together.</span>
       </div>
     </footer>
   );

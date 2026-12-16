@@ -38,7 +38,7 @@ export default function OrgLanding() {
   const c = useContent();
   return (
     <div className="ol">
-      <Seo title="For organizers" description="Sell your event where it will be seen: post it to Africa’s friendliest travel community, matched to travelers before they land." />
+      <Seo title="For organizers" description="Sell your event where plans happen: post it on ZaNiheza, the social planning app, matched to members who share the vibe." />
       <section className="ol-hero">
         <svg aria-hidden="true" className="ol-hero__pattern"><defs><pattern id="ol-imi" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M0 32 L16 16 L32 32 L48 16 L64 32 M0 64 L16 48 L32 64 L48 48 L64 64 M16 16 L32 0 L48 16" fill="none" stroke="#feac2c" strokeWidth="3" /></pattern></defs><rect width="100%" height="100%" fill="url(#ol-imi)" /></svg>
         <div className="container ol-hero__grid">

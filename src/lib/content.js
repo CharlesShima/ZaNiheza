@@ -16,7 +16,7 @@ export const CONTENT_DEFAULTS = {
   stories_text: 'Every Trip becomes a Story: real photos, video and words from the people who were there.',
   pilots_title: 'Our First Trips',
   pilots_text: 'Three pilot Trips to launch the community in Rwanda. 15 seats each.',
-  footer_text: 'Travel with people, not crowds. Launching first in Rwanda for hosting — Kigali, Nyanza and Musanze — then across Africa.',
+  footer_text: 'Life happens together. Plans for locals, diaspora home, expats and travelers, with youth local hosts.',
   // Organizer pricing (organizer.zaniheza.com/pricing). Edit in Admin > Website settings > Page text.
   pricing_title: 'Simple pricing. Free events stay free.',
   pricing_intro: 'No monthly fee and no setup cost. You only pay when you sell a ticket, and you can pass the fee on to the buyer.',
@@ -33,7 +33,7 @@ export const CONTENT_DEFAULTS = {
 
 export const SEO = {
   title: 'ZaNiheza | Meet locals, go together — AI-matched travel with young local hosts.',
-  description: 'ZaNiheza is the Social Travel App, connecting travelers with local hosts.',
+  description: 'ZaNiheza is the social planning app for real-life hangouts, AI-matched plans and people, with youth local hosts.',
 };
 
 export const THEMES = {

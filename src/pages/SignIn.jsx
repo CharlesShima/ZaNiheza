@@ -18,7 +18,7 @@ export default function SignIn() {
   const joining = pathname === '/join';
   return (
     <>
-      <Seo title={joining ? 'Join free' : 'Sign in'} description="Join ZaNiheza free. Meet people. Link up at events. Go together." />
+      <Seo title={joining ? 'Join free' : 'Sign in'} description="ZaNiheza is the social planning app for real-life hangouts, AI-matched plans and people, with youth local hosts." />
       <div className="signin">
         <section className="signin-art">
           <img src="/media/login-friends.jpg" alt="Friends laughing together at a cafe table" />

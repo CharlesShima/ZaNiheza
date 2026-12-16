@@ -107,7 +107,7 @@ export default function Community() {
   const loading = hosts.loading || members.loading;
   return (
     <>
-      <Seo title="People" description="Meet ZaNiheza travelers and youth hosts in Rwanda: hikers, foodies, culture lovers, coffee mates and creators. Follow the people you’d love to meet." />
+      <Seo title="People" description="Meet ZaNiheza members and youth local hosts who share your vibe: hikers, foodies, culture lovers, coffee mates and creators. Join the plan and link up in person." />
       <section className="community-stage">
         <div className="container">
           <div className="people-head">

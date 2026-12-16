@@ -93,7 +93,7 @@ export default function EventActions({ event, reactions, outside, groups = [], s
     <div className={`ev-act${compact ? ' ev-act--compact' : ''}`}>
       {(saves >= 2 || host) && (
         <div className="ev-act__signal">
-          {saves >= 2 && <span>{saves} travellers saved this</span>}
+          {saves >= 2 && <span>{saves} members saved this</span>}
           {host && <Link className="ev-act__hosted" to={`/events/${event.slug}#go-together`}>Hosted by {host.name?.split(' ')[0]}</Link>}
         </div>
       )}

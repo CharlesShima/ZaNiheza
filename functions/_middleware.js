@@ -66,7 +66,7 @@ const LOOKUPS = {
     query: (slug) => `public_members?slug=eq.${slug}&select=slug,first_name,avatar_url,home_city,country&limit=1`,
     card: (r) => ({
       title: `${r.first_name}${r.home_city ? `, traveler from ${r.home_city}` : ', traveler'} | ZaNiheza`,
-      description: `${r.first_name} is a ZaNiheza traveler${r.home_city ? ` from ${r.home_city}` : ''}. Meet travelers and young local hosts on ZaNiheza.`,
+      description: `${r.first_name} is a ZaNiheza member${r.home_city ? ` from ${r.home_city}` : ''}. Join the plan and link up in person on ZaNiheza.`,
       image: r.avatar_url,
       type: 'profile',
     }),
@@ -94,15 +94,15 @@ function setMeta(html, attr, key, value) {
 
 // Main pages get their own title and address too (search engines and link previews read the raw page)
 const PAGES = {
-  '/': ['ZaNiheza | Travel with people, not crowds.', null],
+  '/': ['ZaNiheza | Life happens together.', null],
   '/trips': ['Trips | ZaNiheza', 'Small-group Trips hosted by young locals in Rwanda: Kigali, Nyanza, Musanze and more.'],
-  '/hosts': ['Become a host | ZaNiheza', 'Show travelers the town you love. Earn on paid Gigs, with your own page and reviews.'],
-  '/community': ['Community | ZaNiheza', 'Meet the travelers and young local hosts of ZaNiheza.'],
-  '/people': ['People | ZaNiheza', 'Meet the travelers and young local hosts of ZaNiheza.'],
+  '/hosts': ['Become a host | ZaNiheza', 'Host real-life plans for locals, diaspora home, expats and travelers. Earn on paid Gigs, with your own page and reviews.'],
+  '/community': ['Community | ZaNiheza', 'Meet ZaNiheza members and youth local hosts who share your vibe.'],
+  '/people': ['People | ZaNiheza', 'Meet ZaNiheza members and youth local hosts who share your vibe.'],
   '/communities': ['Communities | ZaNiheza', 'Seven communities — hiking, food, culture, posh, coffee, creators and nightlife — with plans that turn posts into trips, events and meeting up.'],
   '/feed': ['Feed | ZaNiheza', 'What’s on: events, hikes, food and plans from hosts and travelers in Rwanda.'],
   '/events': ['What’s on | ZaNiheza', 'Events, hikes, food and plans from hosts and travelers in Rwanda.'],
-  '/about': ['About us | ZaNiheza', 'An in-person social travel app where AI matches travelers with young local hosts and each other across Africa.'],
+  '/about': ['About us | ZaNiheza', 'ZaNiheza is the social planning app for real-life hangouts, AI-matched plans and people, with youth local hosts.'],
   '/blog': ['Blog | ZaNiheza', 'Stories, tips and hidden gems only locals know, plus what is new at ZaNiheza.'],
   '/help': ['Help Center | ZaNiheza', 'Answers about joining, Trips, events, hosting, verification and payments.'],
   '/link-up': ['Link Up | ZaNiheza', 'Link up with your people tonight. Venue bubbles, adult avatars and verified plans, in any city.'],

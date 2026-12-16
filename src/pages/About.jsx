@@ -30,7 +30,7 @@ const TIMELINE = [
   { when: '2019 · Kigali', title: 'A second homecoming', text: 'ZaNiheza was born on the second homecoming, when a young local showed him around, place after place he would never have found on his own. That was when the seed was planted.' },
   { when: '2020 · Launch', title: 'The pandemic era', text: 'ZaNiheza launched as a tour company, learning trip by trip what travelers actually remember: the people, even as the pandemic era paused travel itself.' },
   { when: '2022 · First pivot', title: 'An Afrocentric marketplace', text: 'We pivoted from running tours ourselves to a marketplace for local experiences, putting African hosts and creators at the center of the offer.' },
-  { when: 'Now', title: 'A social travel app', text: 'Today ZaNiheza is a tech platform: Ineza matching, youth local hosts, and small in-person groups, built in Africa for the way Africa travels.' },
+  { when: 'Now', title: 'A social planning app', text: 'Today ZaNiheza is a tech platform for real-life hangouts: Ineza matching, plans, RSVPs, group chats and youth local hosts, for locals, diaspora home, expats and travelers.' },
 ];
 
 function PressGroup({ hidden }) {
@@ -50,7 +50,7 @@ export default function About() {
     <>
       <Seo
         title="About us"
-        description="An in-person social travel app where AI matches travelers with young local hosts and each other across Africa."
+        description="ZaNiheza is the social planning app for real-life hangouts, AI-matched plans and people, with youth local hosts."
         image="/media/hero-kigali.webp"
       />
       <div className="about-page">
@@ -60,7 +60,7 @@ export default function About() {
             <div>
               <span className="about-eyebrow">About ZaNiheza</span>
               <h1>Our mission is to make travel <em>fun</em> and create a better future for the <em>youth.</em></h1>
-              <p className="lede">ZaNiheza is a social travel app that matches travelers with young local hosts and each other for meetups, group plans, and the hidden gems only locals know.</p>
+              <p className="lede">ZaNiheza is the social planning app for real-life hangouts. Ineza matches you with people who share your vibe. Join the plan, chat, and link up in person, with youth local hosts when you want a guide.</p>
               <div className="hero-ctas">
                 <Link to="/join" className="btn btn--amber">Join free</Link>
                 <a href="#about-story" className="btn btn--outline">Our story</a>
@@ -124,14 +124,14 @@ export default function About() {
           <div className="container">
             <div className="about-head">
               <span className="about-eyebrow">What ZaNiheza is</span>
-              <h2 id="what-is">Travel with people, <em>not crowds.</em></h2>
+              <h2 id="what-is">Life happens <em>together.</em></h2>
               <p>A tech platform built for in-person connection, not a tour catalog, and never a crowd. Three things make it work:</p>
             </div>
             <div className="pillars">
               <article className="pillar">
                 <span className="num">01</span>
                 <h3>Ineza matching</h3>
-                <p>Our matching engine, Ineza, pairs you with hosts and fellow travelers who share your vibe, and tells you why, so every match makes sense before you meet.</p>
+                <p>Our matching engine, Ineza, pairs you with members and youth local hosts who share your vibe, and tells you why, so every match makes sense before you meet.</p>
                 <div className="media match-ui" role="img" aria-label="Example Ineza match card showing why a host was matched with a traveler">
                   <div className="who">
                     <img src="/media/ineza-avatar.jpg" alt="" loading="lazy" />
@@ -238,7 +238,7 @@ export default function About() {
           <div className="container">
             <div className="about-close">
               <h2 id="about-close">Make travel fun. <em>Build a better future for the youth.</em></h2>
-              <p>Join free, pick your vibe, get matched. Or become a host and show travelers the town only you know.</p>
+              <p>Join free, pick your vibe, get matched. Or become a host and host the plans only you can.</p>
               <div className="hero-ctas">
                 <Link to="/join" className="btn btn--amber">Join free</Link>
                 <Link to="/hosts" className="btn btn--outline">Become a host</Link>

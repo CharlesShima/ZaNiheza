@@ -111,7 +111,7 @@ export function Composer({ groups, defaultTag, onPosted, onClose, lockedTag }) {
         )}
         <label className="sr-only" htmlFor="feed-body">Your post</label>
         <textarea id="feed-body" rows={media ? 4 : 3} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} autoFocus
-          placeholder={plan ? 'Anything to add? e.g. Hiker, looking for a travel buddy' : media ? 'What’s happening? A hike this Saturday, a new café, last night’s photos…' : 'Share something with travelers and hosts'} />
+          placeholder={plan ? 'Anything to add? e.g. Hiker, looking for people to join Saturday' : media ? 'What’s happening? A hike this Saturday, a new café, last night’s photos…' : 'Share a plan with members and hosts'} />
         {media && !plan && (
           <>
             <div className="feed-compose__photos">
@@ -279,7 +279,7 @@ export default function Feed() {
 
   return (
     <>
-      <Seo title={group ? `${group.name} on the Feed` : 'Feed'} description={group?.description || 'What’s on with ZaNiheza: events, hikes, food and plans from hosts and travelers in Rwanda.'} image={shareImage || undefined} />
+      <Seo title={group ? `${group.name} on the Feed` : 'Feed'} description={group?.description || 'What’s on with ZaNiheza: real-life plans, events, hikes and food from members and youth local hosts.'} image={shareImage || undefined} />
       <section className="feed">
         <h1 className="sr-only">Feed</h1>
         <div className="feed-chips" role="group" aria-label="Show">

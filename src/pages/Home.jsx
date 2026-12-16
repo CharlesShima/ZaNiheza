@@ -115,7 +115,7 @@ export default function Home() {
       {/* HERO — navy, life happens together, our circle with Link Up middle */}
       <section className="hero home-hero" aria-labelledby="hero-title">
         <div className="container home-hero__inner">
-          <p className="home-hero__pill">The social travel app</p>
+          <p className="home-hero__pill">The social planning app</p>
           <h1 id="hero-title">Life happens <em>together.</em></h1>
           <p className="hero-sub home-hero__sub">Find people who share your vibe, discover what&rsquo;s happening, share your moments and link up in real life.</p>
           <div className="hero-ctas home-hero__ctas">

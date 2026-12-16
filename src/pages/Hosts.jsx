@@ -42,7 +42,7 @@ export default function Hosts() {
   const towns = `${HOST_TOWNS.slice(0, -1).join(', ')} and ${HOST_TOWNS.slice(-1)}`;
   return (
     <>
-      <Seo title="Become a host" description="Don’t let a guest leave your country without experiencing it with you. Host youth-led ZaNiheza Trips in Rwanda and earn on your own terms." />
+      <Seo title="Become a host" description="Host real-life plans on ZaNiheza for locals, diaspora home, expats and travelers. Earn on paid Gigs as a youth local host." />
       <section className="hosts-intro">
         <div className="container hosts-intro__grid">
           <div className="hosts-intro__text">
