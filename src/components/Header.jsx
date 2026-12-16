@@ -60,7 +60,7 @@ export function ThemeToggle({ className = '' }) {
 }
 
 // One top header on every traveler/host page: Feed, People, Join free and Sign in (or Dashboard) on computers, ☰ for the rest.
-// On phones Home, Feed, People, Communities and Profile sit in the bottom menu, so ☰ doesn't repeat them.
+// On phones Feed, People, Link Up, Communities and Profile sit in the bottom menu, so ☰ doesn't repeat them. Home is the logo.
 export default function Header() {
   const { user, host, isStaff } = useAuth();
   const mode = useMode();
@@ -79,7 +79,7 @@ export default function Header() {
   }, [open]);
 
   return (
-    <header className="site-header">
+    <header className={`site-header${open ? ' site-header--menu-open' : ''}`}>
       <div className="container header-inner">
         <Link to="/" className="brand" aria-label="ZaNiheza home"><Logo /></Link>
         <nav className="nav" aria-label="Top">
@@ -107,8 +107,6 @@ export default function Header() {
             <nav aria-label="More" className="menu-sheet__links">
               <span className="menu-sheet__section">Your menu</span>
               {user ? <Link to={dashTo}>Dashboard</Link> : <><Link to="/login">Sign in</Link><Link to="/join">Join free</Link></>}
-              <Link to="/">Home</Link>
-              <Link to="/link-up">Link Up</Link>
               <Link to="/trips" className="menu-wide-only">Trips</Link>
               <Link to="/events" className="menu-wide-only">What’s on</Link>
               <Link to="/hosts">Become a host</Link>
