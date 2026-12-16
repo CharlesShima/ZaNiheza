@@ -55,7 +55,14 @@ function suggestVibe(text) {
 }
 
 
-const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08], Accra: [5.6, -0.19], Nairobi: [-1.29, 36.82], Barcelona: [41.387, 2.17] };
+const CENTERS = { Lagos: [6.47, 3.42], Kigali: [-1.95, 30.08], Vancouver: [49.2827, -123.1207], Accra: [5.6, -0.19], Nairobi: [-1.29, 36.82], Barcelona: [41.387, 2.17] };
+// One-tap cities: switching must never depend on typing, Photon being up,
+// or location permission. Vancouver first: Charles tests Link Up there.
+const QUICK_CITIES = ['Vancouver', 'Kigali', 'Lagos', 'Accra', 'Nairobi'];
+// A remembered city only holds while you are plausibly still there. Farther
+// than this from it, Link Up asks instead of silently staying (Charles at
+// Vancouver Public Library, map stuck on Kigali, 16 Dec 2026).
+const FAR_KM = 75;
 const AVATAR_SRC = Object.fromEntries(LINKUP_AVATARS.map(([k, , src]) => [k, src]));
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Nearby radius for map panning: Greater Vancouver subdivisions
@@ -116,6 +123,7 @@ export default function LinkUp() {
   const reverseTimerRef = useRef(null); const reverseSeqRef = useRef(0);
   const [presence, setPresence] = useState('all'); const [vibeFilter, setVibeFilter] = useState('All vibes');
   const [venueQuery, setVenueQuery] = useState(''); const [filterOpen, setFilterOpen] = useState(false);
+  const [detectedCity, setDetectedCity] = useState(null); const [geoStatus, setGeoStatus] = useState('idle');
   const [newVenue, setNewVenue] = useState('');
   const [venuePick, setVenuePick] = useState(null); const [newVibe, setNewVibe] = useState(''); const [vibeTouched, setVibeTouched] = useState(false); const [waves,setWaves]=useState(()=>JSON.parse(localStorage.getItem('zn-waves')||'[]')); const [notify,setNotify]=useState(()=>JSON.parse(localStorage.getItem('zn-linkup-notify')||'[]'));
 
@@ -150,16 +158,22 @@ export default function LinkUp() {
       } catch { /* keep the last area label */ }
     }, 250);
   }
-  // City default order: a shared venue link or a city the member typed
-  // themselves (remembered manual override) always wins. Otherwise free
-  // browser geolocation + Photon reverse gives just the city name (exact
-  // coordinates are never stored or shared, and the map centers on the
-  // city, not the person). If location is denied or unavailable, fall
-  // back to the profile home city, then the City or town box as-is.
-  const manualCityRef = useRef(Boolean(sharedCity) || localStorage.getItem('zn-linkup-city-manual') === '1');
+  // City default order: a shared venue/city link wins outright. Otherwise
+  // geolocation is checked on EVERY visit, even when a city was typed by
+  // hand before: a remembered manual city (zn-linkup-city-manual) used to
+  // switch geolocation off forever, so the map stayed on Kigali while
+  // Charles stood in Vancouver. Now: no manual city -> detected city wins;
+  // manual city but you are far from it -> a prompt offers the switch and
+  // Stay is remembered for a day; manual city and you are near it -> left
+  // alone. Exact coordinates are never stored or shared: Photon reverse
+  // gives the city name, the map centers on the city, not the person.
+  const sharedLinkRef = useRef(Boolean(sharedCity || sharedVenueSlug));
+  const manualCityRef = useRef(!sharedLinkRef.current && localStorage.getItem('zn-linkup-city-manual') === '1');
   const geoSucceededRef = useRef(false);
   const profileFallbackRef = useRef(false);
-  const [geoSettled, setGeoSettled] = useState(() => manualCityRef.current);
+  const [geoSettled, setGeoSettled] = useState(() => sharedLinkRef.current);
+  const cityRef = useRef(city); cityRef.current = city;
+  const centersRef = useRef(centers); centersRef.current = centers;
   function applyCity(name, lat, lng) {
     if (Number.isFinite(lat) && Number.isFinite(lng)) {
       setCenters((prev) => { const next = { ...prev, [name]: [lat, lng] }; localStorage.setItem('zn-linkup-centers', JSON.stringify(next)); return next; });
@@ -176,38 +190,92 @@ export default function LinkUp() {
     const [lng, lat] = f.geometry.coordinates;
     return { name: f.properties.name || name, lat, lng };
   }
+  function chooseQuickCity(name) {
+    manualCityRef.current = true; localStorage.setItem('zn-linkup-city-manual', '1');
+    setDetectedCity(null); applyCity(name, ...CENTERS[name]); setMsg(`Showing ${name}`);
+  }
   async function chooseAnyCity() {
     const q = cityInput.trim(); if (!q) return;
-    manualCityRef.current = true;
     try {
       const found = await lookupCityCenter(q);
-      if (!found) { setMsg(`Could not find ${q}. Try another spelling.`); return; }
-      localStorage.setItem('zn-linkup-city-manual', '1');
-      applyCity(found.name, found.lat, found.lng);
-    } catch { setMsg('City search is offline right now. Try again.'); }
+      if (!found) { setMsg(`Could not find ${q}. Try another spelling, or tap a city below.`); return; }
+      manualCityRef.current = true; localStorage.setItem('zn-linkup-city-manual', '1');
+      setDetectedCity(null); applyCity(found.name, found.lat, found.lng); setMsg(`Showing ${found.name}`);
+    } catch { setMsg('City search is offline right now. Tap a city below, or try again.'); }
   }
-  useEffect(() => {
-    if (manualCityRef.current) return undefined;
-    let cancelled = false;
-    const fallback = () => { if (!cancelled) setGeoSettled(true); };
-    if (!navigator.geolocation) { fallback(); return undefined; }
+  // Reverse-geocode to a city. Photon down or no city in the answer falls
+  // back to the nearest known Link Up city, so detection still works.
+  async function resolveDetectedCity(pos) {
+    const { latitude: lat, longitude: lng } = pos.coords;
+    try {
+      const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=1`);
+      const j = await r.json(); const p = j.features?.[0]?.properties || {};
+      const name = p.city || p.locality || p.district || p.county || p.name;
+      if (name) {
+        const found = await lookupCityCenter(name, p.countrycode, p.country).catch(() => null);
+        if (found) return found;
+        if (CENTERS[name]) return { name, lat: CENTERS[name][0], lng: CENTERS[name][1] };
+        // City-area center only (1 decimal, ~11 km): never the exact spot.
+        return { name, lat: Math.round(lat * 10) / 10, lng: Math.round(lng * 10) / 10 };
+      }
+    } catch { /* fall through to nearest known city */ }
+    const near = Object.entries(CENTERS).map(([name, c]) => ({ name, lat: c[0], lng: c[1], km: kmBetween(lat, lng, c[0], c[1]) }))
+      .filter((x) => x.km <= 100).sort((a, b) => a.km - b.km)[0];
+    if (near) return near;
+    throw new Error('no city');
+  }
+  function detectCity(userInitiated = false) {
+    if (!navigator.geolocation) {
+      setGeoStatus('unavailable'); setGeoSettled(true);
+      if (userInitiated) setMsg('Location is not available in this browser. Tap a city below.');
+      return;
+    }
+    setGeoStatus('checking');
     navigator.geolocation.getCurrentPosition(async (pos) => {
       try {
-        const r = await fetch(`https://photon.komoot.io/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&limit=1`);
-        const j = await r.json(); const p = j.features?.[0]?.properties || {};
-        const name = p.city || p.locality || p.name;
-        if (!name) throw new Error('no city');
-        const found = await lookupCityCenter(name, p.countrycode, p.country);
-        if (cancelled || manualCityRef.current) return;
-        geoSucceededRef.current = true; setGeoSettled(true);
-        if (found) applyCity(found.name, found.lat, found.lng); else applyCity(name);
-        setMsg(`Showing ${found?.name || name}`);
-      } catch { fallback(); }
-    }, fallback, { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 });
-    return () => { cancelled = true; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+        const found = await resolveDetectedCity(pos);
+        geoSucceededRef.current = true; setGeoStatus('done'); setGeoSettled(true);
+        const remembered = cityRef.current;
+        const rememberedCenter = centersRef.current[remembered] || CENTERS[remembered];
+        const farKm = rememberedCenter ? kmBetween(pos.coords.latitude, pos.coords.longitude, rememberedCenter[0], rememberedCenter[1]) : Infinity;
+        const different = norm(found.name) !== norm(remembered);
+        if (!userInitiated && manualCityRef.current && different && farKm > FAR_KM) {
+          let dismissed = null; try { dismissed = JSON.parse(localStorage.getItem('zn-linkup-geo-dismissed') || 'null'); } catch {}
+          if (dismissed?.pair === `${found.name}|${remembered}` && Date.now() - dismissed.at < 86400000) return;
+          setDetectedCity(found); showChrome();
+          return;
+        }
+        if (!userInitiated && manualCityRef.current) return; // near the remembered city: leave it
+        manualCityRef.current = false; localStorage.removeItem('zn-linkup-city-manual');
+        setDetectedCity(null); applyCity(found.name, found.lat, found.lng);
+        setMsg(`Showing ${found.name}`);
+      } catch {
+        setGeoStatus('unavailable'); setGeoSettled(true);
+        if (userInitiated) setMsg('Could not work out your city. Tap a city below.');
+      }
+    }, (err) => {
+      setGeoStatus(err?.code === 1 ? 'denied' : 'unavailable'); setGeoSettled(true);
+      if (userInitiated) setMsg(err?.code === 1
+        ? 'Location is off for ZaNiheza. Allow location in your browser settings, or tap Vancouver below.'
+        : 'Location timed out. Tap a city below, or try Use my location again.');
+    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+  }
+  function acceptDetectedCity() {
+    if (!detectedCity) return;
+    manualCityRef.current = false; localStorage.removeItem('zn-linkup-city-manual');
+    localStorage.removeItem('zn-linkup-geo-dismissed');
+    applyCity(detectedCity.name, detectedCity.lat, detectedCity.lng);
+    setMsg(`Showing ${detectedCity.name}`); setDetectedCity(null); glideOut(2500);
+  }
+  function stayInRememberedCity() {
+    if (detectedCity) {
+      try { localStorage.setItem('zn-linkup-geo-dismissed', JSON.stringify({ pair: `${detectedCity.name}|${cityRef.current}`, at: Date.now() })); } catch {}
+    }
+    setDetectedCity(null); glideOut(2500);
+  }
+  useEffect(() => { if (!sharedLinkRef.current) detectCity(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!geoSettled || geoSucceededRef.current || manualCityRef.current || profileFallbackRef.current) return;
+    if (!geoSettled || geoSucceededRef.current || manualCityRef.current || sharedLinkRef.current || profileFallbackRef.current) return;
     const home = profile?.home_city?.trim(); if (!home) return;
     profileFallbackRef.current = true;
     lookupCityCenter(home, null, profile?.country)
@@ -251,9 +319,14 @@ export default function LinkUp() {
   }
   useEffect(() => { flushQueue().then(load); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const allCityVenues = useMemo(() => venues.filter((v) => v.city === city
-    || (mapCenter && v.lat != null && v.lng != null && kmBetween(mapCenter.lat, mapCenter.lng, Number(v.lat), Number(v.lng)) <= NEARBY_KM))
-    .map((v) => ({ ...v, count: counts[v.id] || 0, people: peopleByVenue[v.id] || [] })).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id))), [venues, city, mapCenter, counts, peopleByVenue]);
+  // Venues in the city plus venues near it (Burnaby/Richmond count as
+  // Vancouver Link Up) from the first paint, not only after a map pan.
+  const allCityVenues = useMemo(() => {
+    const anchor = mapCenter || (centers[city] ? { lat: centers[city][0], lng: centers[city][1] } : null);
+    return venues.filter((v) => v.city === city
+      || (anchor && v.lat != null && v.lng != null && kmBetween(anchor.lat, anchor.lng, Number(v.lat), Number(v.lng)) <= NEARBY_KM))
+      .map((v) => ({ ...v, count: counts[v.id] || 0, people: peopleByVenue[v.id] || [] })).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id)));
+  }, [venues, city, centers, mapCenter, counts, peopleByVenue]);
   // Presence (who is there) and Vibe (what kind of place) are two
   // questions; they combine: "People here + Culture in Kigali".
   const cityVenues = useMemo(() => allCityVenues.filter((v) =>
@@ -453,13 +526,25 @@ export default function LinkUp() {
         <div className={`linkup-stage${chrome ? '' : ' is-clean'}`}>
         <div className="linkup-chrome linkup-chrome--top" aria-hidden={!chrome}>
         <div className="linkup__controls" role="group" aria-label="City">
-          <span className="linkup-city-search"><input aria-label="City or town" placeholder="City or town" value={cityInput} onFocus={() => clearTimeout(chromeTimer.current)} onBlur={() => glideOut(2500)} onChange={(e) => setCityInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { chooseAnyCity(); glideOut(1400); } }} /><button type="button" onClick={() => { chooseAnyCity(); glideOut(1400); }}>Go</button></span>
+          <span className="linkup-city-search"><input aria-label="City or town" placeholder="City or town, e.g. Vancouver" value={cityInput} onFocus={() => clearTimeout(chromeTimer.current)} onBlur={() => glideOut(2500)} onChange={(e) => setCityInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { chooseAnyCity(); glideOut(1400); } }} /><button type="button" onClick={() => { chooseAnyCity(); glideOut(1400); }}>Go</button></span>
           <span className="linkup__toggle"><button type="button" className={view === 'map' ? 'is-on' : ''} onClick={() => { setView('map'); glideOut(); }}>Map</button><button type="button" className={view === 'grid' ? 'is-on' : ''} onClick={() => { setView('grid'); glideOut(); }}>Grid</button></span>
           <button type="button" className="linkup-chrome__hide" aria-label="Hide controls" onClick={() => glideOut(0)}>⌃</button>
         </div>
+        <div className="linkup-city-quick" role="group" aria-label="Switch city">
+          <button type="button" className="linkup-use-location" onClick={() => detectCity(true)} disabled={geoStatus === 'checking'}><PictoHere /><span>{geoStatus === 'checking' ? 'Finding you…' : 'Use my location'}</span></button>
+          {QUICK_CITIES.map((name) => <button key={name} type="button" className={city === name ? 'is-on' : ''} aria-pressed={city === name} onClick={() => { chooseQuickCity(name); glideOut(2500); }}>{name}</button>)}
+        </div>
         {tab === 'now' && filterBar}
         </div>
-        {!chrome && <button type="button" className="linkup-handle" aria-expanded="false" aria-label="Show Link Up controls" onClick={showChrome}><span aria-hidden="true">⌄</span>{areaLabel}{vibeFilter !== 'All vibes' ? ` · ${vibeFilter}` : ''}{tab !== 'now' ? ` · ${tab === 'going' ? 'Going' : 'History'}` : ''}</button>}
+        {!chrome && <button type="button" className="linkup-handle" aria-expanded="false" aria-label={`Showing ${areaLabel}. Change city or show Link Up controls`} onClick={showChrome}><PictoHere /><span className="linkup-handle__city">{areaLabel}</span><span className="linkup-handle__change">Change city</span>{vibeFilter !== 'All vibes' ? <span>· {vibeFilter}</span> : null}{tab !== 'now' ? <span>· {tab === 'going' ? 'Going' : 'History'}</span> : null}</button>}
+        {detectedCity && <div className="linkup-geo-prompt" role="alertdialog" aria-label={`You look like you are in ${detectedCity.name}. Switch from ${city}?`}>
+          <strong>You look like you are in {detectedCity.name}</strong>
+          <p>The map is showing {city} venues. Switch to center it on your city? This does not check you in anywhere.</p>
+          <span className="linkup-geo-prompt__actions">
+            <button type="button" className="btn btn--amber" onClick={acceptDetectedCity}>Switch to {detectedCity.name}</button>
+            <button type="button" className="linkup-geo-prompt__stay" onClick={stayInRememberedCity}>Stay in {city}</button>
+          </span>
+        </div>}
         {tab === 'going' && <div className="linkup-stage__scroll"><div className="card linkup-panel"><h2>Going</h2>{going.length ? going.map((v) => <p key={v.id}><strong>{v.name}</strong> · {v.city} <button type="button" className="btn btn--outline" onClick={() => setGoing((g) => g.filter((x) => x.id !== v.id))}>Remove</button></p>) : <p>No plans yet.</p>}</div></div>}
         {tab === 'history' && <div className="linkup-stage__scroll"><div className="card linkup-panel"><h2>History</h2>{history.length ? history.map((v) => <p key={v.id + v.at}><strong>{v.name}</strong> · {v.city} · {new Date(v.at).toLocaleString()}</p>) : <p>No history yet.</p>}</div></div>}
         <div className="linkup-map-wrap" style={{ display: tab === 'now' && view === 'map' ? 'block' : 'none' }}>
