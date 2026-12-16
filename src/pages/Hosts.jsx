@@ -23,13 +23,13 @@ const WHY = [
 // Hosts classified by group of people, by what they do (Charles, 15 Dec).
 // Organizers are separate: they have their own side, linked below.
 const HOST_GROUPS = [
-  { Icon: PictoVibeCulture, accent: '#C65D3B', ink: '#fff', title: 'Local guides & storytellers', who: 'You know your town, its history, its hidden corners.', earn: 'Lead culture walks, history tours and town days travelers cannot find alone.' },
-  { Icon: PictoVibeNightlife, accent: '#D6336C', ink: '#fff', title: 'DJs & nightlife people', who: 'You run the night: clubs, live music, late spots.', earn: 'Host nightlife Trips and bring travelers into your scene, safely, in small groups.' },
-  { Icon: PictoVibeCreators, accent: '#6C4FD8', ink: '#fff', title: 'Creators', who: 'You film, photograph and post. Your spots are your studio.', earn: 'Host content walks and photo Trips. Travelers come for the shots, stay for you.' },
-  { Icon: PictoVibeFood, accent: '#FEAC2C', ink: '#021C3A', title: 'Food people', who: 'Cooks, market queens, street-food knowers.', earn: 'Host food walks, markets and shared meals. Your taste is the product.' },
-  { Icon: PictoVibeCoffee, accent: '#7B4B2A', ink: '#fff', title: 'Coffee people', who: 'Farmers, roasters, baristas, café regulars.', earn: 'Host farm-to-cup and café mornings, slow and personal.' },
-  { Icon: PictoVibeHiking, accent: '#2E7D4F', ink: '#fff', title: 'Hikers & outdoors people', who: 'Trails, hills, lakes and viewpoints are your office.', earn: 'Lead hikes and nature days in the places you already walk.' },
-  { Icon: PictoVibePosh, accent: '#C9A227', ink: '#021C3A', title: 'Posh hosts', who: 'Rooftops, design hotels, slow evenings done well.', earn: 'Host the polished side of your city for travelers who dress up.' },
+  { Icon: PictoVibeCulture, accent: '#C65D3B', ink: '#fff', title: 'Local Guides', who: 'Show travelers the places and stories that make your country special.', earn: 'Turn your local knowledge into paid Gigs: culture walks, history tours and town days.' },
+  { Icon: PictoVibeNightlife, accent: '#D6336C', ink: '#fff', title: 'DJs', who: 'Introduce travelers to your city’s music, nightlife and entertainment scene.', earn: 'Host nightlife Gigs and bring travelers into your scene, safely, in small groups.' },
+  { Icon: PictoVibeCreators, accent: '#6C4FD8', ink: '#fff', title: 'Content Creators', who: 'Take travelers behind the scenes of the destinations you showcase.', earn: 'Host content walks and photo Gigs. Travelers come for the shots, stay for you.' },
+  { Icon: PictoVibeFood, accent: '#FEAC2C', ink: '#021C3A', title: 'Culinary Hosts', who: 'Share your signature dishes, family recipes and culinary traditions with the world.', earn: 'Host food walks, markets and shared meals. Your taste is the product.' },
+  { Icon: PictoVibeCoffee, accent: '#7B4B2A', ink: '#fff', title: 'Coffee Hosts', who: 'Share the farms, roasters, cafés and slow mornings you love.', earn: 'Host farm-to-cup and café Gigs, slow and personal.' },
+  { Icon: PictoVibeHiking, accent: '#2E7D4F', ink: '#fff', title: 'Hiking Guides', who: 'Share the trails, hills, lakes and viewpoints you know best.', earn: 'Lead hikes and nature Gigs in the places you already walk.' },
+  { Icon: PictoVibePosh, accent: '#C9A227', ink: '#021C3A', title: 'Posh Hosts', who: 'Share rooftops, design hotels and slow evenings done well.', earn: 'Host the polished side of your city for travelers who dress up.' },
 ];
 
 // zaniheza.com/hosts: the Become a host page (the only one; /host is the host dashboard)
@@ -84,8 +84,8 @@ export default function Hosts() {
       <section className="section" id="who-hosts">
         <div className="container">
           <span className="kicker">Who hosts</span>
-          <h2>Hosts, by what you do</h2>
-          <p className="lead" style={{ maxWidth: '42rem' }}>You do not need a tour company. If people already follow you for what you do, that is a Trip travelers will pay for.</p>
+          <h2>Hosts, by what you love to do</h2>
+          <p className="lead" style={{ maxWidth: '42rem' }}>You do not need a tour company. If people already follow you for what you love to do, that can become a paid Gig.</p>
           <div className="grid-auto" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))' }}>
             {HOST_GROUPS.map(({ Icon, accent, ink, title, who, earn }) => (
               <article key={title} className="card stack" style={{ gap: '.6rem' }}>
