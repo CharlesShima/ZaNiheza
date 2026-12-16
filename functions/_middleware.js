@@ -130,11 +130,72 @@ async function staticPage(response, path) {
   return new Response(html, { status: response.status, headers });
 }
 
+
+// Stale-index healing: a phone holding an old index.html asks for a hashed
+// asset that a newer deploy deleted. Pages answers with SPA HTML (200,
+// text/html, immutable), which the browser refuses as CSS/JS, leaving the
+// page unstyled with a giant logo. Intercept missing/mismatched /assets/*
+// and serve the current build's equivalent asset instead, so old tabs heal
+// on their next request with no reload and no cache clearing.
+async function fetchStatic(context, url, path) {
+  const target = new URL(path, url.origin);
+  if (context.env && context.env.ASSETS && context.env.ASSETS.fetch) {
+    return context.env.ASSETS.fetch(new Request(target.toString()));
+  }
+  return fetch(target.toString(), { headers: { accept: '*/*' } });
+}
+
+async function staleAssetFallback(context, url, response) {
+  const match = url.pathname.match(/^\/assets\/([^/]+)\.(css|js)$/);
+  if (!match) return null;
+  const [, base, ext] = match;
+  const type = (response.headers.get('content-type') || '').toLowerCase();
+  const okType = ext === 'css' ? type.includes('text/css') : (type.includes('javascript') || type.includes('ecmascript'));
+  if (response.ok && okType) return response;
+
+  const indexRes = await fetchStatic(context, url, '/');
+  if (!indexRes.ok) return response;
+  const html = await indexRes.text();
+  let current = null;
+  if (ext === 'css') {
+    current = (html.match(/\/assets\/index-[^"']+\.css/) || [])[0] || (html.match(/href="([^"]+\.css)"/) || [])[1];
+  } else if (base.startsWith('index-')) {
+    current = (html.match(/\/assets\/index-[^"']+\.js/) || [])[0] || (html.match(/src="([^"]+\.js)"/) || [])[1];
+  } else {
+    // Route chunk from an old build: find the same-named chunk in the
+    // current main bundle (e.g. Me-OLDHASH.js -> assets/Me-NEWHASH.js).
+    const main = (html.match(/\/assets\/index-[^"']+\.js/) || [])[0];
+    if (main) {
+      const mainRes = await fetchStatic(context, url, main);
+      if (mainRes.ok) {
+        const js = await mainRes.text();
+        const prefix = base.replace(/-[^-]+$/, '');
+        const safe = prefix.replace(/[^A-Za-z0-9_-]/g, '');
+        const found = safe && js.match(new RegExp(`assets/${safe}-[A-Za-z0-9_-]+\.js`));
+        if (found) current = `/${found[0]}`;
+      }
+    }
+  }
+  if (!current) return response;
+  const assetRes = await fetchStatic(context, url, current.startsWith('/') ? current : `/${current}`);
+  if (!assetRes.ok) return response;
+  const headers = new Headers(assetRes.headers);
+  headers.set('content-type', ext === 'css' ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8');
+  headers.set('cache-control', 'no-store, must-revalidate');
+  headers.set('x-zaniheza-asset-fallback', current);
+  headers.delete('content-length');
+  return new Response(assetRes.body, { status: 200, headers });
+}
+
 export async function onRequest(context) {
   const request = context.request;
+  const url = new URL(request.url);
   const response = await context.next();
   try {
-    const url = new URL(request.url);
+    const healed = await staleAssetFallback(context, url, response);
+    if (healed) return healed;
+  } catch { /* fall through to normal handling */ }
+  try {
     if (!(response.headers.get('content-type') || '').includes('text/html')) return response;
     // Only zaniheza.com pages (organizer.zaniheza.com has its own)
     if (url.hostname.startsWith('organizer.')) return response;
