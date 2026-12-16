@@ -33,6 +33,7 @@ export default class ErrorBoundary extends Component {
           <p className="muted">Please reload. If it keeps happening, email us at muraho@zaniheza.com.</p>
           <div style={{ display: 'flex', gap: '.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <button className="btn btn--navy" onClick={() => window.location.reload()}>Reload the page</button>
+            <button className="btn btn--outline" onClick={() => { window.location.href = '/'; }}>Go home</button>
             <button className="btn btn--outline" onClick={() => this.logOut()}>Log out</button>
           </div>
         </div>
