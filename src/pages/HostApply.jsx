@@ -6,7 +6,7 @@ import AuthPanel from '../components/AuthPanel';
 import PhotoField from '../components/PhotoField';
 import { Loading, Pick, ReviewCard } from '../components/Common';
 import DashLayout from '../components/DashLayout';
-import { IconCalendar, IconHome, IconPin, IconTicket, IconUser, IconUsers, PictoBell, PictoBookMe, PictoEvents, PictoOfferings, PictoReviews, PictoStats, PictoTrips, PictoVerification } from '../components/Icons';
+import { IconCalendar, IconHome, IconPin, IconTicket, IconUser, IconUsers, PictoBell, PictoBookMe, PictoEvents, PictoOfferings, PictoPayout, PictoReviews, PictoStats, PictoTrips, PictoVerification } from '../components/Icons';
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
 import PhotosField from '../components/PhotosField';
@@ -299,11 +299,11 @@ function PublicPageCard({ host }) {
     try { await navigator.clipboard.writeText(`https://${SITE}${path}`); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
   }
   return (
-    <section className="card stack">
+    <section className="card stack public-page-card">
       <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Your public host page</h2>
       <div className="url-box">{SITE}{path}</div>
       <p className="muted" style={{ margin: 0 }}>{host.status === 'approved' ? 'Share it with friends and family back home.' : 'Goes live once you’re vetted.'}</p>
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+      <div className="public-page-card__actions">
         {host.status === 'approved' && <Link className="btn btn--navy btn--small" to={path}>View my page</Link>}
         <button type="button" className="btn btn--outline btn--small" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
       </div>
@@ -334,19 +334,23 @@ function HostOverview({ go }) {
         <div className="stat-card"><b>{avg || 'New'}</b><span>{revs.length ? `average from ${revs.length} review${revs.length > 1 ? 's' : ''}` : 'no reviews yet'}</span></div>
         <div className="stat-card"><b>{due}</b><span>payouts due</span></div>
       </div>
-      <div className="dash-grid">
-        <PublicPageCard host={host} />
-        <section className="card stack">
-          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Create something to host</h2>
-          <CreateOptions go={go} />
-          <p className="small muted" style={{ margin: 0 }}>{host.status === 'approved' ? 'ZaNiheza reviews public Trips, events and rates before they go live.' : 'Save drafts now. They go live once you’re verified.'}</p>
-        </section>
-        <section className="card stack">
+      <PublicPageCard host={host} />
+      <section className="card stack today-create">
+        <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Create something to host</h2>
+        <CreateOptions go={go} />
+        <p className="small muted" style={{ margin: 0 }}>{host.status === 'approved' ? 'ZaNiheza reviews public Trips, events and rates before they go live.' : 'Save drafts now. They go live once you’re verified.'}</p>
+      </section>
+      <div className="today-bottom">
+        <section className="card stack today-compact">
           <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Next Trips</h2>
           {upcoming.length ? (
             <ul className="data-list">{upcoming.slice(0, 4).map((t) => <li key={t.id}><span><strong>{t.title}</strong><br /><span className="small">{formatDate(t.starts_at)}</span></span><span className="small">{t.seats_booked} / {t.capacity} booked</span></li>)}</ul>
           ) : <p className="muted" style={{ margin: 0 }}>No upcoming Trips yet.</p>}
-          <button className="btn btn--text" style={{ justifySelf: 'start' }} onClick={() => go('reviews')}>See my reviews</button>
+        </section>
+        <section className="card stack today-compact">
+          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Reviews</h2>
+          <p className="muted" style={{ margin: 0 }}>{revs.length ? `${avg} average from ${revs.length} review${revs.length > 1 ? 's' : ''}.` : 'No reviews yet. Only travelers who went on your Trip can review you.'}</p>
+          <button className="btn btn--outline btn--small" style={{ justifySelf: 'start' }} onClick={() => go('reviews')}>See my reviews</button>
         </section>
       </div>
     </div>
@@ -657,17 +661,94 @@ function AccountInfoForm() {
   );
 }
 
+
+const maskAccount = (x) => { const v = String(x || '').replace(/\s/g, ''); return v.length > 4 ? `•••• ${v.slice(-4)}` : v ? '••••' : ''; };
+
+function PayoutForm() {
+  const { user, host } = useAuth();
+  const [v, setV] = useState({ method: 'mobile_money', account_name: '', mobile_number: '', bank_name: '', account_number: '', country: 'Rwanda', currency: 'RWF' });
+  const [savedAccount, setSavedAccount] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    supabase.from('host_payout_info').select('method, account_name, mobile_number, bank_name, account_number, country, currency').eq('host_id', host.id).maybeSingle()
+      .then(({ data }) => {
+        if (!live || !data) return;
+        setSavedAccount(data.account_number || '');
+        setV({ method: data.method || 'mobile_money', account_name: data.account_name || '', mobile_number: data.mobile_number || '', bank_name: data.bank_name || '', account_number: '', country: data.country || 'Rwanda', currency: data.currency || 'RWF' });
+      }, () => {});
+    return () => { live = false; };
+  }, [host.id]);
+  const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
+  async function save(e) {
+    e.preventDefault();
+    if (!v.account_name.trim()) { setMsg('Add the account name, exactly as it appears on the account.'); return; }
+    if (v.method === 'mobile_money' && !v.mobile_number.trim()) { setMsg('Add your mobile money number.'); return; }
+    if (v.method === 'bank' && (!v.bank_name.trim() || !(v.account_number.trim() || savedAccount))) { setMsg('Add your bank name and account number.'); return; }
+    setBusy(true); setMsg('');
+    const payload = {
+      method: v.method,
+      account_name: v.account_name.trim(),
+      mobile_number: v.method === 'mobile_money' ? v.mobile_number.trim() : null,
+      bank_name: v.method === 'bank' ? v.bank_name.trim() : null,
+      account_number: v.method === 'bank' ? (v.account_number.trim() || savedAccount) : null,
+      country: v.country.trim() || null,
+      currency: v.currency,
+    };
+    const { error } = await supabase.from('host_payout_info').upsert({ host_id: host.id, user_id: user.id, ...payload }, { onConflict: 'host_id' });
+    setBusy(false);
+    if (error) {
+      const missing = /host_payout_info|schema cache|does not exist|PGRST204|PGRST205/i.test(error.message || '');
+      setMsg(missing ? 'Payout details are not installed yet, so this was not saved. The team will switch it on with the next database update.' : `Not saved: ${error.message}`);
+      return;
+    }
+    if (payload.account_number) { setSavedAccount(payload.account_number); setV((x) => ({ ...x, account_number: '' })); }
+    setMsg('Saved. Private: payout details never show on your public page.');
+  }
+  return (
+    <form className="form card" onSubmit={save}>
+      <div className="an-section-head">
+        <span className="an-section-head__icon" aria-hidden="true"><PictoPayout /></span>
+        <span><h2 style={{ fontSize: '1.6rem', margin: 0 }}>Payout</h2><p>Where ZaNiheza sends your earnings.</p></span>
+      </div>
+      <p className="note" style={{ margin: 0 }}>We will finalize payout once Flutterwave is active. Your details are verified before your first cash out. Private: never public.</p>
+      <div className="segmented" role="group" aria-label="Payout method">
+        {[['mobile_money', 'Mobile Money'], ['bank', 'Bank']].map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={v.method === k} className={v.method === k ? 'is-on' : ''} onClick={() => setV((x) => ({ ...x, method: k }))}>{label}</button>
+        ))}
+      </div>
+      <label>Account name<input value={v.account_name} onChange={set('account_name')} autoComplete="name" placeholder="Exactly as it appears on the account" /></label>
+      {v.method === 'mobile_money' ? (
+        <label>Mobile money number<input type="tel" inputMode="tel" value={v.mobile_number} onChange={set('mobile_number')} placeholder="+250 788 123 456" /></label>
+      ) : (
+        <div className="form-grid">
+          <label>Bank name<input value={v.bank_name} onChange={set('bank_name')} placeholder="Your bank" /></label>
+          <label>Account number<input value={v.account_number} onChange={set('account_number')} inputMode="numeric" autoComplete="off" placeholder={savedAccount ? `Saved ${maskAccount(savedAccount)} — type to replace` : 'Bank account number'} /></label>
+        </div>
+      )}
+      <div className="form-grid">
+        <label>Country<input value={v.country} onChange={set('country')} autoComplete="country-name" /></label>
+        <label>Currency<select value={v.currency} onChange={set('currency')}>{['RWF', 'USD', 'EUR', 'GBP', 'KES', 'UGX', 'NGN'].map((c) => <option key={c}>{c}</option>)}</select></label>
+      </div>
+      {msg && <p className={msg.startsWith('Saved') ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
+      <button className="btn btn--navy" disabled={busy}>{busy ? 'Saving…' : 'Save payout details'}</button>
+    </form>
+  );
+}
+
 function HostSettings() {
   const { host } = useAuth();
-  const [tab, setTab] = useState('page');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get('payout') ? 'payout' : 'page');
   return (
     <div style={{ maxWidth: 820 }} className="stack">
       <div>
         <h2 style={{ fontSize: '1.8rem', margin: 0 }}>Settings</h2>
-        <p className="muted" style={{ margin: '.25rem 0 0' }}>Your public host page, and your private account information.</p>
+        <p className="muted" style={{ margin: '.25rem 0 0' }}>Your public host page, private account information, and payout details.</p>
       </div>
       <div className="segmented" role="tablist" aria-label="Settings">
-        {[['page', 'Host page'], ['account', 'Account information']].map(([k, label]) => (
+        {[['page', 'Host page'], ['account', 'Account information'], ['payout', 'Payout']].map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
@@ -676,7 +757,7 @@ function HostSettings() {
           <PublicPageCard host={host} />
           <HostProfileForm />
         </>
-      ) : <AccountInfoForm />}
+      ) : tab === 'account' ? <AccountInfoForm /> : <PayoutForm />}
       <Link className="btn btn--outline dash-wide-only" to="/me">Switch to traveling</Link>
     </div>
   );
