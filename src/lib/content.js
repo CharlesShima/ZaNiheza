@@ -70,7 +70,11 @@ export const SAFETY_PLEDGE = [
   'I tell ZaNiheza straight away about any accident, threat or anything that feels wrong.',
 ];
 export const TRAVEL_STYLES = ['Solo', 'With a friend or partner', 'Small group', 'Content creator'];
-export const HOST_FORMATS = ['Food', 'Walking tour', 'Bike tour', 'Language & translation', 'Coffee together', 'Content creation'];
+// Host categories (Charles, 15 Dec 2026): how you'd host, stored in hosts.formats.
+export const HOST_CATEGORIES = ['Local Guides', 'DJs', 'Travel Creators', 'Culinary Hosts'];
+export const HOST_FORMATS = HOST_CATEGORIES;
+// Practical Trip formats stay separate so existing Trips keep working.
+export const TRIP_FORMATS = ['Food', 'Walking tour', 'Bike tour', 'Language & translation', 'Coffee together', 'Content creation'];
 export const DIFFICULTY = ['Easy', 'Moderate', 'Active'];
 
 export const GROUPS = [

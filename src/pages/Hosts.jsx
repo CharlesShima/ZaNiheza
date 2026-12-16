@@ -25,7 +25,7 @@ const WHY = [
 const HOST_GROUPS = [
   { Icon: PictoVibeCulture, accent: '#C65D3B', ink: '#fff', title: 'Local Guides', who: 'Show travelers the places and stories that make your country special.', earn: 'Turn your local knowledge into paid Gigs: culture walks, history tours and town days.' },
   { Icon: PictoVibeNightlife, accent: '#D6336C', ink: '#fff', title: 'DJs', who: 'Introduce travelers to your city’s music, nightlife and entertainment scene.', earn: 'Host nightlife Gigs and bring travelers into your scene, safely, in small groups.' },
-  { Icon: PictoVibeCreators, accent: '#6C4FD8', ink: '#fff', title: 'Content Creators', who: 'Take travelers behind the scenes of the destinations you showcase.', earn: 'Host content walks and photo Gigs. Travelers come for the shots, stay for you.' },
+  { Icon: PictoVibeCreators, accent: '#6C4FD8', ink: '#fff', title: 'Travel Creators', who: 'Take travelers behind the scenes of the destinations you showcase.', earn: 'Host content walks and photo Gigs. Travelers come for the shots, stay for you.' },
   { Icon: PictoVibeFood, accent: '#FEAC2C', ink: '#021C3A', title: 'Culinary Hosts', who: 'Share your signature dishes, family recipes and culinary traditions with the world.', earn: 'Host food walks, markets and shared meals. Your taste is the product.' },
 ];
 

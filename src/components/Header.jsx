@@ -5,18 +5,21 @@ import Social from './Social';
 import { useAuth } from '../lib/auth';
 import { useMode } from '../lib/mode';
 import { useTheme, toggleTheme } from '../lib/theme';
-import { getUnreadCount, getUnreadMessages, getWhatsNew } from '../lib/api';
+import { getConversations, getUnreadCount, getUnreadMessages, getWhatsNew } from '../lib/api';
 
 // Messages: how many unread, checked on every page change
 function MessagesLink() {
   const { pathname } = useLocation();
   const [n, setN] = useState(0);
+  const [count, setCount] = useState(0);
   useEffect(() => {
-    const load = () => getUnreadMessages().then((x) => setN(Number(x) || 0)).catch(() => {});
+    const load = () => Promise.all([getUnreadMessages().catch(() => 0), getConversations().catch(() => [])])
+      .then(([x, list]) => { setN(Number(x) || 0); setCount(Array.isArray(list) ? list.length : 0); }).catch(() => {});
     load();
     window.addEventListener('zn-notifications', load);
     return () => window.removeEventListener('zn-notifications', load);
   }, [pathname]);
+  if (!count) return null;
   return (
     <Link to="/messages" className="bell" aria-label={n ? `Messages, ${n} unread` : 'Messages'}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>

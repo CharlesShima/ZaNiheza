@@ -2572,3 +2572,28 @@ a.stack-card--0 { cursor: pointer; }
 @media(prefers-reduced-motion:reduce){.linkup-chrome,.linkup-handle{transition:none;animation:none}}
 .linkup-stage__scroll{transition:padding .45s cubic-bezier(.22,.9,.3,1)}
 .linkup-stage.is-clean .linkup-stage__scroll{padding-top:3.6rem;padding-bottom:1.2rem}
+
+/* Host onboarding/dashboard batch (15 Dec 2026) */
+.vibe-tile__ring { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; }
+.vibe-tile__ring svg { width: 30px; height: 30px; }
+.photo-prompt { max-width: 520px; }
+.photo-prompt__actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.offering-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: .9rem; }
+.offering-card { background: #fff; border: 2px solid var(--line); border-radius: 20px; padding: 1.2rem; display: grid; gap: .55rem; align-content: start; }
+.offering-card:hover { border-color: var(--navy); }
+.offering-card__icon { width: 64px; height: 64px; border-radius: 20px; background: var(--sand); display: grid; place-items: center; }
+.offering-card__icon svg { width: 42px; height: 42px; }
+.offering-card h3 { margin: 0; font-size: 1.35rem; color: var(--navy); }
+.offering-card p { margin: 0; color: var(--muted); }
+.offering-card__actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .35rem; }
+.segmented { display: inline-flex; gap: .25rem; padding: .25rem; background: #fff; border: 1px solid var(--line); border-radius: 999px; justify-self: start; flex-wrap: wrap; }
+.segmented button { border: 0; background: transparent; padding: .5rem 1rem; border-radius: 999px; font: 700 .95rem var(--font-body); color: var(--navy); cursor: pointer; min-height: 40px; }
+.segmented button.is-on { background: var(--navy); color: #fff; }
+.an-tile--wide { grid-column: span 2; min-width: 0; }
+.an-tile__parts { min-width: 0; }
+.an-tile__part small { overflow-wrap: anywhere; line-height: 1.25; }
+@media (max-width: 640px) {
+  .an-tile--wide { grid-column: span 1; }
+  .an-tile__part b { font-size: 1.3rem; }
+  .offering-card { padding: 1rem; }
+}

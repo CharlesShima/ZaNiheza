@@ -6,11 +6,11 @@ import AuthPanel from '../components/AuthPanel';
 import PhotoField from '../components/PhotoField';
 import { Loading, Pick, ReviewCard } from '../components/Common';
 import DashLayout from '../components/DashLayout';
-import { IconCalendar, IconHome, IconPin, IconStar, IconTicket, IconUser, IconUsers } from '../components/Icons';
+import { IconCalendar, IconHome, IconPin, IconStar, IconTicket, IconUser, IconUsers, PictoBookMe, PictoEvents, PictoOfferings, PictoTrips } from '../components/Icons';
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
 import PhotosField from '../components/PhotosField';
-import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
+import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getConversations, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
 import HostStats from '../components/HostStats';
 import LivenessCheck from '../components/LivenessCheck';
 import MessageButton from '../components/MessageButton';
@@ -20,10 +20,11 @@ import { setMode } from '../lib/mode';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { deletePrivateIds, supabase, uploadPrivateId } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
-import { DIFFICULTY, HOST_FORMATS, ID_TYPES, INTERESTS, LANGUAGES, SAFETY_PLEDGE, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
+import { DIFFICULTY, HOST_CATEGORIES, TRIP_FORMATS, ID_TYPES, INTERESTS, LANGUAGES, SAFETY_PLEDGE, TOWNS, THEMES, VETTING_STEPS } from '../lib/content';
 import { PROVINCES, findDistrict, hostPlace, isLaunchDistrict } from '../lib/rwanda';
 import { VIBES } from '../lib/categories';
 import { slugify, formatDate, formatPrice, formatTime, fromKigali } from '../lib/format';
+import { extractIdFeatures, selfFlags } from '../lib/idFeatures';
 
 export function HostProfileForm({ compactIntro = false }) {
   const { user, profile, host, refresh } = useAuth();
@@ -31,7 +32,7 @@ export function HostProfileForm({ compactIntro = false }) {
     name: host?.name || profile?.full_name || '', photo_url: host?.photo_url || profile?.avatar_url || '',
     province: host?.province || findDistrict(host?.district)?.province || '', district: host?.district || '', area: host?.area || '',
     home_city: host?.home_city || '', home_country: host?.home_country || '', interests: host?.interests || [],
-    languages: host?.languages || [], formats: host?.formats || [], three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
+    languages: host?.languages || [], formats: (host?.formats || []).filter((x) => HOST_CATEGORIES.includes(x)), three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
     availability: host?.availability || '', bio: host?.bio || '',
     cover_url: host?.cover_url || '', tagline: host?.tagline || '',
   }));
@@ -43,7 +44,7 @@ export function HostProfileForm({ compactIntro = false }) {
 
   async function save(e) {
     e.preventDefault();
-    if (!v.district || !v.formats.length) { setMsg('Choose your district and at least one way to host.'); return; }
+    if (!v.district || !v.formats.length) { setMsg('Choose your district and at least one host category: Local Guides, DJs, Travel Creators or Culinary Hosts.'); return; }
     const p = normalizePhone(phone);
     if (!p || !phoneLooksRight(p)) { setMsg('Add your phone (WhatsApp) number with the country code, e.g. +250 788 123 456. Hosts need one so we and your guests can reach you.'); return; }
     if (busy) return;
@@ -65,7 +66,7 @@ export function HostProfileForm({ compactIntro = false }) {
 
   return (
     <form className="form card" onSubmit={save}>
-      <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{host ? 'Your host profile' : 'Create your host profile'}</h2>
+      <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{host ? 'Your host page' : 'Create your host profile'}</h2>
       <div className="form-grid">
         <label>Name<input required value={v.name} onChange={(e) => set('name')(e.target.value)} /></label>
         <label>Phone (WhatsApp)<input type="tel" inputMode="tel" autoComplete="tel" required value={phone} placeholder="+250 788 123 456" onChange={(e) => setPhone(e.target.value)} onBlur={() => setPhone(normalizePhone(phone))} /><span className="hint">Private: only the ZaNiheza team sees it.</span></label>
@@ -103,7 +104,7 @@ export function HostProfileForm({ compactIntro = false }) {
       <PhotoField label="Cover photo for your page (recommended: a photo of you hosting works best)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
       <label>One line that sells you <span className="hint">(optional, up to 120 characters, in your own words)</span><input maxLength={120} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. I show you the Kigali I grew up in: the markets, the hills, the aunties who feed everyone" /></label>
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
-      <Pick legend="How you’d like to host" options={HOST_FORMATS} value={v.formats} onChange={set('formats')} />
+      <Pick legend="How you’d host" hint="(pick all that fit)" options={HOST_CATEGORIES} value={v.formats} onChange={set('formats')} />
       <Pick legend="Your vibe" hint="(puts you in Communities like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
       <fieldset>
         <legend>My town in 3 places <span className="hint">(the places you’d show a friend)</span></legend>
@@ -170,7 +171,7 @@ export function AddTrip({ onAdded }) {
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Add a Trip</h2>
       <div className="form-grid">
         <label className="span-2">Trip title<input required value={v.title} onChange={ev('title')} placeholder="e.g. Kimironko market & coffee" /></label>
-        <label>Format<select required value={v.format} onChange={ev('format')}><option value="">Choose</option>{HOST_FORMATS.map((f) => <option key={f}>{f}</option>)}</select></label>
+        <label>Format<select required value={v.format} onChange={ev('format')}><option value="">Choose</option>{TRIP_FORMATS.map((f) => <option key={f}>{f}</option>)}</select></label>
         <label>Theme<select value={v.theme} onChange={ev('theme')}>{Object.entries(THEMES).filter(([k]) => k !== 'umwimerere').map(([k, t]) => <option key={k} value={k}>{t.name}</option>)}</select></label>
         <label>Town<select required value={v.town} onChange={ev('town')}><option value="">Choose</option>{TOWNS.map((t) => <option key={t}>{t}</option>)}</select></label>
         <label>Meeting point<input value={v.meeting_point} onChange={ev('meeting_point')} /></label>
@@ -352,9 +353,9 @@ function StatusNote() {
 // What the host should do next to get verified (all online: profile, ID, live selfie check, safety pledge — pledge last)
 function nextStep(host) {
   if (host.status === 'approved') return null;
-  if (!host.vet_profile) return ['profile', 'Add a photo, a few lines about you and your phone'];
+  if (!host.vet_profile) return ['settings', 'Add a photo, a few lines about you and your phone'];
   if (host.id_status === 'rejected') return ['verification', 'Upload your ID again'];
-  if (host.id_status === 'submitted') return ['verification', 'We’re checking your ID (usually within 2 working days)'];
+  if (host.id_status === 'submitted') return ['verification', 'We’re checking your ID (within 24 hours once checked)'];
   if (host.id_status !== 'approved') return ['verification', 'Upload your ID'];
   if (!host.vet_liveness) return ['verification', 'Do the live selfie check'];
   if (!host.vet_safety) return ['verification', 'Agree to the safety pledge'];
@@ -367,7 +368,7 @@ function VerificationBanner({ host, onOpen }) {
   return (
     <button type="button" className={`verify-banner${ok ? ' verify-banner--ok' : ''}`} onClick={onOpen}>
       <span className="verify-banner__icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg></span>
-      <span><b>{ok ? 'You’re a verified host' : `Get verified: ${next[1]}`}</b><span>{ok ? 'Your page is live and you can create Trips, events and Book-me rates.' : 'Four quick steps online, then your page goes live with the Verified badge and Trips open.'}</span></span>
+      <span><b>{ok ? 'You’re a verified host' : `Get verified: ${next[1]}`}</b><span>{ok ? 'Your page is live and you can create Trips, events and Book-me rates.' : 'Finish ID, live selfie check and safety pledge. Badge can show after 24 hours once checked; offerings stay drafts until verified.'}</span></span>
       <span className="verify-banner__go">{ok ? 'Details →' : 'Continue →'}</span>
     </button>
   );
@@ -380,7 +381,15 @@ const StepHead = ({ n, done, title, children }) => (
   </div>
 );
 
-function IdUpload({ host, onSaved }) {
+export async function sha256Hex(file) {
+  try {
+    const buf = await file.arrayBuffer();
+    const digest = await crypto.subtle.digest('SHA-256', buf);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch { return null; }
+}
+
+export function IdUpload({ host, onSaved }) {
   const { user } = useAuth();
   const [type, setType] = useState(host.id_type || 'national_id');
   const [front, setFront] = useState(null); const [back, setBack] = useState(null);
@@ -391,10 +400,28 @@ function IdUpload({ host, onSaved }) {
     if (!front || !back) { setErr('Add front and back of your ID.'); return; }
     setBusy(true); setErr('');
     try {
+      // Duplicate check against ZaNiheza's own submitted IDs: hash the files in
+      // the browser. Only the SHA-256 hash is stored (never an ID number); a
+      // matching hash flags the record for admin review, never auto-rejects.
+      const [frontHash, backHash, frontFeatures, backFeatures] = await Promise.all([
+        sha256Hex(front), sha256Hex(back), extractIdFeatures(front), extractIdFeatures(back),
+      ]);
+      const idFeatures = { front: frontFeatures, back: backFeatures };
+      const idFakeFlags = [...selfFlags(idFeatures, 'front'), ...selfFlags(idFeatures, 'back')];
       const frontPath = await uploadPrivateId(front, user.id, 'id-front'); const backPath = await uploadPrivateId(back, user.id, 'id-back');
       const old = [host.id_front_path, host.id_back_path];
-      const { data, error } = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_back_path: backPath, id_status: 'submitted' }).eq('id', host.id).select('id_status').single();
-      if (error) { const retry = await supabase.from('hosts').update({ id_type: type, id_front_path: frontPath, id_status: 'submitted' }).eq('id', host.id).select('id_status').single(); if(retry.error) throw error; }
+      const attempts = [
+        { id_type: type, id_front_path: frontPath, id_back_path: backPath, id_front_hash: frontHash, id_back_hash: backHash, id_features: idFeatures, id_fake_flags: idFakeFlags, id_status: 'submitted' },
+        { id_type: type, id_front_path: frontPath, id_back_path: backPath, id_front_hash: frontHash, id_back_hash: backHash, id_status: 'submitted' },
+        { id_type: type, id_front_path: frontPath, id_back_path: backPath, id_status: 'submitted' },
+        { id_type: type, id_front_path: frontPath, id_status: 'submitted' },
+      ];
+      let data = null; let error = null;
+      for (const payload of attempts) {
+        ({ data, error } = await supabase.from('hosts').update(payload).eq('id', host.id).select('id_status').single());
+        if (!error) break;
+      }
+      if (error) throw error;
       if (data?.id_status !== 'submitted') throw new Error('Your ID was uploaded but not recorded. Please try again or contact muraho@zaniheza.com.');
       deletePrivateIds(old).catch(() => {});
       onSaved();
@@ -412,41 +439,70 @@ function IdUpload({ host, onSaved }) {
         </label>
         <label className={`id-pick${back ? ' is-set' : ''}`}><input type="file" accept="image/*,application/pdf,.pdf" className="sr-only" onChange={pick(setBack)} /><b>Back of your ID</b><span>{back ? back.name : 'Barcode side. Image or PDF, all four corners.'}</span></label>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Private: only you and the ZaNiheza team can open this. We delete the photo once we’ve checked it and keep only “ID checked” and the date.</p>
+      <p className="small muted" style={{ margin: 0 }}>Private: only you and the ZaNiheza team can open this. We delete the photo once we’ve checked it and keep only “ID checked”, the date, and a file fingerprint so the same ID cannot be reused on another account.</p>
       {err && <p className="form-error" role="alert">{err}</p>}
       <button className="btn btn--amber" style={{ justifySelf: 'start' }} disabled={busy}>{busy ? 'Sending…' : 'Send my ID for checking'}</button>
     </form>
   );
 }
 
-function Verification({ go }) {
-  const { host, refresh } = useAuth();
+
+export function LivenessStep({ host, onSaved }) {
+  const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
+  async function save({ at }) {
+    setSaving(true); setErr('');
+    const { error } = await supabase.from('hosts').update({ liveness_at: at }).eq('id', host.id);
+    if (error) setErr(`Not saved: ${error.message}`); else await onSaved?.();
+    setSaving(false);
+  }
+  if (host.vet_liveness || host.liveness_at) return <p className="form-ok" role="status">Live check passed{host.liveness_at ? ` on ${formatDate(host.liveness_at)}` : ''}.</p>;
+  return (
+    <>
+      <p className="small muted" style={{ margin: 0 }}>
+        This proves a live person was in front of the camera right now — a photo can’t pass it.
+        It does <b>not</b> check that your face matches your ID photo, and it does <b>not</b> check that your ID is genuine.
+        That matching check is done by our team.
+      </p>
+      <LivenessCheck onPassed={save} />
+      {saving && <p className="small muted" style={{ margin: 0 }}>Saving your result…</p>}
+      {err && <p className="form-error" role="alert">{err}</p>}
+    </>
+  );
+}
+
+export function SafetyPledgeStep({ host, onSaved }) {
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
-  const ok = host.status === 'approved';
   const [err, setErr] = useState('');
   async function pledge() {
     setBusy(true); setErr('');
     const { error } = await supabase.from('hosts').update({ safety_pledge_at: new Date().toISOString() }).eq('id', host.id);
-    if (error) setErr(`Not saved: ${error.message}`); else await refresh();
+    if (error) setErr(`Not saved: ${error.message}`); else await onSaved?.();
     setBusy(false);
   }
+  if (host.vet_safety || host.safety_pledge_at) return <p className="form-ok" role="status">Agreed. Thank you for keeping travelers and yourself safe.</p>;
+  return (
+    <>
+      <ol className="pledge">{SAFETY_PLEDGE.map((x) => <li key={x}>{x}</li>)}</ol>
+      <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I agree to the ZaNiheza safety pledge</label>
+      <button type="button" className="btn btn--navy btn--small" style={{ justifySelf: 'start' }} disabled={!agree || busy} onClick={pledge}>{busy ? 'Saving…' : 'Agree'}</button>
+      {err && <p className="form-error" role="alert">{err}</p>}
+    </>
+  );
+}
+
+function Verification({ go }) {
+  const { host, refresh } = useAuth();
+  const ok = host.status === 'approved';
   const idDone = host.id_status === 'approved';
-  const [liveErr, setLiveErr] = useState('');
-  const [liveSaving, setLiveSaving] = useState(false);
-  async function saveLiveness({ at }) {
-    setLiveSaving(true); setLiveErr('');
-    const { error } = await supabase.from('hosts').update({ liveness_at: at }).eq('id', host.id);
-    if (error) setLiveErr(`Not saved: ${error.message}`); else await refresh();
-    setLiveSaving(false);
-  }
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <section className="card stack">
         <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{ok ? 'You’re verified' : 'Get verified'}</h2>
         <p style={{ margin: 0 }}>{ok
           ? 'Your host page is public with the Verified badge, and you can create Trips, events and Book-me rates.'
-          : 'Everything happens here, online. When your ID is checked, your page goes live with the Verified badge and Trips open. Until then you can save event drafts and set your rates.'}</p>
+          : 'Everything happens here, online. Submitted for checking: your verification badge can show after 24 hours, once our team has checked your ID. Until then your dashboard is open on Today and your offerings stay drafts.'}</p>
       </section>
 
       <section className="card vstep">
@@ -455,12 +511,12 @@ function Verification({ go }) {
 
       <section className="card vstep">
         <StepHead n={2} done={host.vet_profile} title="Complete your profile">A clear photo of you, a few lines about yourself and your phone (WhatsApp) number. Travelers see your photo and words; only our team sees your phone.</StepHead>
-        {!host.vet_profile && <button type="button" className="btn btn--outline btn--small" onClick={() => go('profile')}>Edit my host profile</button>}
+        {!host.vet_profile && <button type="button" className="btn btn--outline btn--small" onClick={() => go('settings')}>Edit my host page</button>}
       </section>
 
       <section className="card vstep">
         <StepHead n={3} done={idDone} title="Your ID">
-          {idDone ? 'Checked by ZaNiheza.' : host.id_status === 'submitted' ? 'Sent. We usually check it within 2 working days and you’ll see the result here.' : 'A photo of your ID.'}
+          {idDone ? 'Checked by ZaNiheza.' : host.id_status === 'submitted' ? 'Submitted for checking. Your verification badge can show after 24 hours, once we have checked it. You will see the result here.' : 'A photo of your ID.'}
         </StepHead>
         {host.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {host.id_note || 'We couldn’t read your ID.'}</p>}
         {(host.id_status === 'none' || host.id_status === 'rejected') && <IdUpload host={host} onSaved={refresh} />}
@@ -472,30 +528,12 @@ function Verification({ go }) {
             ? `Live check passed${host.liveness_at ? ` on ${formatDate(host.liveness_at)}` : ''}. A real person was in front of the camera.`
             : 'Turn your head left and right on camera, live — about 10 seconds.'}
         </StepHead>
-        {!host.vet_liveness && (
-          <>
-            <p className="small muted" style={{ margin: 0 }}>
-              This proves a live person was in front of the camera right now — a photo can’t pass it.
-              It does <b>not</b> check that your face matches your ID photo, and it does <b>not</b> check that your ID is genuine.
-              That matching check comes later.
-            </p>
-            <LivenessCheck onPassed={saveLiveness} />
-            {liveSaving && <p className="small muted" style={{ margin: 0 }}>Saving your result…</p>}
-            {liveErr && <p className="form-error" role="alert">{liveErr}</p>}
-          </>
-        )}
+        {!host.vet_liveness && <LivenessStep host={host} onSaved={refresh} />}
       </section>
 
       <section className="card vstep">
         <StepHead n={5} done={host.vet_safety} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
-        {!host.vet_safety && (
-          <>
-            <ol className="pledge">{SAFETY_PLEDGE.map((p) => <li key={p}>{p}</li>)}</ol>
-            <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I agree to the ZaNiheza safety pledge</label>
-            <button type="button" className="btn btn--navy btn--small" style={{ justifySelf: 'start' }} disabled={!agree || busy} onClick={pledge}>{busy ? 'Saving…' : 'Agree'}</button>
-            {err && <p className="form-error" role="alert">{err}</p>}
-          </>
-        )}
+        {!host.vet_safety && <SafetyPledgeStep host={host} onSaved={refresh} />}
       </section>
 
       <ul className="verify-list">
@@ -509,27 +547,114 @@ function Verification({ go }) {
 }
 
 function CreateOptions({ go }) {
-  const opts = [
-    ['create-trip', 'Trip', 'A dated small-group plan, paid per seat'],
-    ['create-event', 'Event', 'Host a gathering, or take travelers to one (a concert, CarFree Day…)'],
-    ['rates', 'Book me', 'Travelers book your time: per hour, half day or full day'],
+  const cards = [
+    { key: 'trips', create: 'create-trip', Icon: PictoTrips, title: 'Trips', text: 'Dated small-group plans, paid per seat. Build and manage your Trips.', cta: 'My Trips', createCta: '+ Create a Trip' },
+    { key: 'events', create: 'create-event', Icon: PictoEvents, title: 'Events', text: 'Host a gathering, or take travelers to one. See who is coming.', cta: 'My events', createCta: '+ Create an event' },
+    { key: 'rates', create: 'rates', Icon: PictoBookMe, title: 'Book-Me', text: 'Travelers book your time: per hour, half day or full day.', cta: 'My Book-Me rates', createCta: 'Set my rates' },
   ];
   return (
-    <div className="create-opts">
-      {opts.map(([k, t, d]) => (
-        <button key={k} type="button" onClick={() => go(k)}><span><b>{t}</b><span>{d}</span></span><span aria-hidden="true">→</span></button>
+    <div className="offering-cards">
+      {cards.map(({ key, create, Icon, title, text, cta, createCta }) => (
+        <article key={key} className="offering-card">
+          <span className="offering-card__icon" aria-hidden="true"><Icon /></span>
+          <h3>{title}</h3>
+          <p>{text}</p>
+          <div className="offering-card__actions">
+            <button type="button" className="btn btn--navy btn--small" onClick={() => go(key)}>{cta}</button>
+            <button type="button" className="btn btn--outline btn--small" onClick={() => go(create)}>{createCta}</button>
+          </div>
+        </article>
       ))}
     </div>
   );
 }
 
-function CreateHub({ go }) {
+function OfferingsHub({ go }) {
   const { host } = useAuth();
   return (
-    <div className="stack" style={{ maxWidth: 820 }}>
-      <div><h2 style={{ fontSize: '1.8rem', margin: 0 }}>What do you want to host?</h2><p className="muted" style={{ margin: '.25rem 0 0' }}>Pick one. You can create as many as you like.</p></div>
+    <div className="stack" style={{ maxWidth: 900 }}>
+      <div><h2 style={{ fontSize: '1.8rem', margin: 0 }}>Offerings</h2><p className="muted" style={{ margin: '.25rem 0 0' }}>Trips, Events and Book-Me. Pick one to build or manage.</p></div>
       <CreateOptions go={go} />
-      {host.status !== 'approved' && <p className="note" style={{ margin: 0 }}><strong>Not verified yet?</strong> You can still save event drafts and set your rates. Trips open once you’re verified.</p>}
+      {host.status !== 'approved' && <p className="note" style={{ margin: 0 }}><strong>Not verified yet?</strong> Build drafts now. Offerings go live once you are verified; your badge can show after 24 hours once your ID is checked.</p>}
+    </div>
+  );
+}
+
+function AccountInfoForm() {
+  const { host, refresh } = useAuth();
+  const [v, setV] = useState(() => ({
+    account_type: host?.account_type || 'individual',
+    legal_name: host?.legal_name || '',
+    business_name: host?.business_name || '',
+    business_registration_number: host?.business_registration_number || '',
+  }));
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
+  async function save(e) {
+    e.preventDefault();
+    if (v.account_type === 'business' && !v.business_name.trim()) { setMsg('Add your company name.'); return; }
+    setBusy(true); setMsg('');
+    const payload = {
+      account_type: v.account_type,
+      legal_name: v.account_type === 'individual' ? (v.legal_name.trim() || null) : null,
+      business_name: v.account_type === 'business' ? v.business_name.trim() : null,
+      business_registration_number: v.account_type === 'business' ? (v.business_registration_number.trim() || null) : null,
+    };
+    const { error } = await supabase.from('hosts').update(payload).eq('id', host.id);
+    setBusy(false);
+    if (error) {
+      const missing = /account_type|legal_name|business_name|business_registration_number|schema cache|does not exist|PGRST204/i.test(error.message || '');
+      setMsg(missing ? 'Account information is not installed yet, so this was not saved. Your host page is unchanged. The team will switch it on with the next database update.' : `Not saved: ${error.message}`);
+      return;
+    }
+    await refresh();
+    setMsg('Saved. Private: this never shows on your public page.');
+  }
+  return (
+    <form className="form card" onSubmit={save}>
+      <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Account information</h2>
+      <p className="muted" style={{ margin: 0 }}>Private. Only you and the ZaNiheza team see this. It never shows on your public host page.</p>
+      <div className="segmented" role="group" aria-label="Account type">
+        {[['individual', 'Individual'], ['business', 'Business']].map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={v.account_type === k} className={v.account_type === k ? 'is-on' : ''} onClick={() => setV((x) => ({ ...x, account_type: k }))}>{label}</button>
+        ))}
+      </div>
+      {v.account_type === 'individual' ? (
+        <label>Legal name <span className="hint">(optional)</span><input value={v.legal_name} onChange={set('legal_name')} autoComplete="name" placeholder="As it appears on your ID" /></label>
+      ) : (
+        <div className="form-grid">
+          <label>Company name<input value={v.business_name} onChange={set('business_name')} autoComplete="organization" placeholder="Your registered company" /></label>
+          <label>Registered number<input value={v.business_registration_number} onChange={set('business_registration_number')} placeholder="Company registration number" /></label>
+        </div>
+      )}
+      {msg && <p className={msg.startsWith('Saved') ? 'form-ok' : 'form-error'} role="status">{msg}</p>}
+      <button className="btn btn--navy" disabled={busy}>{busy ? 'Saving…' : 'Save account information'}</button>
+    </form>
+  );
+}
+
+function HostSettings() {
+  const { host } = useAuth();
+  const [tab, setTab] = useState('page');
+  return (
+    <div style={{ maxWidth: 820 }} className="stack">
+      <div>
+        <h2 style={{ fontSize: '1.8rem', margin: 0 }}>Settings</h2>
+        <p className="muted" style={{ margin: '.25rem 0 0' }}>Your public host page, and your private account information.</p>
+      </div>
+      <div className="segmented" role="tablist" aria-label="Settings">
+        {[['page', 'Host page'], ['account', 'Account information']].map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </div>
+      {tab === 'page' ? (
+        <>
+          <PublicPageCard host={host} />
+          <HostProfileForm />
+        </>
+      ) : <AccountInfoForm />}
+      <Link className="btn btn--outline dash-wide-only" to="/me">Switch to traveling</Link>
     </div>
   );
 }
@@ -722,6 +847,7 @@ export default function HostApply() {
   const tab = params.get('tab') || 'overview';
   const setTab = (k) => setParams(k && k !== 'overview' ? { tab: k } : {});
   const [tick, setTick] = useState(0);
+  const conversations = useAsync(() => (user ? getConversations().catch(() => []) : Promise.resolve([])), [user?.id]);
   useEffect(() => { if (host) setMode('hosting'); }, [host]);
   if (loading) return <div className="container section"><Loading /></div>;
 
@@ -765,40 +891,36 @@ export default function HostApply() {
   const items = [
     { key: 'create', label: '+ Create', icon: <IconCalendar />, accent: true },
     { key: 'overview', label: 'Today', icon: <IconHome /> },
-    { key: 'trips', label: 'Offerings: My Trips', icon: <IconPin /> },
-    { key: 'events', label: 'Offerings: Events', icon: <IconCalendar /> },
-    { key: 'rates', label: 'Offerings: Book-me rates', icon: <IconTicket /> },
+    { key: 'offerings', label: 'Offerings', icon: <PictoOfferings /> },
     { key: 'bookings', label: 'Bookings', icon: <IconUsers /> },
     { key: 'stats', label: 'Stats', icon: <IconStar /> },
     { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
     { key: 'verification', label: 'Verification', icon: <IconStar /> },
-    { key: 'profile', label: 'Host profile', icon: <IconUser /> },
+    { key: 'settings', label: 'Settings', icon: <IconUser /> },
   ];
   // Phones: Today, Create, Bookings, Feed and Menu sit in the bottom menu; Menu lists the rest
   const menuItems = [
-    { key: 'trips', label: 'Offerings: My Trips', icon: <IconPin /> },
-    { key: 'events', label: 'Offerings: Events', icon: <IconCalendar /> },
-    { key: 'rates', label: 'Offerings: Book-me rates', icon: <IconTicket /> },
+    { key: 'offerings', label: 'Offerings', icon: <PictoOfferings /> },
     { key: 'stats', label: 'Stats', icon: <IconStar /> },
     { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
     { key: 'verification', label: 'Verification', icon: <IconStar /> },
-    { key: 'profile', label: 'Host profile', icon: <IconUser /> },
-    { key: 'messages', label: 'Messages', icon: <IconUsers />, to: '/messages' },
+    { key: 'settings', label: 'Settings', icon: <IconUser /> },
+    ...((conversations.data || []).length ? [{ key: 'messages', label: 'Messages', icon: <IconUsers />, to: '/messages' }] : []),
     { key: 'notifications', label: 'Notifications', icon: <IconStar />, to: '/notifications' },
     { key: 'followers', label: 'Followers', icon: <IconUsers />, to: '/me?tab=followers' },
     host.slug && host.status === 'approved' && { key: 'page', label: 'See my public page', icon: <IconUser />, to: `/hosts/${host.slug}` },
   ].filter(Boolean);
-  const fromMenu = ['trips', 'events', 'rates', 'stats', 'reviews', 'verification', 'profile'];
-  const backTo = (k) => (fromMenu.includes(k) ? 'menu' : ['create-trip', 'create-event'].includes(k) ? 'create' : null);
-  const sel = ['create-trip', 'create-event'].includes(tab) ? 'create' : tab;
+  const fromMenu = ['offerings', 'stats', 'reviews', 'verification', 'settings', 'profile'];
+  const backTo = (k) => (['trips', 'events', 'rates', 'create-trip', 'create-event'].includes(k) ? 'offerings' : fromMenu.includes(k) ? 'menu' : null);
+  const sel = ['create-trip', 'create-event', 'trips', 'events', 'rates', 'create'].includes(tab) ? 'offerings' : tab === 'profile' ? 'settings' : tab;
   return (
     <>
       <Seo title="Host dashboard" noindex />
-      <DashLayout role="host" kicker="Host dashboard" subtitle={`${host.status === 'waitlist' ? 'Waitlist for' : 'Hosting in'} ${hostPlace(host) || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={sel} onSelect={setTab}
+      <DashLayout role="host" kicker="Host dashboard" subtitle={`${host.status === 'waitlist' ? 'Waitlist for' : 'Hosting in'} ${hostPlace(host) || 'Rwanda'}${from ? `, from ${from}` : ''}`} items={items} current={sel} onSelect={(k) => setTab(k === 'create' ? 'offerings' : k)}
         menuKey="menu" menuItems={menuItems} backTo={() => backTo(tab)}
         switchTo={{ to: '/me', label: 'Switch to traveling' }}>
         {tab === 'overview' && <HostOverview go={go} />}
-        {tab === 'create' && <CreateHub go={go} />}
+        {(tab === 'create' || tab === 'offerings') && <OfferingsHub go={go} />}
         {tab === 'create-trip' && (
           <div className="detail">
             <div className="stack">
@@ -823,13 +945,7 @@ export default function HostApply() {
         {tab === 'bookings' && <HostBookings />}
         {tab === 'stats' && <HostStats />}
         {tab === 'reviews' && <HostReviews />}
-        {tab === 'profile' && (
-          <div style={{ maxWidth: 820 }} className="stack">
-            <PublicPageCard host={host} />
-            <HostProfileForm />
-                        <Link className="btn btn--outline dash-wide-only" to="/me">Switch to traveling</Link>
-          </div>
-        )}
+        {(tab === 'settings' || tab === 'profile') && <HostSettings />}
       </DashLayout>
     </>
   );

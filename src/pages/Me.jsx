@@ -15,7 +15,7 @@ import { setMode } from '../lib/mode';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { supabase, uploadImage } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
-import { cancelMyBooking, getAiMatches, getChatLink, getFollowCounts, getHosts, getMyBookings, getMyReviews, getTrips, getUnreadCount, getUnreadMessages, requestAiMatches } from '../lib/api';
+import { cancelMyBooking, getAiMatches, getChatLink, getFollowCounts, getHosts, getMyBookings, getMyReviews, getTrips, getConversations, getUnreadCount, getUnreadMessages, requestAiMatches } from '../lib/api';
 import { bestTripMatches } from '../lib/match';
 import { hostPlace } from '../lib/rwanda';
 import { INTERESTS, LANGUAGES, TOWNS, TRAVEL_STYLES } from '../lib/content';
@@ -377,6 +377,7 @@ export default function Me() {
   const aiRows = useAsync(() => (user ? getAiMatches(user.id).catch(() => []) : Promise.resolve([])), [user?.id, aiTick]);
   const hosts = useAsync(() => getHosts().catch(() => []), []);
   const unreadMsgs = useAsync(() => getUnreadMessages().catch(() => 0), [user?.id]);
+  const conversations = useAsync(() => (user ? getConversations().catch(() => []) : Promise.resolve([])), [user?.id]);
   const unreadNotes = useAsync(() => (user ? getUnreadCount(user.id).catch(() => 0) : Promise.resolve(0)), [user?.id]);
   const followCounts = useAsync(() => (user ? getFollowCounts(user.id).catch(() => ({ followers: 0, following: 0 })) : Promise.resolve({ followers: 0, following: 0 })), [user?.id]);
   const unreadTotal = (unreadMsgs.data || 0) + (unreadNotes.data || 0);
@@ -400,7 +401,8 @@ export default function Me() {
   if (loading) return <div className="container section"><Loading /></div>;
   if (!user) return <Navigate to="/login?next=/me" replace />;
 
-  if (!profile?.profile_done && !host) return <Onboarding />;
+  const hostOnboarding = (() => { try { return localStorage.getItem('zn_host_onboarding') === user.id; } catch { return false; } })();
+  if (!profile?.profile_done && (!host || hostOnboarding)) return <Onboarding />;
 
   const current = tab || (profile?.profile_done ? 'overview' : 'profile');
   const upcoming = (trips.data || []).filter((t) => t.status === 'approved' && (!t.starts_at || new Date(t.starts_at) > new Date()));
@@ -456,7 +458,7 @@ export default function Me() {
               <DashRow title="See the people" sub="Browse hosts and travelers" to="/people" />
             </DashSection>
             <DashSection icon={<IconFeed />} title="Messages & notifications" badge={unreadTotal || null} open={isOpen('messages')} onToggle={() => toggleSec('messages')}>
-              <DashRow title="Messages" sub="Host chats and trip group chats" badge={unreadMsgs.data || null} to="/messages" />
+              {(conversations.data || []).length > 0 && <DashRow title="Messages" sub="Booking, Wave and group chats" badge={unreadMsgs.data || null} to="/messages" />}
               <DashRow title="Notifications" sub="Matches, bookings and trip updates" badge={unreadNotes.data || null} to="/notifications" />
             </DashSection>
             <button type="button" className="btn btn--outline dash-logout--bottom" onClick={signOut}>Log out</button>

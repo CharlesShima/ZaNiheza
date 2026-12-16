@@ -1,29 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import PhotoField from '../components/PhotoField';
 import PlaceField from '../components/PlaceField';
 import { Pick } from '../components/Common';
-import { IconCamera, IconCup, IconFork, IconGem, IconHome, IconLandmark, IconMountain, IconPlane, IconSparkle, IconTicket, IconUser, IconUsers } from '../components/Icons';
+import { PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeHiking, PictoVibeNightlife, PictoVibePosh } from '../components/Icons';
+import { IdUpload, LivenessStep, SafetyPledgeStep } from './HostApply';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { joinGroups, requestAiMatches } from '../lib/api';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { groupsOf } from '../lib/categories';
 import { JOIN_AS_KEY } from '../components/JoinChooser';
-import { HOST_FORMATS, LANGUAGES, TRAVEL_STYLES } from '../lib/content';
+import { HOST_CATEGORIES, LANGUAGES, TRAVEL_STYLES } from '../lib/content';
 import { PROVINCES, findDistrict, isLaunchDistrict } from '../lib/rwanda';
 import AvatarPicker from '../components/AvatarPicker';
 
+// Exact PictoVibe* pictograms on their accent rings, same as People and Link Up.
 const VIBE_TILES = [
-  ['Hiking', 'Hikers', <IconMountain key="i" />],
-  ['Food', 'Foodies', <IconFork key="i" />],
-  ['Culture', 'Culture', <IconLandmark key="i" />],
-  ['Posh', 'Posh', <IconGem key="i" />],
-  ['Coffee', 'Coffee mates', <IconCup key="i" />],
-  ['Photography & content', 'Creators', <IconCamera key="i" />],
+  ['Hiking', 'Hikers', PictoVibeHiking, '#2E7D4F', '#fff'],
+  ['Food', 'Foodies', PictoVibeFood, '#FEAC2C', '#021C3A'],
+  ['Culture', 'Culture', PictoVibeCulture, '#C65D3B', '#fff'],
+  ['Posh', 'Posh', PictoVibePosh, '#C9A227', '#021C3A'],
+  ['Coffee', 'Coffee mates', PictoVibeCoffee, '#7B4B2A', '#fff'],
+  ['Photography & content', 'Creators', PictoVibeCreators, '#6C4FD8', '#fff'],
+  ['Nightlife', 'Nightlife', PictoVibeNightlife, '#D6336C', '#fff'],
 ];
 const STEPS = ['Choose', 'About you', 'Your vibe', 'You’re in'];
+const HOST_STEPS = ['Profile', 'Your ID', 'Live selfie check', 'Safety pledge', 'You’re in'];
 const Lock = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>;
 const Shield = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>;
 const Wallet = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18" /></svg>;
@@ -31,7 +35,7 @@ const Check = () => <svg width="56" height="56" viewBox="0 0 24 24" fill="none" 
 
 // First thing new members see in their dashboard: 3 quick steps, then everything unlocks
 export default function Onboarding() {
-  const { user, profile, refresh } = useAuth();
+  const { user, profile, host: authHost, refresh } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   // Chosen before sign-up ("What brings you here?"), so new members skip straight to the questions
@@ -40,14 +44,17 @@ export default function Onboarding() {
     if (p === 'host' || p === 'traveler') return p;
     try { const s = localStorage.getItem(JOIN_AS_KEY); return s === 'host' || s === 'traveler' ? s : null; } catch { return null; }
   })();
-  const [step, setStep] = useState(chosen ? 1 : 0);
+  const [step, setStep] = useState(chosen === 'host' && authHost ? 3 : chosen ? 1 : 0);
   const [role, setRole] = useState(chosen);
   const [v, setV] = useState({
-    full_name: profile?.full_name || '', avatar_url: profile?.avatar_url || '', avatar_illustration: profile?.avatar_illustration || '', photo_hash: null, phone: profile?.phone || '', home_city: '', country: '',
-    province: '', district: '', area: '', languages: profile?.languages?.length ? profile.languages : ['English'],
-    interests: [], towns: [], formats: [],
-    tagline: profile?.tagline || '', travel_style: profile?.travel_style || '', rwanda_from: profile?.rwanda_from || '', rwanda_to: profile?.rwanda_to || '',
+    full_name: authHost?.name || profile?.full_name || '', avatar_url: authHost?.photo_url || profile?.avatar_url || '', avatar_illustration: profile?.avatar_illustration || '', photo_hash: authHost?.photo_hash || null, phone: profile?.phone || '', home_city: authHost?.home_city || '', country: authHost?.home_country || '',
+    province: authHost?.province || '', district: authHost?.district || '', area: authHost?.area || '', languages: authHost?.languages?.length ? authHost.languages : profile?.languages?.length ? profile.languages : ['English'],
+    interests: authHost?.interests || profile?.interests || [], towns: [], formats: (authHost?.formats || []).filter((x) => HOST_CATEGORIES.includes(x)),
+    tagline: authHost?.tagline || profile?.tagline || '', travel_style: profile?.travel_style || '', rwanda_from: profile?.rwanda_from || '', rwanda_to: profile?.rwanda_to || '',
   });
+  const [hostRecord, setHostRecord] = useState(authHost || null);
+  const [photoPrompt, setPhotoPrompt] = useState(false);
+  const finalized = useRef(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const host = role === 'host';
@@ -59,6 +66,33 @@ export default function Onboarding() {
     else if (v.interests.length < 3) set('interests')([...v.interests, k]);
   };
 
+  const idSubmitted = ['submitted', 'approved'].includes(hostRecord?.id_status);
+  const liveDone = Boolean(hostRecord?.vet_liveness || hostRecord?.liveness_at);
+  const pledgeDone = Boolean(hostRecord?.vet_safety || hostRecord?.safety_pledge_at);
+  const verifySub = !idSubmitted ? 0 : !liveDone ? 1 : !pledgeDone ? 2 : 3;
+
+  async function fetchHostRecord() {
+    const { data } = await supabase.from('hosts').select('*').eq('user_id', user.id).maybeSingle();
+    if (data) setHostRecord(data);
+    await refresh();
+    return data;
+  }
+
+  async function finalizeHost() {
+    if (finalized.current) return;
+    finalized.current = true;
+    await supabase.from('profiles').update({ profile_done: true }).eq('id', user.id);
+    joinGroups(user.id, groupsOf({ interests: v.interests, formats: v.formats })).catch(() => {});
+    try { localStorage.removeItem(JOIN_AS_KEY); localStorage.removeItem('zn_host_onboarding'); } catch { /* private mode */ }
+    await refresh();
+    setStep(4);
+    window.scrollTo(0, 0);
+  }
+
+  useEffect(() => {
+    if (host && step === 3 && idSubmitted && liveDone && pledgeDone) finalizeHost();
+  }, [host, step, idSubmitted, liveDone, pledgeDone]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function next() {
     setErr('');
     if (step === 0 && !role) return;
@@ -69,6 +103,7 @@ export default function Onboarding() {
       if (host && !phone) { setErr('Add your phone (WhatsApp) number. Hosts need one so we and your guests can reach you.'); return; }
       if (phone && !phoneLooksRight(phone)) { setErr('That phone number doesn’t look right. Include the country code, e.g. +250 788 123 456.'); return; }
       if (host && !v.district) { setErr('Choose the district where you’d host.'); return; }
+      if (!v.avatar_url && (host || !v.avatar_illustration)) { setPhotoPrompt(true); return; }
     }
     if (step === 2) { save(); return; }
     setStep((s) => s + 1);
@@ -77,7 +112,7 @@ export default function Onboarding() {
 
   async function save() {
     if (!v.interests.length) { setErr('Pick at least one vibe — it is how Ineza matches you.'); return; }
-    if (host && !v.formats.length) { setErr('Choose at least one way you’d host.'); return; }
+    if (host && !v.formats.length) { setErr('Choose at least one host category: Local Guides, DJs, Travel Creators or Culinary Hosts.'); return; }
     if (busy) return; // a double tap can't send twice
     setBusy(true);
     // 1. Profile (the phone number is checked here: one account per number).
@@ -91,16 +126,27 @@ export default function Onboarding() {
     //    hosts.user_id is unique, so a repeat from this account can never create a second record.
     if (host) {
       const d = findDistrict(v.district);
-      const { error: hErr } = await supabase.from('hosts').insert({
-        user_id: user.id, name: v.full_name.trim(), photo_url: v.avatar_url || null, photo_hash: v.photo_hash, province: d?.province, district: v.district,
-        town: d?.town || v.district, area: v.area.trim() || null, home_city: v.home_city || null, home_country: v.country || null,
-        languages: v.languages, formats: v.formats, interests: v.interests, status: isLaunchDistrict(v.district) ? 'pending' : 'waitlist',
-      });
+      const payload = {
+        name: v.full_name.trim(), photo_url: v.avatar_url || null, photo_hash: v.photo_hash || hostRecord?.photo_hash || null,
+        province: d?.province || v.province, district: v.district, town: d?.town || v.district, area: v.area.trim() || null,
+        home_city: v.home_city || null, home_country: v.country || null, languages: v.languages, formats: v.formats,
+        interests: v.interests, tagline: v.tagline.trim() || null,
+        bio: hostRecord?.bio && hostRecord.bio.length >= 20 ? hostRecord.bio : v.tagline.trim(),
+      };
+      const existing = hostRecord || authHost;
+      const { error: hErr } = existing
+        ? await supabase.from('hosts').update(payload).eq('id', existing.id)
+        : await supabase.from('hosts').insert({ ...payload, user_id: user.id, status: isLaunchDistrict(v.district) ? 'pending' : 'waitlist' });
       if (hErr && !/hosts_user_id_key/.test(hErr.message)) { setBusy(false); setErr(friendlyError(hErr)); return; }
-    } else {
-      requestAiMatches().catch(() => {});
+      try { localStorage.setItem('zn_host_onboarding', user.id); } catch { /* private mode */ }
+      await fetchHostRecord();
+      setBusy(false);
+      // Continuous onboarding: straight into ID verification, not the dashboard.
+      setStep(3);
+      window.scrollTo(0, 0);
+      return;
     }
-    // 3. Only now is setup done
+    requestAiMatches().catch(() => {});
     await supabase.from('profiles').update({ profile_done: true }).eq('id', user.id);
     joinGroups(user.id, groupsOf({ interests: v.interests, formats: v.formats })).catch(() => {});
     try { localStorage.removeItem(JOIN_AS_KEY); } catch { /* private mode */ }
@@ -109,22 +155,24 @@ export default function Onboarding() {
     window.scrollTo(0, 0);
   }
 
+  const displaySteps = host ? HOST_STEPS : STEPS;
+  const displayStep = host ? (step <= 2 ? 0 : step === 3 ? Math.min(verifySub + 1, 3) : 4) : step;
   return (
     <>
       <Seo title="Welcome" noindex />
       <div className="container onboard">
         <nav className="onboard-locked" aria-label="Dashboard, unlocks after setup">
           {['Overview', 'Matches', 'Bookings', 'Profile'].map((x) => <span key={x}><Lock />{x}</span>)}
-          <small>Unlocks after 3 quick steps</small>
+          <small>{host ? 'Profile, ID, live selfie, pledge' : 'Unlocks after 3 quick steps'}</small>
         </nav>
         <main className="onboard-main">
-          <ol className="onboard-steps" aria-label="Setup steps">
-            {STEPS.map((s, i) => <li key={s} className={i <= step ? 'is-done' : ''} aria-current={i === step ? 'step' : undefined}><span />{i + 1}. {s}</li>)}
+          <ol className="onboard-steps" aria-label="Setup steps" style={{ gridTemplateColumns: `repeat(${displaySteps.length}, minmax(0, 1fr))` }}>
+            {displaySteps.map((s, i) => <li key={s} className={i <= displayStep ? 'is-done' : ''} aria-current={i === displayStep ? 'step' : undefined}><span />{i + 1}. {s}</li>)}
           </ol>
-          <div className="progress onboard-progress" role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={STEPS.length} aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
-            <i style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+          <div className="progress onboard-progress" role="progressbar" aria-valuenow={displayStep + 1} aria-valuemin={1} aria-valuemax={displaySteps.length} aria-label={`Step ${displayStep + 1} of ${displaySteps.length}: ${displaySteps[displayStep]}`}>
+            <i style={{ width: `${((displayStep + 1) / displaySteps.length) * 100}%` }} />
           </div>
-          <p className="small muted" style={{ margin: '.4rem 0 0' }}>Step {step + 1} of {STEPS.length} — {STEPS[step]}</p>
+          <p className="small muted" style={{ margin: '.4rem 0 0' }}>Step {displayStep + 1} of {displaySteps.length} — {displaySteps[displayStep]}</p>
 
           {step === 0 && (
             <div className="role-pop">
@@ -220,12 +268,14 @@ export default function Onboarding() {
                 <p className="muted" style={{ margin: '.3rem 0 0' }}>Tap up to 3 that fit. This is how people find you. Picking a vibe never joins a community — you join those yourself.</p>
               </div>
               <div className="vibe-tiles" role="group" aria-label="Your vibe">
-                {VIBE_TILES.map(([key, label, icon]) => (
-                  <button key={key} type="button" aria-pressed={v.interests.includes(key)} onClick={() => toggleVibe(key)}>{icon}<span>{label}</span></button>
+                {VIBE_TILES.map(([key, label, Icon, accent, ink]) => (
+                  <button key={key} type="button" aria-pressed={v.interests.includes(key)} onClick={() => toggleVibe(key)}>
+                    <span className="vibe-tile__ring" style={{ background: accent, color: ink }}><Icon /></span><span>{label}</span>
+                  </button>
                 ))}
               </div>
               {host
-                ? <Pick legend="How you’d host" options={HOST_FORMATS} value={v.formats} onChange={set('formats')} />
+                ? <Pick legend="How you’d host" hint="(pick all that fit)" options={HOST_CATEGORIES} value={v.formats} onChange={set('formats')} />
                 : (
                   <>
                     <PlaceField label="Towns you’d love to see" value={v.towns} onChange={set('towns')} placeholder="Type a town or city…" />
@@ -244,11 +294,49 @@ export default function Onboarding() {
             </section>
           )}
 
-          {step === 3 && (
+          {host && step === 3 && (
+            <section className="card stack" style={{ maxWidth: 760 }}>
+              <div>
+                <h1 style={{ fontSize: '2rem', margin: 0 }}>Now let’s verify your ID</h1>
+                <p className="muted" style={{ margin: '.3rem 0 0' }}>
+                  Step 2 Your ID, Step 3 Live selfie check, Step 4 Safety pledge. All submitted here, in one flow.
+                  Submitted for checking: your verification badge can show after 24 hours, once our team has checked it.
+                  Your dashboard then opens on Today; offerings stay drafts until verified.
+                  {!v.avatar_url && ' Add a profile photo in Settings to complete your profile for the badge.'}
+                </p>
+              </div>
+              {!hostRecord ? (
+                <p className="note">Loading your host record… <button type="button" className="btn btn--outline btn--small" onClick={fetchHostRecord}>Try again</button></p>
+              ) : verifySub === 0 ? (
+                <>
+                  <h2 style={{ margin: 0 }}>Step 2 — Your ID</h2>
+                  {hostRecord.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {hostRecord.id_note || 'We couldn’t read your ID.'}</p>}
+                  <IdUpload host={hostRecord} onSaved={fetchHostRecord} />
+                </>
+              ) : verifySub === 1 ? (
+                <>
+                  <p className="form-ok" role="status">ID submitted for checking.</p>
+                  <h2 style={{ margin: 0 }}>Step 3 — Live selfie check</h2>
+                  <LivenessStep host={hostRecord} onSaved={fetchHostRecord} />
+                </>
+              ) : (
+                <>
+                  <p className="form-ok" role="status">ID submitted for checking. Live check passed.</p>
+                  <h2 style={{ margin: 0 }}>Step 4 — Safety pledge</h2>
+                  <SafetyPledgeStep host={hostRecord} onSaved={fetchHostRecord} />
+                </>
+              )}
+              <button type="button" className="btn btn--text" style={{ justifySelf: 'start' }} onClick={() => setStep(2)}>‹ Back to profile and vibe</button>
+            </section>
+          )}
+
+          {((!host && step === 3) || (host && step === 4)) && (
             <section className="onboard-done">
               <span className="onboard-check"><Check /></span>
-              <h1>{host ? 'Application sent!' : 'You’re in!'}</h1>
-              <p className="lead">{host ? 'Next, get verified online: your profile, your ID and the safety pledge. Your host dashboard walks you through it.' : 'Your matched Trips and hosts are ready in your dashboard.'}</p>
+              <h1>You’re in!</h1>
+              <p className="lead">{host
+                ? 'All submitted. Your ID is with our team for checking, and your verification badge can show after 24 hours once checked. Your dashboard is open on Today; offerings stay drafts until verified.'
+                : 'Your matched Trips and hosts are ready in your dashboard.'}</p>
               {!host && (
                 <div className="card" style={{ maxWidth: 720, textAlign: 'left', width: '100%' }}>
                   <strong>Your first plan</strong>
@@ -262,10 +350,25 @@ export default function Onboarding() {
                   <p className="small muted" style={{ margin: '.4rem 0 0' }}>Your first AI match is built from your vibe and towns.</p>
                 </div>
               )}
-              <button type="button" className="btn btn--amber btn--big" onClick={async () => { await refresh(); navigate(host ? '/host?tab=verification' : '/me', { replace: true }); }}>{host ? 'Get verified' : 'See my matches'}</button>
+              <button type="button" className="btn btn--amber btn--big" onClick={async () => { await refresh(); navigate(host ? '/host' : '/me', { replace: true }); }}>{host ? 'Go to my dashboard' : 'See my matches'}</button>
             </section>
           )}
 
+          {photoPrompt && (
+            <div className="role-pop" role="dialog" aria-modal="true" aria-labelledby="photo-prompt-title">
+              <div className="role-pop__box photo-prompt">
+                <h2 id="photo-prompt-title" style={{ margin: 0 }}>Add a photo so people recognize you?</h2>
+                <p className="muted" style={{ margin: 0 }}>
+                  ZaNiheza is about meeting in person. A clear photo helps travelers and hosts recognize you and feel safe meeting.
+                  {host ? ' Hosts need a real photo to complete their profile for the verification badge.' : ' Photo profiles also show first in People.'}
+                </p>
+                <div className="photo-prompt__actions">
+                  <button type="button" className="btn btn--amber" onClick={() => setPhotoPrompt(false)}>Add a photo</button>
+                  <button type="button" className="btn btn--outline" onClick={() => { setPhotoPrompt(false); setStep(2); window.scrollTo(0, 0); }}>Continue without photo</button>
+                </div>
+              </div>
+            </div>
+          )}
           {err && <p className="form-error" role="alert">{err}</p>}
           {step > 0 && step < 3 && (
             <div className="onboard-actions">

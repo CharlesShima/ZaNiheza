@@ -1,5 +1,5 @@
 import { formatDate, formatPrice } from '../lib/format';
-import { DIFFICULTY, HOST_FORMATS, INTERESTS, LANGUAGES, TOWNS, VETTING_STEPS } from '../lib/content';
+import { DIFFICULTY, HOST_FORMATS, TRIP_FORMATS, INTERESTS, LANGUAGES, TOWNS, VETTING_STEPS } from '../lib/content';
 import { ALL_DISTRICTS, PROVINCES, hostPlace } from '../lib/rwanda';
 import { supabase } from '../lib/supabase';
 import HostDuplicate from './HostDuplicate';
@@ -35,7 +35,7 @@ export const CONFIGS = {
       { key: 'is_pilot', label: 'Pilot Trip (shows in “Our First Trips”)', type: 'checkbox' },
       { key: 'theme', label: 'Theme', type: 'select', options: ['kigali-yacu', 'sura-ahandi', 'umwami'], default: 'kigali-yacu' },
       { key: 'town', label: 'Town', type: 'select', options: TOWNS, default: 'Kigali' },
-      { key: 'format', label: 'Format', type: 'select', options: ['', ...HOST_FORMATS], default: '' },
+      { key: 'format', label: 'Format', type: 'select', options: ['', ...TRIP_FORMATS], default: '' },
       { key: 'starts_at', label: 'Starts', type: 'datetime' },
       { key: 'ends_at', label: 'Ends', type: 'datetime' },
       { key: 'duration_text', label: 'Length shown', placeholder: 'e.g. Saturday evening' },
@@ -117,7 +117,7 @@ export const CONFIGS = {
       { key: 'photo_url', label: 'Photo', type: 'image' },
       { key: 'bio', label: 'About', type: 'textarea', wide: true },
       { key: 'languages', label: 'Languages', type: 'checks', options: LANGUAGES, wide: true },
-      { key: 'formats', label: 'Formats', type: 'checks', options: HOST_FORMATS, wide: true },
+      { key: 'formats', label: 'Host categories', type: 'checks', options: HOST_FORMATS, wide: true },
       { key: 'three_places', label: 'My town in 3 places', type: 'list', wide: true },
       { key: 'admin_notes', label: 'Vetting notes (team only)', type: 'textarea', wide: true, help: 'Anything the team should know. ID photos live only in ID checks and are deleted after the decision.' },
     ],

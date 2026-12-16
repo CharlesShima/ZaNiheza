@@ -23,7 +23,7 @@ export function Tiles({ items }) {
   return (
     <div className="an-tiles">
       {items.filter(Boolean).map((t) => (
-        <div key={t.label} className="an-tile">
+        <div key={t.label} className={`an-tile${t.parts ? ' an-tile--wide' : ''}`}>
           {t.parts ? (
             <span className="an-tile__parts">
               {t.parts.map((p) => (

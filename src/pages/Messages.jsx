@@ -44,7 +44,7 @@ function Thread({ id, onSent }) {
         <Face src={data.photo} name={data.title} size={40} />
         <span>
           <b>{data.link ? <Link to={data.link}>{data.title}</Link> : data.title}</b>
-          <span className="small muted">{pool ? `Group chat · ${data.members} ${data.members === 1 ? 'person' : 'people'} who saved this event` : 'Messages stay on ZaNiheza'}</span>
+          <span className="small muted">{pool ? `Trip or event group chat · ${data.members} ${data.members === 1 ? 'person' : 'people'}` : 'Messages stay on ZaNiheza'}</span>
         </span>
       </header>
       {pool && data.members < 2 && <p className="note msg-note">You’re the first one here. Names show once a second person joins, and anyone can leave at any time.</p>}
@@ -104,7 +104,7 @@ export default function Messages() {
       <aside className="msg-inbox">
         <h1>Messages</h1>
         {list === null ? <Loading /> : !list.length ? (
-          <div className="empty"><strong>No messages yet</strong>Message a host from their page, or tap “Connect with others who saved this” on an event.</div>
+          <div className="empty"><strong>No messages yet</strong>Chats open after a booking, an accepted Wave, or in a Trip or event group. No cold messages on ZaNiheza.</div>
         ) : (
           <ul>
             {list.map((c) => (
