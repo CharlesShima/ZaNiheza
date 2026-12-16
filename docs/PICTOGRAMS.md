@@ -36,3 +36,4 @@ Charles loves this style (15 Dec 2026). Maintain it as we grow.
 - PictoFilter — smart filter sliders, top-left over the full-view Link Up map, opens Presence + venue search; active-filter count badge.
 - Offerings: PictoOfferings, PictoTrips, PictoEvents, PictoBookMe — host dashboard Offerings hub cards (Trips, Events, Book-Me), same navy/amber rounded family.
 - Onboarding vibe tiles use the exact PictoVibe* set above, all seven vibes including Nightlife, on the vibe accent ring.
+- Host dashboard: PictoStats (rising bars), PictoReviews (speech bubble with star), PictoVerification (shield with check) — distinct bold pictograms, never one lazy star for all three. Notifications use PictoBell.

@@ -6,7 +6,7 @@ import AuthPanel from '../components/AuthPanel';
 import PhotoField from '../components/PhotoField';
 import { Loading, Pick, ReviewCard } from '../components/Common';
 import DashLayout from '../components/DashLayout';
-import { IconCalendar, IconHome, IconPin, IconStar, IconTicket, IconUser, IconUsers, PictoBookMe, PictoEvents, PictoOfferings, PictoTrips } from '../components/Icons';
+import { IconCalendar, IconHome, IconPin, IconTicket, IconUser, IconUsers, PictoBell, PictoBookMe, PictoEvents, PictoOfferings, PictoReviews, PictoStats, PictoTrips, PictoVerification } from '../components/Icons';
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
 import PhotosField from '../components/PhotosField';
@@ -410,9 +410,9 @@ export function IdUpload({ host, onSaved }) {
       const idFakeFlags = [...selfFlags(idFeatures, 'front'), ...selfFlags(idFeatures, 'back')];
       const frontPath = await uploadPrivateId(front, user.id, 'id-front'); const backPath = await uploadPrivateId(back, user.id, 'id-back');
       const old = [host.id_front_path, host.id_back_path];
+      // Approved hosts are public-readable, so hashes/features never go on
+      // hosts. They live in private host_id_checks (RLS: owner + staff read).
       const attempts = [
-        { id_type: type, id_front_path: frontPath, id_back_path: backPath, id_front_hash: frontHash, id_back_hash: backHash, id_features: idFeatures, id_fake_flags: idFakeFlags, id_status: 'submitted' },
-        { id_type: type, id_front_path: frontPath, id_back_path: backPath, id_front_hash: frontHash, id_back_hash: backHash, id_status: 'submitted' },
         { id_type: type, id_front_path: frontPath, id_back_path: backPath, id_status: 'submitted' },
         { id_type: type, id_front_path: frontPath, id_status: 'submitted' },
       ];
@@ -423,6 +423,12 @@ export function IdUpload({ host, onSaved }) {
       }
       if (error) throw error;
       if (data?.id_status !== 'submitted') throw new Error('Your ID was uploaded but not recorded. Please try again or contact muraho@zaniheza.com.');
+      // Graceful until the private-table migration is installed: the ID
+      // submission itself still counts, duplicate/commonality flags wait.
+      await supabase.from('host_id_checks').upsert({
+        host_id: host.id, user_id: user.id, id_front_hash: frontHash, id_back_hash: backHash,
+        id_features: idFeatures, id_fake_flags: idFakeFlags, submitted_at: new Date().toISOString(),
+      }, { onConflict: 'host_id' }).then(() => {}, () => {});
       deletePrivateIds(old).catch(() => {});
       onSaved();
     } catch (x) { setErr(`Not sent: ${x.message}`); }
@@ -581,13 +587,15 @@ function OfferingsHub({ go }) {
 }
 
 function AccountInfoForm() {
-  const { host, refresh } = useAuth();
-  const [v, setV] = useState(() => ({
-    account_type: host?.account_type || 'individual',
-    legal_name: host?.legal_name || '',
-    business_name: host?.business_name || '',
-    business_registration_number: host?.business_registration_number || '',
-  }));
+  const { user, host } = useAuth();
+  const [v, setV] = useState({ account_type: 'individual', legal_name: '', business_name: '', business_registration_number: '' });
+  // Private table, never hosts (approved hosts are public-readable).
+  useEffect(() => {
+    let live = true;
+    supabase.from('host_account_info').select('account_type, legal_name, business_name, business_registration_number').eq('host_id', host.id).maybeSingle()
+      .then(({ data }) => { if (live && data) setV({ account_type: data.account_type || 'individual', legal_name: data.legal_name || '', business_name: data.business_name || '', business_registration_number: data.business_registration_number || '' }); }, () => {});
+    return () => { live = false; };
+  }, [host.id]);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
@@ -601,14 +609,13 @@ function AccountInfoForm() {
       business_name: v.account_type === 'business' ? v.business_name.trim() : null,
       business_registration_number: v.account_type === 'business' ? (v.business_registration_number.trim() || null) : null,
     };
-    const { error } = await supabase.from('hosts').update(payload).eq('id', host.id);
+    const { error } = await supabase.from('host_account_info').upsert({ host_id: host.id, user_id: user.id, ...payload }, { onConflict: 'host_id' });
     setBusy(false);
     if (error) {
-      const missing = /account_type|legal_name|business_name|business_registration_number|schema cache|does not exist|PGRST204/i.test(error.message || '');
+      const missing = /host_account_info|schema cache|does not exist|PGRST204|PGRST205/i.test(error.message || '');
       setMsg(missing ? 'Account information is not installed yet, so this was not saved. Your host page is unchanged. The team will switch it on with the next database update.' : `Not saved: ${error.message}`);
       return;
     }
-    await refresh();
     setMsg('Saved. Private: this never shows on your public page.');
   }
   return (
@@ -893,20 +900,20 @@ export default function HostApply() {
     { key: 'overview', label: 'Today', icon: <IconHome /> },
     { key: 'offerings', label: 'Offerings', icon: <PictoOfferings /> },
     { key: 'bookings', label: 'Bookings', icon: <IconUsers /> },
-    { key: 'stats', label: 'Stats', icon: <IconStar /> },
-    { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
-    { key: 'verification', label: 'Verification', icon: <IconStar /> },
+    { key: 'stats', label: 'Stats', icon: <PictoStats /> },
+    { key: 'reviews', label: 'Reviews', icon: <PictoReviews /> },
+    { key: 'verification', label: 'Verification', icon: <PictoVerification /> },
     { key: 'settings', label: 'Settings', icon: <IconUser /> },
   ];
   // Phones: Today, Create, Bookings, Feed and Menu sit in the bottom menu; Menu lists the rest
   const menuItems = [
     { key: 'offerings', label: 'Offerings', icon: <PictoOfferings /> },
-    { key: 'stats', label: 'Stats', icon: <IconStar /> },
-    { key: 'reviews', label: 'Reviews', icon: <IconStar /> },
-    { key: 'verification', label: 'Verification', icon: <IconStar /> },
+    { key: 'stats', label: 'Stats', icon: <PictoStats /> },
+    { key: 'reviews', label: 'Reviews', icon: <PictoReviews /> },
+    { key: 'verification', label: 'Verification', icon: <PictoVerification /> },
     { key: 'settings', label: 'Settings', icon: <IconUser /> },
     ...((conversations.data || []).length ? [{ key: 'messages', label: 'Messages', icon: <IconUsers />, to: '/messages' }] : []),
-    { key: 'notifications', label: 'Notifications', icon: <IconStar />, to: '/notifications' },
+    { key: 'notifications', label: 'Notifications', icon: <PictoBell />, to: '/notifications' },
     { key: 'followers', label: 'Followers', icon: <IconUsers />, to: '/me?tab=followers' },
     host.slug && host.status === 'approved' && { key: 'page', label: 'See my public page', icon: <IconUser />, to: `/hosts/${host.slug}` },
   ].filter(Boolean);

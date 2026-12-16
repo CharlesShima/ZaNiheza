@@ -74,18 +74,21 @@ export default function IdChecks() {
   const [flagsById, setFlagsById] = useState({});
   useEffect(() => {
     const base = 'id, user_id, name, photo_url, photo_hash, possible_duplicate_of, town, district, area, id_type, id_front_path, id_back_path, id_selfie_path, id_submitted_at, vet_profile, vet_liveness, vet_safety';
-    const withHashes = `${base}, id_front_hash, id_back_hash, id_duplicate_of, id_features, id_fake_flags`;
-    const loadQueue = () => run(supabase.from('hosts').select(withHashes).eq('id_status', 'submitted').order('id_submitted_at'))
-      .catch(() => run(supabase.from('hosts').select(base).eq('id_status', 'submitted').order('id_submitted_at')))
+    const loadQueue = () => run(supabase.from('hosts').select(base).eq('id_status', 'submitted').order('id_submitted_at'))
       .catch(() => run(supabase.from('hosts').select('id, name, photo_url, town, district, area, id_type, id_front_path, id_selfie_path, id_submitted_at, vet_profile, vet_liveness, vet_safety').eq('id_status', 'submitted').order('id_submitted_at')));
     // Duplicate signals from ZaNiheza's own records only: same ID file hash,
     // same profile photo hash, or same name + phone. Flags for review only.
+    // Hashes/features live in private host_id_checks (staff-read RLS), never
+    // on public-readable hosts. Graceful empty list until migration runs.
     const loadSignals = () => Promise.all([
-      run(supabase.from('hosts').select('id, user_id, name, photo_hash, possible_duplicate_of, id_front_hash, id_back_hash, id_duplicate_of, id_features, id_status')).catch(() =>
-        run(supabase.from('hosts').select('id, user_id, name, photo_hash, possible_duplicate_of')).catch(() => [])),
+      run(supabase.from('hosts').select('id, user_id, name, photo_hash, possible_duplicate_of, id_status')).catch(() => []),
       run(supabase.from('profiles').select('id, phone')).catch(() => []),
+      run(supabase.from('host_id_checks').select('host_id, user_id, id_front_hash, id_back_hash, id_duplicate_of, id_features, id_fake_flags')).catch(() => []),
     ]);
-    Promise.all([loadQueue(), loadSignals()]).then(([queue, [allHosts, profiles]]) => {
+    Promise.all([loadQueue(), loadSignals()]).then(([queueRaw, [allHostsRaw, profiles, idChecks]]) => {
+      const checkByHost = Object.fromEntries((idChecks || []).map((c) => [c.host_id, c]));
+      const queue = (queueRaw || []).map((h) => ({ ...h, ...(checkByHost[h.id] || {}) }));
+      const allHosts = (allHostsRaw || []).map((h) => ({ ...h, ...(checkByHost[h.id] || {}) }));
       const phoneByUser = Object.fromEntries((profiles || []).filter((x) => x.phone).map((x) => [x.id, String(x.phone).replace(/\D/g, '')]));
       const norm = (n) => String(n || '').toLowerCase().replace(/[^a-z]/g, '');
       const flags = {};

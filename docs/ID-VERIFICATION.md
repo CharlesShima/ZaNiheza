@@ -6,13 +6,17 @@ means ZaNiheza's own database of submitted IDs, not Rwanda NIDA.
 ## What runs now (frontend, graceful without SQL)
 
 - ID front and back are SHA-256 hashed in the browser before upload.
-  Only the hash is stored (`id_front_hash` / `id_back_hash`, migration file
-  `supabase/migration-2026-12-15-host-account-id.sql`, not run yet).
+  Only the hash is stored (`id_front_hash` / `id_back_hash`) in private
+  `host_id_checks` (RLS: owner insert/update, staff read, no public read;
+  migration `supabase/migration-2026-12-15-host-account-id.sql`, not run yet).
+  Never on `hosts`: approved hosts are public-readable.
   No raw ID number is stored or displayed.
 - Image features are extracted in the browser for image files (not PDFs yet):
   dimensions/aspect, perceptual hash (dHash), color histogram and palette,
   brightness/contrast, edge density, and a downscaled grayscale layout grid.
-  Stored as `id_features` jsonb with explainable `id_fake_flags`.
+  Stored as `id_features` jsonb with explainable `id_fake_flags`, also in
+  private `host_id_checks`. Account information likewise lives in private
+  `host_account_info` (owner read/write, staff read), never on `hosts`.
 - Admin > ID checks compares each submission against ZaNiheza's own prior
   records: exact hash duplicate, near-duplicate perceptual hash, same profile
   photo hash, same name + phone, and distance from the approved-ID baseline
@@ -42,5 +46,6 @@ means ZaNiheza's own database of submitted IDs, not Rwanda NIDA.
 - Card-corner detection and perspective alignment before feature extraction.
 - OCR/MRZ/barcode reading with name/date checks against the profile.
 - Face match between ID photo and live selfie.
-- Server-side comparison so feature records are never exposed to clients,
-  plus column-level privacy review before the migration runs in production.
+- Server-side comparison so feature records are never exposed to other
+  clients. Private-table RLS is the current boundary; owners can read only
+  their own check row, staff read all, public reads none.
