@@ -94,7 +94,7 @@ export default function Hosts() {
               </article>
             ))}
             <article className="card stack" style={{ gap: '.6rem', background: 'var(--navy)', color: '#fff' }}>
-              <h3 style={{ margin: 0, color: '#fff' }}>Organizers & venues</h3>
+              <h3 style={{ margin: 0, color: '#fff' }}>Events, organizers & venues</h3>
               <p style={{ margin: 0 }}>Go here to publish events, feature your venue on the Link Up map, and see who is coming.</p>
               <a href="https://organizer.zaniheza.com" className="btn btn--amber btn--small" style={{ alignSelf: 'flex-start' }}>Go to the organizer side</a>
             </article>
