@@ -31,7 +31,7 @@ import { slugify, formatDate, formatPrice, formatTime, fromKigali } from '../lib
 import { extractIdFeatures, selfFlags } from '../lib/idFeatures';
 import { hostResumeState, HOST_RESUME_LABEL } from '../lib/hostResume';
 
-export function HostProfileForm({ compactIntro = false }) {
+export function HostProfileForm({ compactIntro = false, focusSection = '' }) {
   const { user, profile, host, refresh } = useAuth();
   const [v, setV] = useState(() => ({
     name: host?.name || profile?.full_name || '', photo_url: host?.photo_url || profile?.avatar_url || '', photo_hash: host?.photo_hash || null,
@@ -43,6 +43,12 @@ export function HostProfileForm({ compactIntro = false }) {
   const [phone, setPhone] = useState(profile?.phone || '');
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [fieldErr, setFieldErr] = useState({});
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
+  // Deep link from the Today checklist: open + scroll to that exact section.
+  useEffect(() => {
+    if (!focusSection) return undefined;
+    const t = setTimeout(() => document.getElementById(`host-section-${focusSection}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    return () => clearTimeout(t);
+  }, [focusSection]);
   const donePhotos = Boolean(v.photo_url && v.cover_url), doneAbout = Boolean(v.name.trim() && v.tagline.trim() && v.bio.trim()), donePlace = Boolean(v.province && v.district && v.area.trim());
   const doneHosting = Boolean(v.formats.length && v.interests.length);
 
@@ -96,8 +102,8 @@ export function HostProfileForm({ compactIntro = false }) {
     if (pErr) { setMsg(friendlyError(pErr)); return; }
     await refresh(); setMsg('Saved.');
   }
-  const Section = ({ title, done, summary, children, open }) => (
-    <details className="optimize-section" open={open ?? !done}>
+  const Section = ({ title, done, summary, children, open, sectionKey }) => (
+    <details key={`${sectionKey}-${focusSection === sectionKey ? 'focus' : 'plain'}`} id={sectionKey ? `host-section-${sectionKey}` : undefined} className={`optimize-section${focusSection === sectionKey ? ' is-target' : ''}`} open={focusSection === sectionKey ? true : (open ?? !done)}>
       <summary><span className={done ? 'optimize-check is-done' : 'optimize-check'} aria-hidden="true">{done ? '✓' : '•'}</span><span><strong>{title}</strong>{summary && <small>{summary}</small>}</span><span className="optimize-section__edit">{done ? 'Edit' : 'Add'}</span></summary>
       <div className="optimize-section__body stack">{children}</div>
     </details>
@@ -105,8 +111,8 @@ export function HostProfileForm({ compactIntro = false }) {
   return (
     <form className="form card host-optimize-form" id="host-profile-form" onSubmit={save}>
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{host ? 'Your host page' : 'Create your host profile'}</h2>
-      <p className="muted" style={{ margin: 0 }}>What you already gave us is saved and collapsed. Open only what you want to change.</p>
-      <Section title="Photos" done={donePhotos} summary={[v.photo_url && 'Profile photo', v.cover_url && 'Cover'].filter(Boolean).join(' · ') || 'Profile photo required · cover recommended'}>
+      <p className="muted" style={{ margin: 0 }}>Edit your host page here. Completed parts stay collapsed; open only what you want to change.</p>
+      <Section sectionKey="photos" title="Photos" done={donePhotos} summary={[v.photo_url && 'Profile photo', v.cover_url && 'Cover'].filter(Boolean).join(' · ') || 'Profile photo required · cover recommended'}>
         <section className="host-photos" aria-label="Profile and cover photos">
           <PhotoField label="Cover photo" sizeHint="Recommended 1600 × 900 landscape · smaller can work" value={v.cover_url} onChange={(url) => savePhoto('cover', url)} userId={user.id} round={false} kind="cover" variant="banner" actionLabel={v.cover_url ? 'Change cover' : 'Add cover photo'} />
           <PhotoField label="Profile photo — required" sizeHint="Recommended 800 × 800 · clear smaller photos can work" value={v.photo_url} onChange={(url, m) => savePhoto('photo', url, m)} userId={user.id} variant="overlap" actionLabel={v.photo_url ? 'Change profile photo' : 'Add profile photo'} avatarName={v.name || profile?.full_name || '?'} />
@@ -116,7 +122,7 @@ export function HostProfileForm({ compactIntro = false }) {
           </details>
         </section>
       </Section>
-      <Section title="About you" done={doneAbout} summary={[v.tagline, v.bio].filter(Boolean).join(' · ').slice(0, 110) || 'Name, one line and about'}>
+      <Section sectionKey="about" title="About you" done={doneAbout} summary={[v.tagline, v.bio].filter(Boolean).join(' · ').slice(0, 110) || 'Name, one line and about'}>
         <div className="form-grid">
           <label>Name <span className="hint">(required)</span><input required aria-invalid={!!fieldErr.name} value={v.name} onChange={(e) => set('name')(e.target.value)} />{fieldErr.name && <span className="form-error">{fieldErr.name}</span>}</label>
           <label>Phone (WhatsApp) <span className="hint">(required)</span><input type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={!!fieldErr.phone} value={phone} placeholder="+250 788 123 456" onChange={(e) => setPhone(e.target.value)} onBlur={() => setPhone(normalizePhone(phone))} /><span className="hint">Private: only the ZaNiheza team sees it.</span>{fieldErr.phone && <span className="form-error">{fieldErr.phone}</span>}</label>
@@ -128,7 +134,7 @@ export function HostProfileForm({ compactIntro = false }) {
           <label>Country <span className="hint">(optional)</span><input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
         </div>
       </Section>
-      <Section title="Where you host" done={donePlace} summary={[v.area, v.district, v.province].filter(Boolean).join(', ') || 'Province, district and area required'}>
+      <Section sectionKey="place" title="Where you host" done={donePlace} summary={[v.area, v.district, v.province].filter(Boolean).join(', ') || 'Province, district and area required'}>
         <div className="form-grid">
           <label>Country<select value="Rwanda" disabled><option>Rwanda</option></select></label>
           <label>Province <span className="hint">(required)</span><select required aria-invalid={!!fieldErr.province} value={v.province} onChange={(e) => setV((x) => ({ ...x, province: e.target.value, district: '', area: '' }))}><option value="">Choose a province</option>{PROVINCES.map((pr) => <option key={pr.name}>{pr.name}</option>)}</select>{fieldErr.province && <span className="form-error">{fieldErr.province}</span>}</label>
@@ -137,13 +143,13 @@ export function HostProfileForm({ compactIntro = false }) {
         </div>
         {v.district && !isLaunchDistrict(v.district) && !host && <p className="note" style={{ margin: 0 }}>We’re starting in Kigali, Musanze, Nyanza, Huye and Rubavu. You can still apply for {v.district}.</p>}
       </Section>
-      <Section title="How you host" done={doneHosting} summary={[...v.formats, ...v.languages].join(' · ') || 'Categories, vibe and languages'}>
+      <Section sectionKey="hosting" title="How you host" done={doneHosting} summary={[...v.formats, ...v.languages].join(' · ') || 'Categories, vibe and languages'}>
         <LanguagePick value={v.languages} onChange={set('languages')} />
         <HostTypePick value={v.formats} onChange={set('formats')} />
         {fieldErr.formats && <span className="form-error" role="alert">{fieldErr.formats}</span>}
         <Pick legend="Your vibe" hint="(puts you in Communities like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
       </Section>
-      <Section title="Places and availability" done={Boolean(v.three_places.some(Boolean) || v.availability)} summary={v.three_places.filter(Boolean).join(' · ') || v.availability || 'Optional, helps travelers choose you'}>
+      <Section sectionKey="places" title="Places and availability" done={Boolean(v.three_places.some(Boolean) || v.availability)} summary={v.three_places.filter(Boolean).join(' · ') || v.availability || 'Optional, helps travelers choose you'}>
         <fieldset><legend>My town in 3 places <span className="hint">(the places you’d show a friend)</span></legend><div className="stack">{v.three_places.map((pl, i) => <input key={i} aria-label={`Place ${i + 1}`} value={pl} placeholder={`Place ${i + 1}`} onChange={(e) => set('three_places')(v.three_places.map((x, j) => (j === i ? e.target.value : x)))} />)}</div></fieldset>
         <label>Availability<input value={v.availability} placeholder="e.g. Saturdays, and weekday evenings" onChange={(e) => set('availability')(e.target.value)} /></label>
       </Section>
@@ -326,6 +332,53 @@ function PublicPageCard({ host }) {
   );
 }
 
+
+// Finish-your-profile progress lives on Today (Charles, 15 Dec 2026), not in
+// Settings. Each item deep-links to the exact Settings section to complete it;
+// the video item opens the host video upload. Once all done it disappears.
+function hostProfileChecks(host, profile, hasVideo) {
+  const settings = (section) => `/host?tab=settings&section=${section}`;
+  return [
+    { label: 'Profile photo', done: Boolean(host.photo_url || profile?.avatar_url), to: settings('photos'), action: 'Add photo' },
+    { label: 'Cover photo', done: Boolean(host.cover_url || profile?.cover_url), to: settings('photos'), action: 'Add cover' },
+    { label: 'About you', done: Boolean((host.bio || '').trim() && (host.tagline || profile?.tagline || '').trim()), to: settings('about'), action: 'Write about you' },
+    { label: 'Where you host', done: Boolean(host.area && host.district && (host.province || findDistrict(host.district)?.province)), to: settings('place'), action: 'Add your area' },
+    { label: 'How you host: categories, vibe, languages', done: Boolean(host.formats?.length && host.interests?.length), to: settings('hosting'), action: 'Choose how you host' },
+    { label: 'A video of you hosting', done: hasVideo, to: `/hosts/${host.slug || host.id}?add=video`, action: 'Add a video' },
+  ];
+}
+
+function FinishProfileChecklist() {
+  const { host, profile, user } = useAuth();
+  const albums = useAsync(() => getAlbums(user.id).catch(() => []), [user.id]);
+  const media = (albums.data || []).flatMap((a) => a.photos || []);
+  const hasVideo = media.some((x) => /\.(mp4|webm|mov)(\?|$)/i.test(x.url || ''));
+  const checks = hostProfileChecks(host, profile, hasVideo);
+  const next = checks.find((c) => !c.done);
+  // Complete (or only the video check still loading): no checklist, normal Today.
+  if (!next || (albums.loading && checks.filter((c) => !c.done).length === 1 && !hasVideo)) return null;
+  const doneCount = checks.filter((c) => c.done).length;
+  return (
+    <section className="card stack optimize-host" aria-label="Finish your host profile">
+      <div>
+        <h2 style={{ fontSize: '1.4rem', margin: 0 }}>Finish your host profile</h2>
+        <p className="muted" style={{ margin: '.3rem 0 0' }}>{doneCount} of {checks.length} done. {host.status !== 'approved' ? 'While we check your ID within 24 hours, do the next one only. Tap an item and it opens exactly where you finish it.' : 'Tap an item and it opens exactly where you finish it.'}</p>
+      </div>
+      <ol className="optimize-checklist">
+        {checks.map((c) => (
+          <li key={c.label} className={c.done ? 'is-done' : c === next ? 'is-next' : ''}>
+            <Link to={c.to} aria-label={`${c.done ? 'Edit' : c.action}: ${c.label}`}>
+              <span aria-hidden="true">{c.done ? '✓' : '•'}</span>
+              <span>{c.label}</span>
+              <small>{c.done ? 'Done' : c === next ? 'Next →' : 'Later'}</small>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function HostOverview({ go }) {
   const { host } = useAuth();
   const trips = useAsync(() => supabase.from('trips').select('id, title, slug, status, starts_at, seats_booked, capacity, price, currency, host_payout').eq('host_id', host.id).order('starts_at').then((r) => r.data || []), [host.id]);
@@ -342,6 +395,7 @@ function HostOverview({ go }) {
   const due = list.filter((t) => t.host_payout === 'due').length;
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
+      <FinishProfileChecklist />
       {host.status === 'waitlist' || host.status === 'paused' || host.status === 'rejected' ? <StatusNote /> : <VerificationBanner host={host} onOpen={() => go('verification')} />}
       <div className="stat-cards">
         <div className="stat-card"><b>{upcoming.length + upcomingEvents.length}</b><span>upcoming Trips and events</span></div>
@@ -691,7 +745,7 @@ function Verification({ go }) {
           : resume.complete
             ? 'All submitted. While we check your ID within 24 hours, optimize your host profile: add your best photo and a video.'
             : `Continue where you left off: ${HOST_RESUME_LABEL[resume.next]}. Your earlier steps are saved. Offerings stay drafts until verified.`}</p>
-        {resume.complete && !ok && <button type="button" className="btn btn--amber btn--small" style={{ justifySelf: 'start' }} onClick={() => go('settings')}>Optimize my host profile</button>}
+        {resume.complete && !ok && <button type="button" className="btn btn--amber btn--small" style={{ justifySelf: 'start' }} onClick={() => go('overview')}>Finish my host profile</button>}
       </section>
 
       {crossDeviceNotice && <p className="form-ok" role="status">{crossDeviceNotice}</p>}
@@ -986,22 +1040,11 @@ function PayoutForm() {
 }
 
 function HostSettings() {
-  const { host, profile, user } = useAuth();
   const [params] = useSearchParams();
   const [tab, setTab] = useState(params.get('payout') ? 'payout' : 'page');
-  const albums = useAsync(() => getAlbums(user.id).catch(() => []), [user.id]);
-  const media = (albums.data || []).flatMap((a) => a.photos || []);
-  const hasVideo = media.some((x) => /\.(mp4|webm|mov)(\?|$)/i.test(x.url || ''));
-  const hostPath = `/hosts/${host.slug || host.id}`;
-  const checks = [
-    { label: 'Profile photo', done: Boolean(host.photo_url || profile?.avatar_url), href: '#host-profile-form', action: 'Add photo' },
-    { label: 'Cover photo', done: Boolean(host.cover_url || profile?.cover_url), href: '#host-profile-form', action: 'Add cover' },
-    { label: 'About you', done: Boolean((host.bio || '').trim() && (host.tagline || profile?.tagline || '').trim()), href: '#host-profile-form', action: 'Write about you' },
-    { label: 'A video of you hosting', done: hasVideo, to: `${hostPath}?add=video`, action: 'Add a video' },
-    { label: 'Where and how you host', done: Boolean(host.area && host.district && host.formats?.length), href: '#host-profile-form', action: 'Finish details' },
-  ];
-  const next = checks.find((c) => !c.done);
-  const doneCount = checks.filter((c) => c.done).length;
+  const section = params.get('section') || '';
+  // Old optimize links land on Today, where the checklist now lives.
+  if (params.get('optimize')) return <Navigate to="/host" replace />;
   return (
     <div style={{ maxWidth: 820 }} className="stack">
       <div><h2 style={{ fontSize: '1.8rem', margin: 0 }}>Settings</h2><p className="muted" style={{ margin: '.25rem 0 0' }}>Your public host page, private account information, and payout details.</p></div>
@@ -1009,20 +1052,7 @@ function HostSettings() {
         {[['page', 'Host page'], ['account', 'Account information'], ['payout', 'Payout']].map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{label}</button>)}
       </div>
       {tab === 'page' ? (<>
-        <section className="card stack optimize-host" aria-label="Optimize your host profile">
-          <div><h3 style={{ margin: 0 }}>{next ? 'Finish your host profile' : 'Your host profile is ready'}</h3>
-          <p className="muted" style={{ margin: '.3rem 0 0' }}>{doneCount} of {checks.length} done. {host.status !== 'approved' ? 'While we check your ID within 24 hours, do the next one only. Everything you already gave us is saved below.' : 'Completed parts stay collapsed below.'}</p></div>
-          <ol className="optimize-checklist">{checks.map((c) => <li key={c.label} className={c.done ? 'is-done' : c === next ? 'is-next' : ''}><span aria-hidden="true">{c.done ? '✓' : '•'}</span><span>{c.label}</span><small>{c.done ? 'Done' : c === next ? 'Next' : 'Later'}</small></li>)}</ol>
-          <div className="optimize-host__actions">
-            {next ? (next.to ? <Link className="btn btn--amber btn--small" to={next.to}>{next.action}</Link> : <a className="btn btn--amber btn--small" href={next.href}>{next.action}</a>)
-              : <Link className="btn btn--amber btn--small" to={hostPath}>Preview host page</Link>}
-            {!hasVideo && next?.label !== 'A video of you hosting' && <Link className="btn btn--outline btn--small" to={`${hostPath}?add=video`}>Add a video</Link>}
-            <Link className="btn btn--outline btn--small" to={hostPath}>Preview host page</Link>
-          </div>
-          <p className="small muted" style={{ margin: 0 }}>Your link: <strong>{SITE}{hostPath}</strong></p>
-        </section>
-        <PublicPageCard host={host} />
-        <HostProfileForm />
+        <HostProfileForm focusSection={section} />
       </>) : tab === 'account' ? <AccountInfoForm /> : <PayoutForm />}
       <Link className="btn btn--outline dash-wide-only" to="/me">Switch to traveling</Link>
     </div>
@@ -1224,9 +1254,9 @@ export default function HostApply() {
   useEffect(() => {
     if (!user || !host || tab !== 'overview') return;
     try {
+      // New hosts land on Today, where the Finish checklist shows progress.
       if (localStorage.getItem('zn_host_optimize_pending') === user.id) {
         localStorage.removeItem('zn_host_optimize_pending');
-        setParams({ tab: 'settings', optimize: '1' }, { replace: true });
       }
     } catch { /* private mode */ }
   }, [user, host, tab, setParams]);

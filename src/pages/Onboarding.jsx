@@ -539,7 +539,7 @@ export default function Onboarding() {
                   <p className="small muted" style={{ margin: '.4rem 0 0' }}>Your first AI match is built from your vibe and towns.</p>
                 </div>
               )}
-              <button type="button" className="btn btn--amber btn--big" onClick={async () => { try { localStorage.removeItem('zn_host_optimize_pending'); } catch { /* private mode */ } await refresh(); navigate(host ? '/host?tab=settings&optimize=1' : '/me', { replace: true }); }}>{host ? 'Optimize my host profile' : 'See my matches'}</button>
+              <button type="button" className="btn btn--amber btn--big" onClick={async () => { try { localStorage.removeItem('zn_host_optimize_pending'); } catch { /* private mode */ } await refresh(); navigate(host ? '/host' : '/me', { replace: true }); }}>{host ? 'Finish my host profile' : 'See my matches'}</button>
             </section>
           )}
 

@@ -408,7 +408,7 @@ export default function Me() {
   // Explicit host intent (?as=host / ?resume=) resumes even if profile_done.
   const hostIntent = params.get('as') === 'host' || params.get('resume');
   if (host && hostIntent && hostResumeState(host).complete && profile?.profile_done) {
-    return <Navigate to="/host?tab=settings&optimize=1" replace />;
+    return <Navigate to="/host" replace />;
   }
   if (!profile?.profile_done || (host && hostIntent)) return <Onboarding />;
 
