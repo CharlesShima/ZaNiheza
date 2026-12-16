@@ -23,35 +23,30 @@ const VIBE_ICONS = {
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 const vibeLabel = (cat) => (cat.label === 'Cultural enthusiasts' ? 'Culture' : cat.label === 'Coffee mates' ? 'Coffee' : cat.label);
 
-// Our circle (Charles, 15 Dec 2026): seven equal vibe photos in a clean
-// ring around Link Up in the MIDDLE. No dotted orbit line, no spotlight
-// scaling — tidy spacing on phone, pictograms kept.
+// Our circle (Charles, 15 Dec 2026): clean geometric ring of seven equal
+// vibe circles, evenly spaced, no center badge, no dotted line, no overlap.
 function HeroRing({ user }) {
   return (
-    <div className="hero-ring home-ring" role="group" aria-label="Our seven vibes, Link Up in the middle">
-      <div className="hero-ring__tiles">
-        {CATEGORIES.map((cat, i) => {
-          const angle = -90 + (i * 360) / CATEGORIES.length;
-          return (
-            <span key={cat.key} className="hero-ring__tile" style={{ '--a': `${angle}deg`, '--a-neg': `${-angle}deg`, '--i': i, '--accent': cat.accent }}>
-              <span className="hero-ring__spin">
-                <span className="hero-ring__spot">
-                  <Link to={user ? `/communities/${cat.group}` : `/join?next=${encodeURIComponent(`/communities/${cat.group}`)}`} className="hero-ring__link" aria-label={`${vibeLabel(cat)} community`}>
-                    <span className="hero-ring__photo" style={{ borderColor: cat.accent }}>
-                      <img src={cat.cover} alt="" loading="lazy" />
-                      <span className="hero-ring__icon home-ring__vibe" style={{ background: cat.accent, color: cat.accentInk }}>{VIBE_ICONS[cat.key]}</span>
-                    </span>
-                  </Link>
-                </span>
-              </span>
+    <div className="home-ring" role="group" aria-label="Our seven vibes">
+      {CATEGORIES.map((cat, i) => {
+        const angle = ((-90 + (i * 360) / CATEGORIES.length) * Math.PI) / 180;
+        const left = 50 + 36 * Math.cos(angle);
+        const top = 50 + 36 * Math.sin(angle);
+        return (
+          <Link
+            key={cat.key}
+            to={user ? `/communities/${cat.group}` : `/join?next=${encodeURIComponent(`/communities/${cat.group}`)}`}
+            className="home-ring__tile"
+            style={{ left: `${left}%`, top: `${top}%` }}
+            aria-label={`${vibeLabel(cat)} community`}
+          >
+            <span className="home-ring__photo" style={{ borderColor: cat.accent }}>
+              <img src={cat.cover} alt="" loading="lazy" />
+              <span className="home-ring__icon" style={{ background: cat.accent, color: cat.accentInk }}>{VIBE_ICONS[cat.key]}</span>
             </span>
-          );
-        })}
-      </div>
-      <Link to="/link-up" className="home-ring__center" aria-label="Explore Link Up">
-        <PictoLinkUp />
-        <b>Link Up</b>
-      </Link>
+          </Link>
+        );
+      })}
     </div>
   );
 }

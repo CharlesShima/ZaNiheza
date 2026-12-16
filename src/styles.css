@@ -2802,16 +2802,13 @@ a.stack-card--0 { cursor: pointer; }
 .home-hero__sub{max-width:52ch;margin:1rem auto 0}
 .home-hero__ctas{justify-content:center}
 @media(max-width:600px){.home-hero__ctas .btn{flex:1 1 auto}}
-.home-ring{margin-top:2.25rem;width:min(460px,92vw);--r:min(165px,33vw)}
-.home-ring .hero-ring__tiles,.home-ring .hero-ring__spin,.home-ring .hero-ring__spot,.home-ring .hero-ring__photo{animation:none}
-.home-ring .hero-ring__spin{transform:rotate(var(--a-neg))}
-.home-ring .hero-ring__link{width:clamp(64px,17vw,88px)}
-.home-ring .hero-ring__photo{box-shadow:0 8px 22px rgba(0,0,0,.28)}
-.home-ring__vibe svg{width:17px;height:17px}
-.home-ring__center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:.15rem;background:var(--navy);border:3px solid var(--amber);border-radius:50%;width:clamp(96px,24vw,128px);height:clamp(96px,24vw,128px);justify-content:center;color:#fff;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.home-ring__center svg{width:46px;height:46px}
-.home-ring__center b{font:800 .95rem/1 var(--font-display);color:var(--amber)}
-.home-ring__center:hover,.home-ring__center:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.home-ring{position:relative;margin:2.25rem auto 0;width:min(440px,92vw);aspect-ratio:1}
+.home-ring__tile{position:absolute;width:22%;aspect-ratio:1;transform:translate(-50%,-50%);text-decoration:none}
+.home-ring__photo{position:relative;display:block;width:100%;height:100%;border-radius:50%;border:3px solid;box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.home-ring__photo img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.home-ring__icon{position:absolute;top:-2px;right:-2px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
+.home-ring__icon svg{width:17px;height:17px}
+.home-ring__tile:hover .home-ring__photo,.home-ring__tile:focus-visible .home-ring__photo{outline:3px solid #fff;outline-offset:2px}
 .home-social{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;max-width:880px;margin:0 auto}
 .home-social__card{display:block;text-decoration:none;color:inherit}
 .home-social__card h3{margin:.7rem 0 .35rem}
