@@ -34,9 +34,11 @@ export default function Hosts() {
   const { user, host } = useAuth();
   const { data } = useAsync(() => getHosts().catch(() => []), []);
   const featured = (data || []).filter((h) => h.is_featured);
-  // Signed in: straight to the application (or the dashboard). Not signed in: join as a host first.
-  const apply = user ? '/host' : '/join?as=host';
-  const applyLabel = host ? 'Open my host dashboard' : 'Become a host';
+  // This page is step one. Its Apply button carries host intent: signed-in
+  // members go to host onboarding, signed-out visitors sign up first with
+  // intent preserved, existing hosts open their dashboard.
+  const apply = host ? '/host' : user ? '/me?as=host' : '/join?as=host';
+  const applyLabel = host ? 'Open my host dashboard' : 'Apply to host — start onboarding';
   const towns = `${HOST_TOWNS.slice(0, -1).join(', ')} and ${HOST_TOWNS.slice(-1)}`;
   return (
     <>

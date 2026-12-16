@@ -15,7 +15,7 @@ export default function DashHead({ active, subtitle }) {
         <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <nav className="dash-switch" aria-label="Choose dashboard">
             <Link to="/me" className={active === 'traveller' ? 'is-on' : ''} aria-current={active === 'traveller' ? 'page' : undefined}>Member</Link>
-            <Link to="/host" className={active === 'host' ? 'is-on' : ''} aria-current={active === 'host' ? 'page' : undefined}>{host ? 'Host' : 'Become a host'}</Link>
+            <Link to={host ? '/host' : '/hosts'} className={active === 'host' ? 'is-on' : ''} aria-current={active === 'host' ? 'page' : undefined}>{host ? 'Host' : 'Become a host'}</Link>
           </nav>
           <button className="btn btn--text" onClick={signOut}>Sign out</button>
         </div>

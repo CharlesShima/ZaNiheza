@@ -6,8 +6,8 @@ import { useAuth } from '../lib/auth';
 
 // One account, straight in. General Join free never asks "What brings you
 // here?" — everyone joins as a ZaNiheza Member and discovers the community.
-// Host intent only comes from a Become a host CTA (?as=host), which goes
-// straight to host onboarding after auth. Organizers use their own portal.
+// Host intent only comes from the Apply button on the /hosts page
+// (?as=host), then host onboarding after auth. Organizers use their portal.
 export default function SignIn() {
   const [params] = useSearchParams();
   const { pathname } = useLocation();

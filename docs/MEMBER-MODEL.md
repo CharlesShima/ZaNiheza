@@ -7,8 +7,10 @@ role screen in general sign-up. Join free goes straight to Welcome signup:
 
 Three entry points, one account:
 - **Join free** (general public) → member account → Feed, People, Link Up, Communities.
-- **Become a host** (host page / DJ landing / Start hosting card) → same account,
-  host intent preserved through auth (`?as=host`), straight into host onboarding.
+- **Become a host** → the `/hosts` page first (categories and value), then its
+  Apply button → auth if needed with host intent preserved (`?as=host`) →
+  host onboarding on the same account. Never straight from a Become a host
+  CTA into signup/onboarding.
 - **Organizers** → organizer.zaniheza.com portal, same shared identity.
 
 Hosting and organizing are capabilities added to a member account, never

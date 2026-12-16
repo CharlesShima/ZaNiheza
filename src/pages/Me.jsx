@@ -448,7 +448,7 @@ export default function Me() {
               <section className="card stack" aria-label="Become a ZaNiheza Host">
                 <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Become a ZaNiheza Host</h2>
                 <p className="muted" style={{ margin: 0 }}>Turn your talent and local knowledge into income. Same account, hosting added when you are ready.</p>
-                <Link className="btn btn--amber" style={{ justifySelf: 'start' }} to="/me?as=host">Start hosting</Link>
+                <Link className="btn btn--amber" style={{ justifySelf: 'start' }} to="/hosts">See hosting, then apply</Link>
               </section>
             )}
             <DashSection icon={<IconPlane />} title="My trips" open={isOpen('trips')} onToggle={() => toggleSec('trips')}>
