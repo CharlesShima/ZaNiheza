@@ -3,6 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      // Self-heal: if this tab holds a stale index whose CSS asset is gone
+      // after a deploy, reload once (max once a minute) instead of showing
+      // an unstyled page.
+      (function () {
+        function heal() {
+          try {
+            var last = Number(sessionStorage.getItem('zn_css_heal') || 0);
+            if (Date.now() - last < 60000) return;
+            sessionStorage.setItem('zn_css_heal', String(Date.now()));
+          } catch (e) { /* private mode: still reload */ }
+          window.location.reload();
+        }
+        window.addEventListener('error', function (e) {
+          var t = e && e.target;
+          if (t && t.tagName === 'LINK' && t.rel === 'stylesheet' && /\/assets\//.test(t.href || '')) heal();
+        }, true);
+        window.addEventListener('load', function () {
+          setTimeout(function () {
+            var links = document.querySelectorAll('link[rel="stylesheet"][href*="/assets/"]');
+            for (var i = 0; i < links.length; i++) {
+              if (!links[i].sheet) { heal(); return; }
+            }
+          }, 2500);
+        });
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
     <link rel="shortcut icon" href="/favicon/favicon.ico" />
