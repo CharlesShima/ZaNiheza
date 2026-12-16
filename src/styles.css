@@ -2815,8 +2815,6 @@ a.stack-card--0 { cursor: pointer; }
 .home-social__card p{margin:0;color:var(--muted)}
 .home-social__icon{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:18px;background:var(--sand)}
 .home-social__icon svg{width:40px;height:40px}
-.home-social__card--wide{grid-column:1/-1;display:flex;gap:1.1rem;align-items:center}
-.home-social__card--wide h3{margin-top:0}
 @media(max-width:560px){.home-social{grid-template-columns:1fr 1fr;gap:.75rem}.home-social__card{padding:1rem}.home-social__icon{width:48px;height:48px}.home-social__icon svg{width:34px;height:34px}}
 .home-memories .product-card__body h3{margin:0 0 .25rem}
 .home-cta{background:var(--amber);color:var(--navy-deep);padding:clamp(2.75rem,7vw,4.5rem) 0;text-align:center}

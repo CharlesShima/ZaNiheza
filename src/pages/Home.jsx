@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { Avatar } from '../components/Common';
 import {
-  PictoEvents, PictoHeart, PictoLinkUp, PictoPeople, PictoVideo,
+  PictoEvents, PictoLinkUp, PictoPeople, PictoVideo,
   PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood,
   PictoVibeHiking, PictoVibeNightlife, PictoVibePosh,
 } from '../components/Icons';
@@ -80,7 +80,7 @@ const SOCIAL_CARDS = [
   { icon: <PictoEvents />, title: 'Discover', text: 'Find events, activities and exciting things to do in your feed.', to: '/feed' },
   { icon: <PictoPeople />, title: 'Connect', text: 'Find people who share your passions and interests.', to: '/people' },
   { icon: <PictoVideo />, title: 'Share', text: "Post videos on your profile and show the world what you're into.", to: '/join' },
-  { icon: <PictoHeart />, title: 'Belong', text: 'Join communities built around the things you love.', to: '/communities' },
+  { icon: <PictoLinkUp />, title: 'Link Up', text: "See who's at events and join them in real time.", to: '/link-up' },
 ];
 
 export default function Home() {
@@ -135,13 +135,6 @@ export default function Home() {
                 <p>{c.text}</p>
               </Link>
             ))}
-            <Link to="/link-up" className="card home-social__card home-social__card--wide">
-              <span className="home-social__icon">{<PictoLinkUp />}</span>
-              <span>
-                <h3>Link Up</h3>
-                <p>See who&rsquo;s at events and join them in real time.</p>
-              </span>
-            </Link>
           </div>
         </div>
       </section>
