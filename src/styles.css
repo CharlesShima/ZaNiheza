@@ -1925,6 +1925,13 @@ a.stack-card--0 { cursor: pointer; }
 .live-check__thumbs img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
 .live-check__thumbs figcaption { font-size: .78rem; color: var(--muted); margin-top: .25rem; }
 .live-check__actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.phone-handoff { display: grid; gap: .7rem; justify-items: start; }
+.phone-handoff__panel { display: flex; gap: 1rem; align-items: flex-start; width: 100%; box-sizing: border-box; padding: 1rem; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.phone-handoff__qr { flex-shrink: 0; padding: .5rem; background: #fff; border: 1px solid var(--line); border-radius: 12px; line-height: 0; }
+.phone-handoff__text { display: grid; gap: .45rem; min-width: 0; }
+.phone-handoff__link { font-size: .82rem; color: var(--muted); overflow-wrap: anywhere; }
+.phone-handoff__actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 640px) { .phone-handoff__panel { flex-direction: column; } }
 
 /* ---------- Dec 2026: landing redesign (hero faces, products, circle, Ineza demo) + dashboard hub ---------- */
 .hero-faces { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; margin-top: 1.75rem; }

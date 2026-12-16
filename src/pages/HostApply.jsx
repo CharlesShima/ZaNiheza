@@ -14,6 +14,7 @@ import PhotosField from '../components/PhotosField';
 import { cancelEvent, deleteMyEvent, deleteMyTrip, getAllHostBookings, getConversations, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
 import HostStats from '../components/HostStats';
 import LivenessCheck from '../components/LivenessCheck';
+import SelfiePhoneHandoff from '../components/SelfiePhoneHandoff';
 import MessageButton from '../components/MessageButton';
 import { HostRule, HostSteps } from '../components/Sections';
 import { useAuth } from '../lib/auth';
@@ -557,6 +558,7 @@ export function IdUpload({ host, onSaved }) {
 export function LivenessStep({ host, onSaved }) {
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [cameraError, setCameraError] = useState(false);
   async function save({ at }) {
     setSaving(true); setErr('');
     const { error } = await supabase.from('hosts').update({ liveness_at: at }).eq('id', host.id);
@@ -571,7 +573,8 @@ export function LivenessStep({ host, onSaved }) {
         It does <b>not</b> check that your face matches your ID photo, and it does <b>not</b> check that your ID is genuine.
         That matching check is done by our team.
       </p>
-      <LivenessCheck onPassed={save} />
+      <LivenessCheck onPassed={save} onError={() => setCameraError(true)} />
+      <SelfiePhoneHandoff host={host} onDone={onSaved} autoOpen={cameraError} />
       {saving && <p className="small muted" style={{ margin: 0 }}>Saving your result…</p>}
       {err && <p className="form-error" role="alert">{err}</p>}
     </>

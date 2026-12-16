@@ -45,7 +45,7 @@ const BASE_STEPS = [
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export default function LivenessCheck({ onPassed }) {
+export default function LivenessCheck({ onPassed, onError }) {
   const videoRef = useRef(null);
   const faceMeshRef = useRef(null);
   const streamRef = useRef(null);
@@ -205,12 +205,12 @@ export default function LivenessCheck({ onPassed }) {
       await loadFaceMesh();
     } catch {
       setError({ title: 'Face tracking didn’t load.', msg: 'Check your connection and reload this page, then try again. The tracking library loads from a public CDN.' });
-      setPhase('error');
+      setPhase('error'); onError?.();
       return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setError({ title: 'No camera access in this browser.', msg: 'Open this page in Chrome or Safari on your phone and try again.' });
-      setPhase('error');
+      setPhase('error'); onError?.();
       return;
     }
     try {
@@ -220,7 +220,7 @@ export default function LivenessCheck({ onPassed }) {
       else if (err && err.name === 'NotFoundError') setError({ title: 'No camera found.', msg: 'This device doesn’t appear to have a front camera available.' });
       else if (err && err.name === 'NotReadableError') setError({ title: 'Camera is busy.', msg: 'Another app is using your camera. Close it and try again.' });
       else setError({ title: 'Camera couldn’t start.', msg: 'Please try again — if it keeps failing, try Chrome or Safari.' });
-      setPhase('error');
+      setPhase('error'); onError?.();
       return;
     }
     const video = videoRef.current;
@@ -237,7 +237,7 @@ export default function LivenessCheck({ onPassed }) {
     } catch {
       setError({ title: 'Face tracking couldn’t start.', msg: 'Reload the page and try again.' });
       stopCamera(false);
-      setPhase('error');
+      setPhase('error'); onError?.();
       return;
     }
     // Randomise the turn order each run, so a recording can't be replayed
@@ -352,7 +352,7 @@ export default function LivenessCheck({ onPassed }) {
       </div>
 
       <p className="small muted" style={{ margin: 0 }}>
-        No camera? If your camera won’t start, email <a href="mailto:muraho@zaniheza.com">muraho@zaniheza.com</a> and the team will help you finish this step another way.
+        No camera on this computer, or it won’t start? Use “Continue on my phone” below. Still stuck? Email <a href="mailto:muraho@zaniheza.com">muraho@zaniheza.com</a> and the team will help you finish this step another way.
       </p>
     </div>
   );
