@@ -96,7 +96,7 @@ function setMeta(html, attr, key, value) {
 const PAGES = {
   '/': ['ZaNiheza | Travel with people, not crowds.', null],
   '/trips': ['Trips | ZaNiheza', 'Small-group Trips hosted by young locals in Rwanda: Kigali, Nyanza, Musanze and more.'],
-  '/hosts': ['Become a host | ZaNiheza', 'Show travelers the town you love. Earn on paid Trips, with your own page and reviews.'],
+  '/hosts': ['Become a host | ZaNiheza', 'Show travelers the town you love. Earn on paid Gigs, with your own page and reviews.'],
   '/community': ['Community | ZaNiheza', 'Meet the travelers and young local hosts of ZaNiheza.'],
   '/people': ['People | ZaNiheza', 'Meet the travelers and young local hosts of ZaNiheza.'],
   '/communities': ['Communities | ZaNiheza', 'Seven communities — hiking, food, culture, posh, coffee, creators and nightlife — with plans that turn posts into trips, events and meeting up.'],

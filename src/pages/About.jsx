@@ -12,6 +12,12 @@ const STATS = [
   ['1 in 3', 'of the world’s 15-to-24-year-olds will be African within 25 years.'],
 ];
 
+const YOU = [
+  ['Y', 'Youth', 'Young local hosts lead in the towns they know best.'],
+  ['O', 'Opportunity', 'A real income from what you already love: food, walks, coffee, content.'],
+  ['U', 'Upliftment', 'The money hosts earn from Gigs helps pay their bills, and it stays in their community.'],
+];
+
 const PRESS = [
   { key: 'tn', cls: 'pl-tn', name: 'Travel Noire', logo: siteMediaUrl('press/press-travel-noire.png'), url: 'https://travelnoire.com/how-zaniheza-is-digitizing-african-travel' },
   { key: 'pw', cls: 'pl-pw', name: 'PhocusWire', logo: siteMediaUrl('press/press-phocuswire.png'), url: 'https://www.phocuswire.com/chasing-dream-digitalize-immersive-travel-in-Africa' },
@@ -88,6 +94,15 @@ export default function About() {
                 See also <a href={PEW} target="_blank" rel="noreferrer">Pew Research Center</a> (May 2026).
               </p>
             </div>
+          </div>
+        </section>
+
+        {/* Mission banner moved from Become a host: it belongs with the mission, not the conversion flow. */}
+        <section className="you-band" aria-label="Youth, opportunity and upliftment">
+          <div className="container you-grid">
+            {YOU.map(([l, t, d]) => (
+              <div key={l} className="you-item"><span className="you-letter" aria-hidden="true">{l}</span><div><strong>{t}</strong><span>{d}</span></div></div>
+            ))}
           </div>
         </section>
 

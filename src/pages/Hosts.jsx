@@ -13,15 +13,10 @@ const Shield = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
 const Spark = () => <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></svg>;
 
 const WHY = [
-  [<Wallet key="w" />, 'Earn on your own terms', 'Choose your days and your formats. Earn on paid Trips you host, with ZaNiheza handling bookings and payments.'],
+  [<Wallet key="w" />, 'Earn on your own terms', 'Choose your days and your formats. Earn on paid Gigs you host, with ZaNiheza handling bookings and payments.'],
   [<Globe key="g" />, 'Be an ambassador', 'Show the world your town through your own eyes, not a tour script.'],
   [<IconUsers key="u" />, 'Build global connections', 'Meet travelers from across Africa and the world. Travelers follow you and come back.'],
   [<Spark key="s" />, 'Become an entrepreneur', 'Grow your own travel business, with AI matching sending you travelers who fit your Trips.'],
-];
-const YOU = [
-  ['Y', 'Youth', 'Young people lead every Trip, in the towns they know best.'],
-  ['O', 'Opportunity', 'A real income from what you already love: food, walks, coffee, content.'],
-  ['U', 'Upliftment', 'The money you earn from Trips gives you an income to pay your bills, and it stays in your community.'],
 ];
 
 
@@ -61,19 +56,11 @@ export default function Hosts() {
             </div>
             <ul className="hosts-trust">
               <li><Shield />ID-verified by ZaNiheza</li>
-              <li><Wallet />Earn on paid Trips</li>
+              <li><Wallet />Earn on paid Gigs</li>
               <li><IconUsers />Your own page and followers</li>
             </ul>
           </div>
           <HostCardStack cards={hostCards(featured)} />
-        </div>
-      </section>
-
-      <section className="you-band">
-        <div className="container you-grid">
-          {YOU.map(([l, t, d]) => (
-            <div key={l} className="you-item"><span className="you-letter" aria-hidden="true">{l}</span><div><strong>{t}</strong><span>{d}</span></div></div>
-          ))}
         </div>
       </section>
 
@@ -111,7 +98,7 @@ export default function Hosts() {
             ))}
             <article className="card stack" style={{ gap: '.6rem', background: 'var(--navy)', color: '#fff' }}>
               <h3 style={{ margin: 0, color: '#fff' }}>Organizers & venues</h3>
-              <p style={{ margin: 0 }}>You run events or a venue, not Trips. You have your own side of ZaNiheza: publish events, feature your venue on the Link Up map, and see who is coming.</p>
+              <p style={{ margin: 0 }}>Go here to publish events, feature your venue on the Link Up map, and see who is coming.</p>
               <a href="https://organizer.zaniheza.com" className="btn btn--amber btn--small" style={{ alignSelf: 'flex-start' }}>Go to the organizer side</a>
             </article>
           </div>
