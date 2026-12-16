@@ -1,32 +1,62 @@
-import { useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
-import Imigongo from '../components/Imigongo';
 import { Avatar } from '../components/Common';
-import { IconCamera, IconCup, IconFork, IconGem, IconLandmark, IconMoon, IconMountain } from '../components/Icons';
+import {
+  PictoEvents, PictoHeart, PictoLinkUp, PictoPeople, PictoVideo,
+  PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood,
+  PictoVibeHiking, PictoVibeNightlife, PictoVibePosh,
+} from '../components/Icons';
 import FollowButton from '../components/FollowButton';
-import { Faq } from '../components/Sections';
 import { useSettings } from '../lib/settings';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
 import { getEvents, getHosts } from '../lib/api';
 import { dayNum, formatDate, formatTime } from '../lib/format';
 import { CATEGORIES, categoriesOf, categoryByKey } from '../lib/categories';
-import { THEMES } from '../lib/content';
 import { SEO } from '../lib/content';
 
-const VIBE_ICONS = { hikers: <IconMountain />, foodies: <IconFork />, culture: <IconLandmark />, posh: <IconGem />, coffee: <IconCup />, content: <IconCamera />, nightlife: <IconMoon /> };
-// Taglines live in src/lib/categories.js (`line`, interest-only) — one source of truth.
-
+const VIBE_ICONS = {
+  hikers: <PictoVibeHiking />, foodies: <PictoVibeFood />, culture: <PictoVibeCulture />,
+  posh: <PictoVibePosh />, coffee: <PictoVibeCoffee />, content: <PictoVibeCreators />,
+  nightlife: <PictoVibeNightlife />,
+};
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
+const vibeLabel = (cat) => (cat.label === 'Cultural enthusiasts' ? 'Culture' : cat.label === 'Coffee mates' ? 'Coffee' : cat.label);
 
-function HeroTitle({ text }) {
-  const words = String(text).trim().split(' ');
-  if (words.length < 3) return <h1>{text}</h1>;
-  return <h1>{words.slice(0, -2).join(' ')} <em>{words.slice(-2).join(' ')}</em></h1>;
+// Our circle (Charles, 15 Dec 2026): the seven vibe photos orbit, connected
+// by a dashed ring, with Link Up in the MIDDLE. Tiles counter-rotate so
+// photos stay upright; hovering or tabbing pauses the ring.
+function HeroRing({ user }) {
+  return (
+    <div className="hero-ring home-ring" role="group" aria-label="Our seven vibes, Link Up in the middle">
+      <span className="home-ring__orbit" aria-hidden="true" />
+      <div className="hero-ring__tiles">
+        {CATEGORIES.map((cat, i) => {
+          const angle = -90 + (i * 360) / CATEGORIES.length;
+          return (
+            <span key={cat.key} className="hero-ring__tile" style={{ '--a': `${angle}deg`, '--a-neg': `${-angle}deg`, '--i': i, '--accent': cat.accent }}>
+              <span className="hero-ring__spin">
+                <span className="hero-ring__spot">
+                  <Link to={user ? `/communities/${cat.group}` : `/join?next=${encodeURIComponent(`/communities/${cat.group}`)}`} className="hero-ring__link" aria-label={`${vibeLabel(cat)} community`}>
+                    <span className="hero-ring__photo" style={{ borderColor: cat.accent }}>
+                      <img src={cat.cover} alt="" loading="lazy" />
+                      <span className="hero-ring__icon home-ring__vibe" style={{ background: cat.accent, color: cat.accentInk }}>{VIBE_ICONS[cat.key]}</span>
+                    </span>
+                  </Link>
+                </span>
+              </span>
+            </span>
+          );
+        })}
+      </div>
+      <Link to="/link-up" className="home-ring__center" aria-label="Explore Link Up">
+        <PictoLinkUp />
+        <b>Link Up</b>
+      </Link>
+    </div>
+  );
 }
 
-// The next few events, linking to the What's on page
 function WhatsOnStrip() {
   const { data } = useAsync(() => getEvents({ limit: 4 }).catch(() => []), []);
   if (!data?.length) return null;
@@ -34,7 +64,7 @@ function WhatsOnStrip() {
     <section className="section wo-strip" aria-labelledby="wo-title">
       <div className="container">
         <div className="section-head section-head--row">
-          <h2 id="wo-title" style={{ margin: 0 }}>What’s on</h2>
+          <h2 id="wo-title" style={{ margin: 0 }}>What&rsquo;s on</h2>
           <Link to="/events" className="link-arrow">All events</Link>
         </div>
         <ul className="wo-strip__list">
@@ -52,59 +82,25 @@ function WhatsOnStrip() {
   );
 }
 
-// Hero ring (P0 live, Dec 11): the seven communities orbit in the hero —
-// bigger, animated, the hero visual. No center button, no connecting lines.
-// The ring turns once every 40s; each tile counter-rotates so its photo and
-// label stay upright. A spotlight travels around the ring: each tile in turn
-// zooms forward with a halo in its own color, then settles as the next one
-// comes forth. Hovering or tabbing to the ring pauses it.
-function HeroRing({ user }) {
-  return (
-    <div className="hero-ring" role="group" aria-label="Our seven communities">
-      <div className="hero-ring__tiles">
-        {CATEGORIES.map((cat, i) => {
-          const angle = -90 + (i * 360) / CATEGORIES.length;
-          return (
-            <span key={cat.key} className="hero-ring__tile" style={{ '--a': `${angle}deg`, '--a-neg': `${-angle}deg`, '--i': i, '--accent': cat.accent }}>
-              <span className="hero-ring__spin">
-                <span className="hero-ring__spot">
-                  <Link to={user ? `/communities/${cat.group}` : `/join?next=${encodeURIComponent(`/communities/${cat.group}`)}`} className="hero-ring__link">
-                    <span className="hero-ring__photo" style={{ borderColor: cat.accent }}>
-                      <img src={cat.cover} alt={`${cat.label} — community cover`} loading="lazy" />
-                      <span className="hero-ring__icon" style={{ background: cat.accent, color: cat.accentInk }}>{VIBE_ICONS[cat.key]}</span>
-                    </span>
-                  </Link>
-                </span>
-              </span>
-            </span>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+const SOCIAL_CARDS = [
+  { icon: <PictoEvents />, title: 'Discover', text: 'Find events, activities and exciting things to do in your feed.', to: '/feed' },
+  { icon: <PictoPeople />, title: 'Connect', text: 'Find people who share your passions and interests.', to: '/people' },
+  { icon: <PictoVideo />, title: 'Share', text: "Post videos on your profile and show the world what you're into.", to: '/join' },
+  { icon: <PictoHeart />, title: 'Belong', text: 'Join communities built around the things you love.', to: '/communities' },
+];
 
 export default function Home() {
   const { settings } = useSettings();
-  const { user, profile, host, loading: authLoading } = useAuth();
-  const [params] = useSearchParams();
-
-  // Coming back from Google sign-in: jump to the section the person started in
-  useEffect(() => {
-    if (authLoading) return;
-    const target = params.get('join') ? 'join' : params.get('host') ? 'host' : null;
-    if (target) document.getElementById(target)?.scrollIntoView();
-  }, [authLoading, params]);
+  const { user, profile } = useAuth();
   const hosts = useAsync(getHosts, []);
-  // Ineza demo: a labeled sample match. Rukundo is the mockup's example host;
-  // fall back to the first approved host with a photo. Nothing here is live matching.
+  // Ineza sample match: labeled sample, no fake percentage. Rukundo is the
+  // mockup's example host; fall back to the first approved host with a photo.
   const demoHost = (hosts.data || []).find((h) => (h.name || '').startsWith('Rukundo')) || (hosts.data || []).find((h) => h.photo_url) || null;
-  // Reason chips for the sample match card: shared vibes when both sides have
-  // them, else the host's own, else the traveler's. Real data only, never invented.
-  const hostCats = categoriesOf(demoHost || {}).map((k) => categoryByKey(k)?.label).filter(Boolean);
-  const userCats = categoriesOf(profile || {}).map((k) => categoryByKey(k)?.label).filter(Boolean);
+  const hostCats = categoriesOf(demoHost || {}).map((k) => categoryByKey(k)).filter(Boolean).map(vibeLabel);
+  const userCats = categoriesOf(profile || {}).map((k) => categoryByKey(k)).filter(Boolean).map(vibeLabel);
   const sharedCats = userCats.filter((l) => hostCats.includes(l));
-  const loveChips = (sharedCats.length ? sharedCats : hostCats.length ? hostCats : userCats).slice(0, 3);
+  const loveChips = (sharedCats.length ? sharedCats : hostCats.length ? hostCats : ['Hiking', 'Food', 'Culture']).slice(0, 3);
+  const demoName = demoHost ? demoHost.name.split(' ')[0] : 'Rukundo';
 
   return (
     <>
@@ -116,181 +112,140 @@ export default function Home() {
         }}
       />
 
-      {/* 1. HERO — two-column: text left, animated community ring right.
-          No background picture (P0 live, Dec 11): the ring is the visual. */}
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="container hero-grid" id="hero-title">
-          <div className="hero-copy">
-            <HeroTitle text={settings.hero_title} />
-            <p className="hero-sub">{settings.hero_subtitle}</p>
-            <div className="hero-ctas">
-              <Link to="/join" className="btn btn--amber">Join free</Link>
-              <a href="#how" className="btn btn--ghost-light">How it works</a>
-            </div>
+      {/* HERO — navy, life happens together, our circle with Link Up middle */}
+      <section className="hero home-hero" aria-labelledby="hero-title">
+        <div className="container home-hero__inner">
+          <p className="home-hero__pill">The social travel app</p>
+          <h1 id="hero-title">Life happens <em>together.</em></h1>
+          <p className="hero-sub home-hero__sub">Find people who share your vibe, discover what&rsquo;s happening, share your moments and link up in real life.</p>
+          <div className="hero-ctas home-hero__ctas">
+            <Link to="/join" className="btn btn--amber">Join free</Link>
+            <Link to="/link-up" className="btn btn--ghost-light">Explore Link Up</Link>
           </div>
           <HeroRing user={user} />
         </div>
       </section>
-      <Imigongo />
 
-      {/* 2. WHAT'S ON */}
-      <WhatsOnStrip />
-
-      {/* 3. PRODUCTS: three ways to go together */}
-      <section className="section" id="products" aria-labelledby="products-title">
+      {/* YOUR KIND OF SOCIAL */}
+      <section className="section" aria-labelledby="social-title">
         <div className="container">
           <div className="section-head section-head--center">
-            <h2 id="products-title">Three ways to go together</h2>
-            <p>Travel products, in person — never dating, never a crowd.</p>
+            <h2 id="social-title">Your kind of social.</h2>
+            <p>More than connections. Moments worth sharing.</p>
           </div>
-          {/* Product links off (P0 live, Dec 11): the "Find your trip / people /
-              host" lines are hidden until those pages are ready — flip
-              data-product-links to "on" to bring them back. */}
-          <div className="product-grid" data-product-links="off">
-            <Link to="/trips" className="card product-card">
-              <img src="/media/community-hikers.jpg" alt="Small-group trip on a hiking trail" loading="lazy" />
-              <span className="product-card__body">
-                <span className="kicker">Trips</span>
-                <h3>Go together.</h3>
-                <p>Small-group trips, max 15, led by a young local host.</p>
-                <span className="link-arrow">Find your trip →</span>
-              </span>
-            </Link>
-            <Link to="/feed" className="card product-card">
-              <img src="/media/meetups-jennifer.jpg" alt="Jennifer, a traveler, relaxing outdoors at a meetup" loading="lazy" />
-              <span className="product-card__body">
-                <span className="kicker">Meetups</span>
-                <h3>Meet your people.</h3>
-                <p>In-person meetups with locals and fellow travelers — coffee, food, walks, hikes, nights out.</p>
-                <span className="link-arrow">Find your people →</span>
-              </span>
-            </Link>
-            <Link to="/hosts" className="card product-card">
-              <img src="/media/hosts-art.webp" className="product-card__img--top" alt="A local host showing travelers around" loading="lazy" />
-              <span className="product-card__body">
-                <span className="kicker">Book a host</span>
-                <h3>A local, by the hour.</h3>
-                <p>Book a verified young host for a food tour, a walk, a bike ride, language help, or coffee together.</p>
-                <span className="link-arrow">Find your host →</span>
+          <div className="home-social">
+            {SOCIAL_CARDS.map((c) => (
+              <Link key={c.title} to={c.to} className="card home-social__card">
+                <span className="home-social__icon">{c.icon}</span>
+                <h3>{c.title}</h3>
+                <p>{c.text}</p>
+              </Link>
+            ))}
+            <Link to="/link-up" className="card home-social__card home-social__card--wide">
+              <span className="home-social__icon">{<PictoLinkUp />}</span>
+              <span>
+                <h3>Link Up</h3>
+                <p>See who&rsquo;s at events and join them in real time.</p>
               </span>
             </Link>
           </div>
         </div>
       </section>
 
-      {/* 4. HOW IT WORKS */}
-      <section className="section" id="how">
-        <div className="container">
-          <div className="section-head section-head--center">
-            <h2>How it works</h2>
-            <p>Three steps. That’s the whole thing.</p>
-          </div>
-          <ol className="how-steps">
-            <li className="card">
-              <span className="how-steps__num" aria-hidden="true">1</span>
-              <h3>Pick your vibe</h3>
-              <p>Tell us what you love — hiking, food, coffee, creating, the night. That’s your vibe.</p>
-            </li>
-            <li className="card">
-              <span className="how-steps__num" aria-hidden="true">2</span>
-              <img className="ineza-avatar ineza-avatar--sm" src="/media/ineza-avatar.jpg" alt="Ineza, ZaNiheza's AI agent" loading="lazy" />
-              <h3>Our AI agent Ineza matches you</h3>
-              <p>Ineza matches you with verified hosts and fellow travelers who share it — by interests, towns, and dates.</p>
-              <p className="small muted">Ineza means goodness in Kinyarwanda.</p>
-            </li>
-            <li className="card">
-              <span className="how-steps__num" aria-hidden="true">3</span>
-              <h3>Follow, then go together</h3>
-              <p>Follow your matches, join their trip or meetup, and meet in person.</p>
-            </li>
-          </ol>
-          <div className="why-strip" aria-label="Why join ZaNiheza">
-            <span><b>Youth local hosts</b> — verified, ID + live check</span>
-            <span><b>Matched by Ineza</b> by interest</span>
-            <span><b>In person</b> — real connection</span>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. INEZA — a labeled sample match, not live matching.
-          Live AI matching needs trips to match and the ai-match function
-          switched on (ANTHROPIC_API_KEY in Netlify); until then this card
-          is the sample, and the dashboard falls back to the rule matcher. */}
-      <section className="section section--navy ai-showcase" id="ineza-demo" aria-labelledby="ineza-demo-title">
+      {/* MEET INEZA */}
+      <section className="section section--navy ai-showcase" id="ineza" aria-labelledby="ineza-title">
         <div className="container ai-showcase__grid">
           <div className="ai-showcase__copy">
-            <img className="ineza-avatar ineza-avatar--lg" src="/media/ineza-avatar.jpg" alt="Ineza, ZaNiheza's AI agent" loading="lazy" />
-            <p className="ineza-label">Ineza · AI agent</p>
-            <h2 id="ineza-demo-title">Ineza matches you with hosts who share your interests.</h2>
-            <p>Pick your vibe and Ineza matches you with hosts and fellow travelers who love the same things. Follow them, then go together.</p>
+            <img className="ineza-avatar ineza-avatar--lg" src="/media/ineza-avatar.jpg" alt="Ineza, ZaNiheza's AI connection guide" loading="lazy" />
+            <p className="ineza-label">Meet Ineza · Your AI connection guide</p>
+            <h2 id="ineza-title">Find people who get you.</h2>
+            <p>Tell Ineza what you love, and she&rsquo;ll help you discover people who share your vibe.</p>
             <div className="ai-showcase__vibes" aria-label="Vibes Ineza matches on">
-              {CATEGORIES.map((cat) => {
-                const label = cat.label === 'Cultural enthusiasts' ? 'Culture' : cat.label === 'Coffee mates' ? 'Coffee' : cat.label;
-                return <span key={cat.key} className="ai-vibe" style={{ background: cat.accent, color: cat.accentInk }}>{label}</span>;
-              })}
+              {CATEGORIES.map((cat) => (
+                <span key={cat.key} className="ai-vibe" style={{ background: cat.accent, color: cat.accentInk }}>{vibeLabel(cat)}</span>
+              ))}
             </div>
+            <p className="small" style={{ marginTop: '1rem', color: '#c6d2e3' }}>Ineza means goodness in Kinyarwanda.</p>
           </div>
-          {demoHost && (
-            <div className="match-card">
-              <div className="match-card__head">
-                <span className="match-card__title"><span aria-hidden="true">✦</span> Matched by Ineza</span>
-                <span className="match-card__score">94% match</span>
-              </div>
-              <div className="match-card__pair">
-                <span className="match-person">
-                  <span className="match-person__photo match-person__photo--you" aria-hidden="true">You</span>
-                  <b>You</b>
-                  <span>Traveler</span>
-                </span>
-                <span className="match-card__connector" aria-hidden="true"><i />Matched by Ineza<i /></span>
-                <span className="match-person">
+          <div className="match-card">
+            <div className="match-card__head">
+              <span className="match-card__title"><span aria-hidden="true">✦</span> Matched by Ineza</span>
+            </div>
+            <div className="match-card__pair">
+              <span className="match-person">
+                <span className="match-person__photo match-person__photo--you" aria-hidden="true">You</span>
+                <b>You</b>
+                <span>Member</span>
+              </span>
+              <span className="match-card__connector" aria-hidden="true"><i />Shared interests<i /></span>
+              <span className="match-person">
+                {demoHost ? (
                   <Link to={`/hosts/${demoHost.slug || demoHost.id}`} className="match-person__photo" aria-label={`${demoHost.name}, host profile`}>
                     <Avatar src={demoHost.photo_url} name={demoHost.name} />
                   </Link>
-                  <b>{demoHost.name.split(' ')[0]}</b>
-                  <span>Host · ✓ Verified</span>
-                </span>
-              </div>
-              {loveChips.length > 0 && (
-                <div className="match-card__loves">
-                  <p>You both love</p>
-                  <div className="chips">{loveChips.map((l) => <span key={l} className="chip">{l}</span>)}</div>
-                </div>
-              )}
-              <div className="match-card__trip">
-                <p><strong>The trip you&rsquo;d go on together</strong></p>
-                <p>Imigongo morning + Nyanza palace day · Sat · Small group · Max 15</p>
-              </div>
-              <div className="match-card__actions">
-                <FollowButton userId={demoHost.user_id} label={`+ Follow ${demoHost.name.split(' ')[0]}`} />
-                <Link to="/trips" className="btn btn--amber">See the trip →</Link>
-              </div>
-              <p className="match-card__foot">Sample match — yours is built from your vibe, towns, and dates.</p>
+                ) : (
+                  <span className="match-person__photo match-person__photo--you" aria-hidden="true">R</span>
+                )}
+                <b>{demoName}</b>
+                <span>Host</span>
+              </span>
             </div>
-          )}
+            <div className="match-card__loves">
+              <p>You both love</p>
+              <div className="chips">{loveChips.map((l) => <span key={l} className="chip">{l}</span>)}</div>
+            </div>
+            {demoHost?.user_id && (
+              <div className="match-card__actions">
+                <FollowButton userId={demoHost.user_id} label={`+ Follow ${demoName}`} />
+                <Link to="/join" className="btn btn--amber">Join free</Link>
+              </div>
+            )}
+            <p className="match-card__foot">Sample match — yours is built from your vibe.</p>
+          </div>
         </div>
       </section>
 
-      {/* 7. FAQ */}
-      <section className="section" id="faq">
-        <div className="container narrow">
+      {/* MAKE MEMORIES TOGETHER */}
+      <section className="section" aria-labelledby="memories-title">
+        <div className="container">
           <div className="section-head section-head--center">
-            <span className="kicker">FAQ</span>
-            <h2>Questions, answered</h2>
+            <h2 id="memories-title">Make memories together.</h2>
+            <p>Great experiences are even better with great company.</p>
           </div>
-          <Faq />
+          <div className="product-grid home-memories">
+            <Link to="/trips" className="card product-card">
+              <img src="/media/community-hikers.jpg" alt="Members on a hiking trip together" loading="lazy" />
+              <span className="product-card__body">
+                <h3>Trips</h3>
+                <p>Go together.</p>
+              </span>
+            </Link>
+            <Link to="/events" className="card product-card">
+              <img src="/media/home-events.jpg" alt="Friends dancing and laughing at a night event" loading="lazy" />
+              <span className="product-card__body">
+                <h3>Events</h3>
+                <p>Join the fun.</p>
+              </span>
+            </Link>
+            <Link to="/hosts" className="card product-card">
+              <img src="/media/hosts-art.webp" className="product-card__img--top" alt="A youth local host with members" loading="lazy" />
+              <span className="product-card__body">
+                <h3>Hosts</h3>
+                <p>Book an experience.</p>
+              </span>
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* 8. CLOSING LINE */}
-      <section className="closing">
-        <div className="container closing__inner">
-          <h2>Travel with people, not crowds.</h2>
-          <p>Join free — pick your vibe, get matched, and go together.</p>
-          <div className="hero-ctas">
-            <Link to="/join" className="btn btn--amber">Join free</Link>
-            <Link to="/communities" className="btn btn--outline">See the communities</Link>
-          </div>
+      <WhatsOnStrip />
+
+      {/* AMBER CTA */}
+      <section className="home-cta" aria-labelledby="cta-title">
+        <div className="container home-cta__inner">
+          <h2 id="cta-title">Your people are out there.</h2>
+          <p>It&rsquo;s time to link up.</p>
+          <Link to="/join" className="btn btn--navy home-cta__btn">Join free</Link>
         </div>
       </section>
     </>

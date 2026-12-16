@@ -21,12 +21,9 @@ export default function SignIn() {
       <Seo title={joining ? 'Join free' : 'Sign in'} description="Join ZaNiheza free. Meet people. Link up at events. Go together." />
       <div className="signin">
         <section className="signin-art">
-          <picture>
-            <source media="(max-width: 760px)" srcSet="/media/hero-kigali-mobile.webp" />
-            <img src="/media/hero-kigali.webp" alt="Young people walking and laughing together" />
-          </picture>
+          <img src="/media/login-friends.jpg" alt="Friends laughing together at a cafe table" />
           <div className="signin-art__text">
-            <h1>Travel with people, <em>not crowds.</em></h1>
+            <h1>Life happens <em>together.</em></h1>
             <p className="signin-kicker">Meet people. Link up at events. Go together.</p>
           </div>
         </section>
