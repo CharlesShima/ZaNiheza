@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { connectionInfo } from '../lib/offline';
 import { useSearchParams } from 'react-router-dom';
 import { Lightbox } from './PhotoGallery';
 import { uploadImage } from '../lib/supabase';
@@ -7,7 +8,7 @@ import { useAuth } from '../lib/auth';
 import ConfirmButton from './ConfirmButton';
 import { PictoAlbum, PictoComment, PictoDelete, PictoEdit, PictoHeart, PictoPhoto, PictoPlus, PictoSave, PictoShare, PictoVideo } from './Icons';
 const isVideo = (u='') => /\.(mp4|webm|mov)(\?|$)/i.test(u);
-const Media = ({p,full}) => isVideo(p.url) ? <video src={p.url} muted={!full} loop autoPlay playsInline controls={!!full} preload="metadata" /> : <img src={p.url} alt={p.caption||''} loading="lazy" />;
+const Media = ({p,full}) => isVideo(p.url) ? <video src={p.url} muted={!full} loop autoPlay={!connectionInfo().slow && connectionInfo().online} playsInline controls={!!full || connectionInfo().slow} preload="metadata" /> : <img src={p.url} alt={p.caption||''} loading="lazy" />;
 
 const MAX_PHOTOS = 20;
 

@@ -9,6 +9,8 @@ import { SettingsProvider } from './lib/settings';
 import { AuthProvider } from './lib/auth';
 import './lib/theme'; // applies the saved light/dark choice before first paint
 import './styles.css';
+import { initOffline } from './lib/offline';
+initOffline();
 
 const DEMO = import.meta.env.MODE === 'demo';
 // Auto-update: if a newer deploy is live, reload once so phones never sit on an old bundle.

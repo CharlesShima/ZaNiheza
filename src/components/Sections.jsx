@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { connectionInfo } from '../lib/offline';
 import { Link } from 'react-router-dom';
 import { useSettings } from '../lib/settings';
 import { GROUPS } from '../lib/content';
@@ -38,7 +39,7 @@ export function InterestGroups({ members }) {
 export function KigaliVideo() {
   return (
     <figure className="video-card">
-      <video src="/media/kigali-sunday.mp4" poster="/media/kigali-sunday.jpg" muted loop playsInline autoPlay preload="none" aria-label="Kigali on a Sunday morning: people running down a palm-lined road" />
+      <video src="/media/kigali-sunday.mp4" poster="/media/kigali-sunday.jpg" muted loop playsInline autoPlay={!connectionInfo().slow && connectionInfo().online} controls={connectionInfo().slow} preload="none" aria-label="Kigali on a Sunday morning: people running down a palm-lined road" />
       <figcaption>Kigali on a Sunday morning</figcaption>
     </figure>
   );
@@ -105,7 +106,7 @@ export function HomepageVideos() {
           <InstagramEmbed key={v.id} url={v.instagram_url} />
         ) : (
           <figure className="video-card" key={v.id}>
-            <video src={mediaUrl(v.storage_path)} poster={mediaUrl(v.poster_path)} muted loop playsInline autoPlay preload="none" aria-label={v.caption || v.title} />
+            <video src={mediaUrl(v.storage_path)} poster={mediaUrl(v.poster_path)} muted loop playsInline autoPlay={!connectionInfo().slow && connectionInfo().online} controls={connectionInfo().slow} preload="none" aria-label={v.caption || v.title} />
             <figcaption>{v.title}</figcaption>
           </figure>
         )

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { connectionInfo } from '../lib/offline';
 import { Link } from 'react-router-dom';
 import { avatarSrc } from '../lib/avatars';
 import { CATEGORIES } from '../lib/categories';
@@ -16,7 +17,7 @@ import { HostBadgeDisc, HostBadgePill } from './HostBadge';
 // illustrated avatar, then initials) before rendering, so good pictures
 // always lead.
 function PersonPhoto({ p, className, muted = true }) {
-  if (p.video) return <video className={className} src={p.video} muted={muted} loop autoPlay playsInline preload="metadata" />;
+  if (p.video) return <video className={className} src={p.video} muted={muted} loop autoPlay={!connectionInfo().slow && connectionInfo().online} controls={connectionInfo().slow} playsInline preload="metadata" />;
   if (p.photo) return <img className={className} src={p.photo} alt="" loading="lazy" />;
   if (p.illustration) return <img className={`${className} ${className}--illustration`} src={avatarSrc(p.illustration)} alt="Illustrated avatar — not a photo" loading="lazy" />;
   return <span className={`${className} ${className}--empty`} aria-hidden="true">{initials(p.name)}</span>;

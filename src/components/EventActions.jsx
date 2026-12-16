@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { getMyPools, getMyReactions, getPoolCounts, getReactionCounts, openPool, setInterest, setReaction } from '../lib/api';
 import { Comments, CommentIcon } from './PostActions';
 import { track } from '../lib/track';
+import { enqueue } from '../lib/offline';
 
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 
@@ -42,7 +43,7 @@ export function useReactions(eventIds) {
     const bump = (d) => setCounts((c) => ({ ...c, [eventId]: { likes: 0, saves: 0, going: 0, ...c[eventId], [field]: Math.max(0, (c[eventId]?.[field] || 0) + d) } }));
     const flip = (v) => setMine((m) => { const s = new Set(m[eventId] || []); if (v) s.add(kind); else s.delete(kind); return { ...m, [eventId]: s }; });
     flip(on); bump(on ? 1 : -1);
-    try { await setReaction(eventId, user.id, kind, on); } catch { flip(!on); bump(on ? -1 : 1); }
+    try { await setReaction(eventId, user.id, kind, on); } catch { if (!navigator.onLine) enqueue({ kind: 'reaction', eventId, userId: user.id, reaction: kind, on }); else { flip(!on); bump(on ? -1 : 1); } }
     return true;
   }, [user, mine]);
 

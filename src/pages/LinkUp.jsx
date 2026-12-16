@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { LINKUP_AVATARS } from '../components/AvatarSetup';
 import SinglePlaceField from '../components/SinglePlaceField';
+import { enqueue, flushQueue, useConnection } from '../lib/offline';
 import { PictoNow, PictoGoing, PictoHistory, PictoBell, PictoWave, PictoLeave, PictoInvite, PictoEvents, PictoHere, PictoFilter, PictoVibeAll, PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeHiking, PictoVibeNightlife, PictoVibePosh } from '../components/Icons';
 
 const SEED = [
@@ -83,9 +84,12 @@ export default function LinkUp() {
   const sharedCity = searchParams.get('city') || searchParams.get('c') || '';
   const [city, setCity] = useState(() => sharedCity || localStorage.getItem('zn-linkup-city') || 'Lagos');
   const [view, setView] = useState(() => localStorage.getItem('zn-linkup-view') || 'map');
-  const [venues, setVenues] = useState(SEED);
-  const [counts, setCounts] = useState({});
-  const [peopleByVenue, setPeopleByVenue] = useState({});
+  const cachedLinkUp = (() => { try { return JSON.parse(localStorage.getItem('zn-linkup-cache') || 'null'); } catch { return null; } })();
+  const [venues, setVenues] = useState(cachedLinkUp?.venues?.length ? cachedLinkUp.venues : SEED);
+  const [cachedAt, setCachedAt] = useState(cachedLinkUp?.at || null);
+  const conn = useConnection();
+  const [counts, setCounts] = useState(cachedLinkUp?.counts || {});
+  const [peopleByVenue, setPeopleByVenue] = useState(cachedLinkUp?.peopleByVenue || {});
   const [dbReady, setDbReady] = useState(false);
   const [selected, setSelected] = useState(null);
   const [optIn, setOptIn] = useState(() => localStorage.getItem('zn-linkup-optin') === '1');
@@ -242,8 +246,10 @@ export default function LinkUp() {
     });
     Object.values(grouped).forEach((list) => list.sort((a, b) => Number(b.isOwn) - Number(a.isOwn) || String(a.avatar_name || '').localeCompare(String(b.avatar_name || ''))));
     setPeopleByVenue(grouped);
+    const at = new Date().toISOString(); setCachedAt(at);
+    try { localStorage.setItem('zn-linkup-cache', JSON.stringify({ at, venues: data.map((v, i) => ({ ...v, category: vibeOf(v), x: POS[v.slug]?.x || 18 + ((i * 17) % 64), y: POS[v.slug]?.y || 26 + ((i * 13) % 52), color: POS[v.slug]?.color || '#032F60' })), counts: c, peopleByVenue: grouped })); } catch { /* storage full */ }
   }
-  useEffect(() => { load(); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { flushQueue().then(load); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const allCityVenues = useMemo(() => venues.filter((v) => v.city === city
     || (mapCenter && v.lat != null && v.lng != null && kmBetween(mapCenter.lat, mapCenter.lng, Number(v.lat), Number(v.lng)) <= NEARBY_KM))
@@ -356,7 +362,7 @@ export default function LinkUp() {
     if (isHere(venue)) { setMsg('You are here now. Tap Leave first, then Going.'); return; }
     if (going.some((x) => x.id === venue.id)) { setGoing((g) => g.filter((x) => x.id !== venue.id)); setMsg(`Removed ${venue.name} from Going.`); return; }
     setGoing((g) => [{ id: venue.id, name: venue.name, city: venue.city }, ...g.filter((x) => x.id !== venue.id)]);
-    setMsg(`Going to ${venue.name}. Saved under Going.`);
+    enqueue({ kind: 'going', userId: user?.id, venueId: venue.id }); setMsg(`Going to ${venue.name}. Saved under Going.`);
   }
   function toggleNotify(venue) {
     if (notify.includes(venue.id)) { const next = notify.filter((id) => id !== venue.id); setNotify(next); localStorage.setItem('zn-linkup-notify', JSON.stringify(next)); setMsg(`Notify off: ${venue.name}`); return; }
@@ -366,6 +372,7 @@ export default function LinkUp() {
     if (isHere(venue)) { setMsg(`You are here at ${venue.name}.`); return; }
     if (!user) { setMsg('Join free or sign in first. Link Up is members only.'); return; }
     if (!optIn) await saveSettings(true); if(!(profile?.avatar_name||avatarName)){ const fallback=(profile?.name||user.email||'Traveler').split('@')[0].split(' ')[0]; setAvatarName(fallback); localStorage.setItem('zn-avatar-name',fallback); }
+    if (!navigator.onLine) { enqueue({ kind: 'checkin', userId: user.id, venueId: venue.id }); setOwnVenueId(venue.id); setGoing((g) => g.filter((x) => x.id !== venue.id)); setMsg(`Saved offline. You are checked in at ${venue.name}, syncs when signal returns.`); return; }
     if (!dbReady) { setMsg('Check-in database setup is pending. Charles runs the Link Up SQL, then this goes live.'); return; }
     const expires = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
     // One active check-in only: leaving everywhere else first.
@@ -375,7 +382,7 @@ export default function LinkUp() {
     if (error) { setMsg(error.message); return; }
     setOwnVenueId(venue.id); setGoing((g) => g.filter((x) => x.id !== venue.id)); setHistory((h) => [{ id: venue.id, name: venue.name, city: venue.city, at: new Date().toISOString() }, ...h.filter((x) => x.id !== venue.id)].slice(0, 30)); setMsg(`Checked in at ${venue.name}`); load();
   }
-  async function leave(venue){ if(!user||!dbReady)return; await supabase.from('linkup_checkins').delete().eq('user_id',user.id).eq('venue_id',venue.id); setOwnVenueId(null); setPeopleByVenue((prev) => ({ ...prev, [venue.id]: (prev[venue.id] || []).filter((x) => !x.isOwn) })); setCounts((prev) => ({ ...prev, [venue.id]: Math.max(0, (prev[venue.id] || 1) - 1) })); setSelected(null); setMsg(`Left ${venue.name}`); load(); }
+  async function leave(venue){ if(!user)return; if(!navigator.onLine){ enqueue({kind:'leave',userId:user.id,venueId:venue.id}); setOwnVenueId(null); setSelected(null); setMsg(`Saved offline. Left ${venue.name}, syncs when signal returns.`); return; } if(!dbReady)return; await supabase.from('linkup_checkins').delete().eq('user_id',user.id).eq('venue_id',venue.id); setOwnVenueId(null); setPeopleByVenue((prev) => ({ ...prev, [venue.id]: (prev[venue.id] || []).filter((x) => !x.isOwn) })); setCounts((prev) => ({ ...prev, [venue.id]: Math.max(0, (prev[venue.id] || 1) - 1) })); setSelected(null); setMsg(`Left ${venue.name}`); load(); }
   function wave(person,venue){ const w={id:Date.now(),name:person.avatar_name||'Member',venue:venue.name,at:new Date().toISOString()}; const next=[w,...waves]; setWaves(next); localStorage.setItem('zn-waves',JSON.stringify(next)); if(navigator.vibrate)navigator.vibrate(80); setMsg(`Wave sent to ${w.name}`); }
   function notifyMe(venue){ const next=[...new Set([...notify,venue.id])]; setNotify(next); localStorage.setItem('zn-linkup-notify',JSON.stringify(next)); setMsg(`Notify on: ${venue.name}`); }
   async function addVenue() {
@@ -441,7 +448,7 @@ export default function LinkUp() {
     <section className="section linkup">
       <Seo title="Link Up" description="Link up with your people tonight. Venue bubbles, adult avatars and verified plans, in any city." />
       <div className="container">
-        <div className="linkup-head"><h1>Link Up</h1><Link className="linkup-help" to="/help#link-up" aria-label="Link Up help">?</Link></div>
+        <div className="linkup-head"><h1>Link Up</h1>{(!conn.online || conn.slow) && <span className="linkup-offline" role="status">{conn.online ? 'Slow connection, saving data' : `Offline, showing last known${cachedAt ? `, updated ${Math.max(1, Math.round((Date.now() - Date.parse(cachedAt)) / 60000))} min ago` : ''}`}</span>}<Link className="linkup-help" to="/help#link-up" aria-label="Link Up help">?</Link></div>
         {!user && <div className="card linkup__gate"><strong>Members only.</strong><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
         <div className={`linkup-stage${chrome ? '' : ' is-clean'}`}>
         <div className="linkup-chrome linkup-chrome--top" aria-hidden={!chrome}>
