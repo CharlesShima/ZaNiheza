@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
-import { IconUsers, PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeHiking, PictoVibeNightlife, PictoVibePosh } from '../components/Icons';
+import { IconUsers, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeNightlife } from '../components/Icons';
 import HostCardStack, { hostCards } from '../components/HostCardStack';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
@@ -27,9 +27,6 @@ const HOST_GROUPS = [
   { Icon: PictoVibeNightlife, accent: '#D6336C', ink: '#fff', title: 'DJs', who: 'Introduce travelers to your city’s music, nightlife and entertainment scene.', earn: 'Host nightlife Gigs and bring travelers into your scene, safely, in small groups.' },
   { Icon: PictoVibeCreators, accent: '#6C4FD8', ink: '#fff', title: 'Content Creators', who: 'Take travelers behind the scenes of the destinations you showcase.', earn: 'Host content walks and photo Gigs. Travelers come for the shots, stay for you.' },
   { Icon: PictoVibeFood, accent: '#FEAC2C', ink: '#021C3A', title: 'Culinary Hosts', who: 'Share your signature dishes, family recipes and culinary traditions with the world.', earn: 'Host food walks, markets and shared meals. Your taste is the product.' },
-  { Icon: PictoVibeCoffee, accent: '#7B4B2A', ink: '#fff', title: 'Coffee Hosts', who: 'Share the farms, roasters, cafés and slow mornings you love.', earn: 'Host farm-to-cup and café Gigs, slow and personal.' },
-  { Icon: PictoVibeHiking, accent: '#2E7D4F', ink: '#fff', title: 'Hiking Guides', who: 'Share the trails, hills, lakes and viewpoints you know best.', earn: 'Lead hikes and nature Gigs in the places you already walk.' },
-  { Icon: PictoVibePosh, accent: '#C9A227', ink: '#021C3A', title: 'Posh Hosts', who: 'Share rooftops, design hotels and slow evenings done well.', earn: 'Host the polished side of your city for travelers who dress up.' },
 ];
 
 // zaniheza.com/hosts: the Become a host page (the only one; /host is the host dashboard)
