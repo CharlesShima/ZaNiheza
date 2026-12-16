@@ -349,13 +349,50 @@ function hostProfileChecks(host, profile, { previewed, hasVideo, hasPhoto }) {
     { label: 'About you', done: Boolean((host.bio || '').trim() && (host.tagline || profile?.tagline || '').trim()), to: settings('about'), action: 'Write about you' },
     { label: 'Where you host', done: Boolean(host.area && host.district && (host.province || findDistrict(host.district)?.province)), to: settings('place'), action: 'Add your area' },
     { label: 'How you host: categories, vibe, languages', done: Boolean(host.formats?.length && host.interests?.length), to: settings('hosting'), action: 'Choose how you host' },
-    { label: 'Preview your host profile', done: previewed, to: `${page}?preview=checklist`, action: 'Preview your host profile' },
-    { label: 'Add your first video', done: hasVideo, to: `${page}?add=video&from=checklist`, action: 'Add your first video', media: true },
-    { label: 'Add your first photos', done: hasPhoto, to: `${page}?add=photo&from=checklist`, action: 'Add your first photos', media: true },
+    { label: 'Preview your host profile', done: previewed, to: `${page}?preview=checklist`, action: 'Preview your host profile', final: true },
+    { label: 'Add your first video', done: hasVideo, to: `${page}?add=video&from=checklist`, action: 'Add your first video', media: true, final: true },
+    { label: 'Add your first photos', done: hasPhoto, to: `${page}?add=photo&from=checklist`, action: 'Add your first photos', media: true, final: true },
   ];
 }
 
-function FinishProfileChecklist() {
+function FinishProfileChecklist({ host, checks }) {
+  const next = checks.find((c) => !c.done);
+  const nextIdx = checks.indexOf(next);
+  if (!next) return null;
+  const doneCount = checks.filter((c) => c.done).length;
+  return (
+    <section className="card stack optimize-host" aria-label="Finish your host profile">
+      <div>
+        <h2 style={{ fontSize: '1.4rem', margin: 0 }}>Finish your host profile</h2>
+        <p className="muted" style={{ margin: '.3rem 0 0' }}>{doneCount} of {checks.length} done. {host.status !== 'approved' ? 'While we check your ID within 24 hours, do the next one only. ' : ''}Tap an item and it opens exactly where you finish it. Then preview your host profile and add your first video and photos there, in that order. No skipping.</p>
+      </div>
+      <ol className="optimize-checklist">
+        {checks.map((c, i) => {
+          // No skipping (Charles, 15 Dec 2026): only the next step opens.
+          // Once the basic profile is done, Preview, first video and first
+          // photos are the Next steps, in that order, never "Later".
+          const locked = !c.done && i > nextIdx;
+          const finalPhase = next.final;
+          const tag = c.done ? 'Done' : c === next ? 'Next →' : finalPhase && c.final ? 'Next' : 'Later';
+          const inner = (<>
+            <span aria-hidden="true">{c.done ? '✓' : '•'}</span>
+            <span>{c.label}</span>
+            <small>{tag}</small>
+          </>);
+          return (
+            <li key={c.label} className={c.done ? 'is-done' : c === next || (finalPhase && c.final) ? 'is-next' : ''}>
+              {locked
+                ? <span className="optimize-checklist__locked" aria-disabled="true" title={`Finish “${next.label}” first`}>{inner}</span>
+                : <Link to={c.to} aria-label={`${c.done ? 'Edit' : c.action}: ${c.label}`}>{inner}</Link>}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function HostOverview({ go }) {
   const { host, profile, user } = useAuth();
   const albums = useAsync(() => getAlbums(user.id).catch(() => []), [user.id]);
   // Preview is marked on the host page; re-read it when returning to Today.
@@ -370,37 +407,33 @@ function FinishProfileChecklist() {
     previewed: hasPreviewedHost(host.id),
     ...hostMediaState(host, albums.data || []),
   });
-  const next = checks.find((c) => !c.done);
-  // Complete (or only the media check still loading): no checklist, normal Today.
-  if (!next || (albums.loading && checks.every((c) => c.done || c.media))) return null;
-  const doneCount = checks.filter((c) => c.done).length;
-  return (
-    <section className="card stack optimize-host" aria-label="Finish your host profile">
-      <div>
-        <h2 style={{ fontSize: '1.4rem', margin: 0 }}>Finish your host profile</h2>
-        <p className="muted" style={{ margin: '.3rem 0 0' }}>{doneCount} of {checks.length} done. {host.status !== 'approved' ? 'While we check your ID within 24 hours, do the next one only. ' : ''}Tap an item and it opens exactly where you finish it. Last, preview your host profile and add your first video and photos there.</p>
-      </div>
-      <ol className="optimize-checklist">
-        {checks.map((c) => (
-          <li key={c.label} className={c.done ? 'is-done' : c === next ? 'is-next' : ''}>
-            <Link to={c.to} aria-label={`${c.done ? 'Edit' : c.action}: ${c.label}`}>
-              <span aria-hidden="true">{c.done ? '✓' : '•'}</span>
-              <span>{c.label}</span>
-              <small>{c.done ? 'Done' : c === next ? 'Next →' : 'Later'}</small>
-            </Link>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function HostOverview({ go }) {
-  const { host } = useAuth();
   const trips = useAsync(() => supabase.from('trips').select('id, title, slug, status, starts_at, seats_booked, capacity, price, currency, host_payout').eq('host_id', host.id).order('starts_at').then((r) => r.data || []), [host.id]);
   const reviews = useAsync(() => getReviews({ hostId: host.id }), [host.id]);
   const events = useAsync(() => getHostEvents(host.id).catch(() => []), [host.id]);
   const booked = useAsync(() => getAllHostBookings().catch(() => []), [host.id]);
+  // New/incomplete host: Today is only the Finish checklist, Preview host
+  // page, then Create something to host (Charles, 15 Dec 2026). No zero
+  // statistics, upcoming, reviews or public-page/overview blocks until the
+  // profile is complete and the account is active. While the media check is
+  // still loading, keep the simple Today rather than flashing 0 0 0 stats.
+  const profileComplete = checks.every((c) => c.done);
+  if (!profileComplete || albums.loading) {
+    return (
+      <div className="stack" style={{ gap: '1.5rem' }}>
+        <FinishProfileChecklist host={host} checks={checks} />
+        <section className="card stack">
+          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Preview your host page</h2>
+          <p className="muted" style={{ margin: 0 }}>See exactly how travelers will see you, then add your first video and photos there.</p>
+          <Link className="btn btn--navy btn--small" style={{ justifySelf: 'start' }} to={`/hosts/${host.slug || host.id}?preview=checklist`}>Preview my host page</Link>
+        </section>
+        <section className="card stack today-create">
+          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Create something to host</h2>
+          <CreateOptions go={go} />
+          <p className="small muted" style={{ margin: 0 }}>{host.status === 'approved' ? 'ZaNiheza reviews public Trips, events and rates before they go live.' : 'Save drafts now. They go live once you’re verified.'}</p>
+        </section>
+      </div>
+    );
+  }
   const list = trips.data || [];
   const upcoming = list.filter((t) => t.status === 'approved' && t.starts_at && new Date(t.starts_at) > new Date());
   const upcomingEvents = (events.data || []).filter((e) => e.status === 'approved' && new Date(e.starts_at) > new Date());
@@ -411,7 +444,6 @@ function HostOverview({ go }) {
   const due = list.filter((t) => t.host_payout === 'due').length;
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
-      <FinishProfileChecklist />
       {host.status === 'waitlist' || host.status === 'paused' || host.status === 'rejected' ? <StatusNote /> : <VerificationBanner host={host} onOpen={() => go('verification')} />}
       <div className="stat-cards">
         <div className="stat-card"><b>{upcoming.length + upcomingEvents.length}</b><span>upcoming Trips and events</span></div>
