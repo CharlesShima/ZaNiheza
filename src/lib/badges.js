@@ -8,7 +8,7 @@
 // ships. Add a slug here to award; remove to revoke.
 export const BADGE_TIERS = {
   rising: { label: 'Rising', ring: 'linear-gradient(135deg,#00c2a8,#2E7D4F)' },
-  star: { label: 'Star', ring: 'conic-gradient(from 210deg,#ff5a8a,#6C4FD8,#ff5a8a)' },
+  star: { label: 'Star', ring: 'linear-gradient(135deg,#FFD97A,#FEAC2C 55%,#D98A00)' },
   pioneer: { label: 'Pioneer', ring: 'conic-gradient(from 210deg,#FEAC2C,#ff5a8a,#7c4dff,#00c2a8,#FEAC2C)' },
 };
 

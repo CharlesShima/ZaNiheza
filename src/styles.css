@@ -2834,7 +2834,7 @@ a.stack-card--0 { cursor: pointer; }
 .host-badge-disc__core svg{width:72%;height:72%}
 .host-badge-pill{display:inline-block;color:#fff;font-weight:800;border-radius:999px;padding:5px 11px;font-size:.8rem;line-height:1.2}
 .host-badge-pill--pioneer{background:linear-gradient(90deg,#FEAC2C,#ff5a8a)}
-.host-badge-pill--star{background:linear-gradient(90deg,#ff5a8a,#6C4FD8)}
+.host-badge-pill--star{background:linear-gradient(90deg,#FFD97A,#FEAC2C,#D98A00);color:#032F60}
 .host-badge-pill--rising{background:linear-gradient(90deg,#00c2a8,#2E7D4F)}
 .person-photo-card__badge{position:absolute;left:.9rem;bottom:8.6rem;z-index:3;display:flex;align-items:flex-end;gap:.7rem}
 @media (max-width:760px){.person-photo-card__badge{bottom:8.2rem}}
