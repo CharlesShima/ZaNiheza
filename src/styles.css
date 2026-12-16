@@ -2886,3 +2886,16 @@ a.stack-card--0 { cursor: pointer; }
 @media(prefers-reduced-motion:reduce){.linkup-geo-prompt{animation:none}}
 .linkup-handle__city{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .linkup-stage__scroll{padding-top:12rem}
+
+/* Link Up signed-out teaser (Charles, 16 Dec 2026): map, city and venues
+   are open to preview; Join free activates on check-in / Going / Wave /
+   people / Add venue. People are blurred counts, never identities. */
+.linkup-teaser{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.65rem 0;padding:.7rem .9rem;background:var(--navy);color:#fff;border-radius:18px;box-shadow:0 10px 28px rgba(3,47,96,.22)}
+.linkup-teaser strong{color:var(--amber)}
+.linkup-teaser .btn{flex:none}
+.linkup-faces--teaser img{filter:blur(3px) saturate(1.2);transform:scale(1.05)}
+.linkup-people-teaser{display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;border:2px dashed var(--line);background:#FFF9EC;border-radius:18px;padding:.6rem .8rem;cursor:pointer;font:inherit;font-weight:700;color:var(--navy)}
+.linkup-join-sheet__eyebrow{margin:0 0 .3rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;font-size:.75rem;color:#B77900}
+.linkup-join-sheet__actions{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1rem 0 .6rem}
+.linkup-join-sheet__keep{border:0;background:none;font:inherit;font-weight:800;color:var(--navy);cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:.6rem .2rem}
+@media(max-width:640px){.linkup-teaser{align-items:flex-start;flex-direction:column;gap:.55rem}.linkup-teaser .btn{width:100%;text-align:center}.linkup-join-sheet__actions .btn{flex:1;text-align:center}}

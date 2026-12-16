@@ -76,7 +76,16 @@ const kmBetween = (aLat, aLng, bLat, bLng) => {
   return 6371 * 2 * Math.asin(Math.sqrt(h));
 };
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-function Faces({ people = [], max = 3 }) {
+function Faces({ people = [], max = 3, teaser = false, count = 0 }) {
+  if (teaser) {
+    const total = count || people.length;
+    if (!total) return null;
+    const shown = Math.min(total, max); const extra = Math.max(0, total - shown);
+    const keys = ['nightlife-woman', 'culture-woman', 'coffee-man', 'foodie-man'];
+    return <span className="linkup-faces linkup-faces--teaser" aria-label={`${total} members checked in. Join free to see who.`}>{Array.from({ length: shown }, (_, i) => (
+      <img key={i} src={AVATAR_SRC[keys[i % keys.length]] || AVATAR_SRC['nightlife-woman']} alt="" aria-hidden="true" />
+    ))}{extra > 0 && <b>+{extra}</b>}</span>;
+  }
   const shown = people.slice(0, max); const extra = Math.max(0, people.length - shown.length);
   if (!people.length) return null;
   return <span className="linkup-faces" aria-label={`${people.length} checked in`}>{shown.map((person) => (
@@ -102,7 +111,7 @@ export default function LinkUp() {
   const [optIn, setOptIn] = useState(() => localStorage.getItem('zn-linkup-optin') === '1');
   const [avatarName, setAvatarName] = useState(() => localStorage.getItem('zn-avatar-name') || '');
   const [avatarKey, setAvatarKey] = useState(() => localStorage.getItem('zn-avatar-key') || 'nightlife-woman');
-  const [msg, setMsg] = useState(''); const [setupOpen, setSetupOpen] = useState(false);
+  const [msg, setMsg] = useState(''); const [setupOpen, setSetupOpen] = useState(false); const [joinPrompt, setJoinPrompt] = useState(null);
   const [tab, setTab] = useState('now'); const [cityInput, setCityInput] = useState(() => sharedCity || localStorage.getItem('zn-linkup-city') || 'Lagos');
   const [centers, setCenters] = useState(() => { try { return { ...CENTERS, ...JSON.parse(localStorage.getItem('zn-linkup-centers') || '{}') }; } catch { return CENTERS; } });
   const [going, setGoing] = useState(() => { try { return JSON.parse(localStorage.getItem('zn-linkup-going') || '[]'); } catch { return []; } });
@@ -134,7 +143,7 @@ export default function LinkUp() {
   const suggestedVibe = suggestVibe(venuePick?.name || newVenue);
   useEffect(() => { if (!vibeTouched) setNewVibe(suggestedVibe); }, [suggestedVibe, vibeTouched]);
   // Bottom sheets close with Escape, like the apps people already know.
-  useEffect(() => { const onKey = (e) => { if (e.key === 'Escape') { setSelected(null); setSetupOpen(false); } }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, []);
+  useEffect(() => { const onKey = (e) => { if (e.key === 'Escape') { setSelected(null); setSetupOpen(false); setJoinPrompt(null); } }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, []);
   useEffect(() => { localStorage.setItem('zn-linkup-going', JSON.stringify(going)); }, [going]);
   useEffect(() => { localStorage.setItem('zn-linkup-history', JSON.stringify(history)); }, [history]);
   function switchCity(next) { setSelected(null); setMsg(''); setCity(next); setAreaLabel(next); setMapCenter(null); preservedViewRef.current = null; }
@@ -286,7 +295,20 @@ export default function LinkUp() {
   useEffect(() => { if (profile?.avatar_name) setAvatarName(profile.avatar_name); if (profile?.avatar_key) setAvatarKey(profile.avatar_key); }, [profile]);
 
   async function load() {
-    if (!user) return;
+    if (!user) {
+      // Signed-out teaser: venues and counts only, never member
+      // identities. Cached people from a signed-in session are dropped.
+      setPeopleByVenue({});
+      const { data } = await supabase.from('linkup_venues').select('id,slug,name,city,area,category,lat,lng').eq('status', 'active').order('name');
+      if (data?.length) {
+        setVenues(data.map((v, i) => ({ ...v, category: vibeOf(v), x: POS[v.slug]?.x || 18 + ((i * 17) % 64), y: POS[v.slug]?.y || 26 + ((i * 13) % 52), color: POS[v.slug]?.color || '#032F60' })));
+      }
+      const { data: teaserCounts } = await supabase.rpc('linkup_teaser_counts');
+      if (Array.isArray(teaserCounts)) {
+        const c = {}; teaserCounts.forEach((x) => { c[x.venue_id] = Number(x.here_count) || 0; }); setCounts(c);
+      }
+      return;
+    }
     const { data, error } = await supabase.from('linkup_venues').select('*').eq('status', 'active').order('name');
     if (error || !data?.length) { setDbReady(false); return; }
     setDbReady(true);
@@ -361,6 +383,7 @@ export default function LinkUp() {
       window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
       const layer = window.L.layerGroup().addTo(map);
       const bubbleHtml = (v) => {
+        if (!user) return `<span class="linkup-bubble-pin linkup-bubble-pin--teaser"><b>${v.count || '◎'}</b></span><span class="linkup-pin-label">${esc(v.name)}</span>`;
         const shown = (v.people || []).slice(0, 3);
         const extra = Math.max(0, (v.people || []).length - shown.length);
         const faces = shown.map((person) => `<img class="${person.isOwn ? 'is-own' : ''}" src="${esc(AVATAR_SRC[person.avatar_key] || AVATAR_SRC['nightlife-woman'])}" alt="" title="${esc(person.isOwn ? 'You' : (person.avatar_name || 'Member'))}" />`).join('');
@@ -420,7 +443,7 @@ export default function LinkUp() {
     }
     init().catch(() => {});
     return () => { cancelled = true; if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; } };
-  }, [view, city, cityVenues.map((v) => `${v.id}:${v.lat || ''}:${v.lng || ''}:${v.count}:${(v.people || []).map((x) => x.id).join(',')}`).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, city, user, cityVenues.map((v) => `${v.id}:${v.lat || ''}:${v.lng || ''}:${v.count}:${(v.people || []).map((x) => x.id).join(',')}`).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   async function saveSettings(nextOptIn) {
     setOptIn(nextOptIn); localStorage.setItem('zn-linkup-optin', nextOptIn ? '1' : '0');
     if (user && dbReady) await supabase.from('linkup_settings').upsert({ user_id: user.id, opted_in: nextOptIn, auto_city_visible: nextOptIn, city, paused: !nextOptIn });
@@ -431,19 +454,26 @@ export default function LinkUp() {
   // and Leave only exists (lit) while here.
   const isHere = (venue) => ownVenueId === venue.id || (peopleByVenue[venue.id] || venue.people || []).some((x) => x.isOwn);
   const isGoing = (venue) => !isHere(venue) && going.some((x) => x.id === venue.id);
+  function requireJoin(action, venue) {
+    if (user) return false;
+    setJoinPrompt({ action, venue: venue || null });
+    return true;
+  }
   function toggleGoing(venue) {
+    if (requireJoin('going', venue)) return;
     if (isHere(venue)) { setMsg('You are here now. Tap Leave first, then Going.'); return; }
     if (going.some((x) => x.id === venue.id)) { setGoing((g) => g.filter((x) => x.id !== venue.id)); setMsg(`Removed ${venue.name} from Going.`); return; }
     setGoing((g) => [{ id: venue.id, name: venue.name, city: venue.city }, ...g.filter((x) => x.id !== venue.id)]);
     enqueue({ kind: 'going', userId: user?.id, venueId: venue.id }); setMsg(`Going to ${venue.name}. Saved under Going.`);
   }
   function toggleNotify(venue) {
+    if (requireJoin('notify', venue)) return;
     if (notify.includes(venue.id)) { const next = notify.filter((id) => id !== venue.id); setNotify(next); localStorage.setItem('zn-linkup-notify', JSON.stringify(next)); setMsg(`Notify off: ${venue.name}`); return; }
     notifyMe(venue);
   }
   async function checkIn(venue) {
     if (isHere(venue)) { setMsg(`You are here at ${venue.name}.`); return; }
-    if (!user) { setMsg('Join free or sign in first. Link Up is members only.'); return; }
+    if (requireJoin('checkin', venue)) return;
     if (!optIn) await saveSettings(true); if(!(profile?.avatar_name||avatarName)){ const fallback=(profile?.name||user.email||'Traveler').split('@')[0].split(' ')[0]; setAvatarName(fallback); localStorage.setItem('zn-avatar-name',fallback); }
     if (!navigator.onLine) { enqueue({ kind: 'checkin', userId: user.id, venueId: venue.id }); setOwnVenueId(venue.id); setGoing((g) => g.filter((x) => x.id !== venue.id)); setMsg(`Saved offline. You are checked in at ${venue.name}, syncs when signal returns.`); return; }
     if (!dbReady) { setMsg('Check-in database setup is pending. Charles runs the Link Up SQL, then this goes live.'); return; }
@@ -456,12 +486,12 @@ export default function LinkUp() {
     setOwnVenueId(venue.id); setGoing((g) => g.filter((x) => x.id !== venue.id)); setHistory((h) => [{ id: venue.id, name: venue.name, city: venue.city, at: new Date().toISOString() }, ...h.filter((x) => x.id !== venue.id)].slice(0, 30)); setMsg(`Checked in at ${venue.name}`); load();
   }
   async function leave(venue){ if(!user)return; if(!navigator.onLine){ enqueue({kind:'leave',userId:user.id,venueId:venue.id}); setOwnVenueId(null); setSelected(null); setMsg(`Saved offline. Left ${venue.name}, syncs when signal returns.`); return; } if(!dbReady)return; await supabase.from('linkup_checkins').delete().eq('user_id',user.id).eq('venue_id',venue.id); setOwnVenueId(null); setPeopleByVenue((prev) => ({ ...prev, [venue.id]: (prev[venue.id] || []).filter((x) => !x.isOwn) })); setCounts((prev) => ({ ...prev, [venue.id]: Math.max(0, (prev[venue.id] || 1) - 1) })); setSelected(null); setMsg(`Left ${venue.name}`); load(); }
-  function wave(person,venue){ const w={id:Date.now(),name:person.avatar_name||'Member',venue:venue.name,at:new Date().toISOString()}; const next=[w,...waves]; setWaves(next); localStorage.setItem('zn-waves',JSON.stringify(next)); if(navigator.vibrate)navigator.vibrate(80); setMsg(`Wave sent to ${w.name}`); }
-  function notifyMe(venue){ const next=[...new Set([...notify,venue.id])]; setNotify(next); localStorage.setItem('zn-linkup-notify',JSON.stringify(next)); setMsg(`Notify on: ${venue.name}`); }
+  function wave(person,venue){ if (requireJoin('wave', venue)) return; const w={id:Date.now(),name:person.avatar_name||'Member',venue:venue.name,at:new Date().toISOString()}; const next=[w,...waves]; setWaves(next); localStorage.setItem('zn-waves',JSON.stringify(next)); if(navigator.vibrate)navigator.vibrate(80); setMsg(`Wave sent to ${w.name}`); }
+  function notifyMe(venue){ if (requireJoin('notify', venue)) return; const next=[...new Set([...notify,venue.id])]; setNotify(next); localStorage.setItem('zn-linkup-notify',JSON.stringify(next)); setMsg(`Notify on: ${venue.name}`); }
   async function addVenue() {
     const typed = newVenue.trim(); if (!typed) return;
     if (!newVibe) { setMsg('Pick the vibe for this venue first.'); return; }
-    if (!user) { setMsg('Join free or sign in first.'); return; }
+    if (requireJoin('add-venue', null)) return;
     if (!dbReady) { setMsg('Venue capture database setup is pending.'); return; }
     const pick = venuePick;
     const name = pick?.name || typed.split(',')[0].trim();
@@ -522,7 +552,7 @@ export default function LinkUp() {
       <Seo title="Link Up" description="Link up with your people tonight. Venue bubbles, adult avatars and verified plans, in any city." />
       <div className="container">
         <div className="linkup-head"><h1>Link Up</h1>{(!conn.online || conn.slow) && <span className="linkup-offline" role="status">{conn.online ? 'Slow connection, saving data' : `Offline, showing last known${cachedAt ? `, updated ${Math.max(1, Math.round((Date.now() - Date.parse(cachedAt)) / 60000))} min ago` : ''}`}</span>}<Link className="linkup-help" to="/help#link-up" aria-label="Link Up help">?</Link></div>
-        {!user && <div className="card linkup__gate"><strong>Members only.</strong><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
+        {!user && <div className="linkup-teaser" role="note"><span><strong>Previewing {city}.</strong> See venues and who is out. Join free to check in, say Going, or Wave.</span><Link className="btn btn--amber" to="/join?next=/link-up">Join free</Link></div>}
         <div className={`linkup-stage${chrome ? '' : ' is-clean'}`}>
         <div className="linkup-chrome linkup-chrome--top" aria-hidden={!chrome}>
         <div className="linkup__controls" role="group" aria-label="City">
@@ -550,12 +580,12 @@ export default function LinkUp() {
         <div className="linkup-map-wrap" style={{ display: tab === 'now' && view === 'map' ? 'block' : 'none' }}>
           <div ref={mapRef} className="linkup-map" aria-label={`${city} venue map`} />
           {!cityVenues.length && <div className="linkup-map-empty"><strong>No venues {areaLabel === city ? `in ${city}` : `near ${areaLabel}`} yet</strong>
-            <button type="button" className="btn btn--amber" onClick={() => setSetupOpen(true)}>Add a venue</button></div>}
+            <button type="button" className="btn btn--amber" onClick={() => { if (!requireJoin('add-venue', null)) setSetupOpen(true); }}>Add a venue</button></div>}
         </div>
         {tab === 'now' && view === 'grid' && (
           <div className="linkup-stage__scroll"><div className="linkup-grid">{!cityVenues.length && <article className="card linkup-venue"><h3>{allCityVenues.length ? 'No venue matches that filter' : `No venues ${areaLabel === city ? `in ${city}` : `near ${areaLabel}`} yet`}</h3></article>}{cityVenues.map((v) => (
             <article key={v.id} className="card linkup-venue linkup-venue--tap" role="button" tabIndex={0} aria-label={`Open ${v.name}`} onClick={() => setSelected(v)} onKeyDown={(e) => e.key === 'Enter' && setSelected(v)}><b className="linkup-venue__count" style={{ background: v.color }}>{v.count}</b>
-              <h3>{v.name}</h3><Faces people={v.people} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} here now` : 'No one here yet'}</p><span className="tag linkup-tag-vibe"><span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: communityOf(vibeOf(v)).accent, color: communityOf(vibeOf(v)).ink }}>{(() => { const VibeIcon = communityOf(vibeOf(v)).Icon; return <VibeIcon />; })()}</span>{vibeOf(v)}</span>
+              <h3>{v.name}</h3><Faces people={v.people} teaser={!user} count={v.count} /><p>{v.area}, {v.city}<br />{v.count ? `${v.count} here now` : 'No one here yet'}</p><span className="tag linkup-tag-vibe"><span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: communityOf(vibeOf(v)).accent, color: communityOf(vibeOf(v)).ink }}>{(() => { const VibeIcon = communityOf(vibeOf(v)).Icon; return <VibeIcon />; })()}</span>{vibeOf(v)}</span>
               <span className="linkup-actions" onClick={(e) => e.stopPropagation()}>
                 <button type="button" className={`linkup-action${isHere(v) ? ' is-active is-active--here' : ''}`} aria-pressed={isHere(v)} onClick={() => checkIn(v)}><PictoHere /><span>{isHere(v) || v.count ? 'I am here' : 'Be first'}</span></button>
                 <button type="button" className={`linkup-action${isGoing(v) ? ' is-active is-active--going' : ''}${isHere(v) ? ' is-dim' : ''}`} aria-pressed={isGoing(v)} aria-label={`Going to ${v.name} later`} onClick={() => toggleGoing(v)}><PictoGoing /><span>Going</span></button>
@@ -567,22 +597,26 @@ export default function LinkUp() {
         <div className="linkup-chrome linkup-chrome--bottom" aria-hidden={!chrome}>
         <div className="linkup-tabs" role="tablist" aria-label="Link Up">
           {[['now', PictoNow, 'Now'], ['going', PictoGoing, 'Going'], ['history', PictoHistory, 'History']].map(([key, Icon, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => { setTab(key); setSelected(null); glideOut(); }}><Icon /><span>{label}</span></button>))}
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => { if (key !== 'now' && requireJoin(key, null)) return; setTab(key); setSelected(null); glideOut(); }}><Icon /><span>{label}</span></button>))}
         </div>
         </div>
         </div>
         {selected && <div className="linkup-sheet-backdrop" onClick={() => setSelected(null)}><div className="card linkup-detail linkup-sheet" role="dialog" aria-modal="true" aria-label={selected.name} onClick={(e) => e.stopPropagation()}><span className="linkup-sheet__handle" aria-hidden="true" /><button type="button" className="linkup-sheet__close" aria-label="Close venue" onClick={() => setSelected(null)}>×</button><h2>{selected.name}</h2><p>{selected.area}, {selected.city} · {vibeOf(selected)} · {counts[selected.id] || 0} checked in</p><p className="linkup-community-link"><Link to={`/communities/${communityOf(vibeOf(selected)).group}`}>{communityOf(vibeOf(selected)).community} community →</Link></p>
-          <Faces people={peopleByVenue[selected.id] || selected.people || []} max={12} />
-          {firstAt[selected.id] && <p className="muted">First checked in {new Date(firstAt[selected.id]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</p>}
+          {user
+            ? <Faces people={peopleByVenue[selected.id] || selected.people || []} max={12} />
+            : <button type="button" className="linkup-people-teaser" onClick={() => requireJoin('people', selected)}><Faces teaser count={counts[selected.id] || 0} max={5} /><span>{(counts[selected.id] || 0) ? `${counts[selected.id]} member${(counts[selected.id] || 0) === 1 ? '' : 's'} here now. Join free to see who.` : 'No one here yet. Join free to be first.'}</span></button>}
+          {user && firstAt[selected.id] && <p className="muted">First checked in {new Date(firstAt[selected.id]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</p>}
           <span className="linkup-actions">
-          {(peopleByVenue[selected.id]||[]).filter(x=>!x.isOwn).map(person=><button key={person.id} type="button" className="linkup-action" onClick={()=>wave(person,selected)}><PictoWave /><span>Wave {person.avatar_name||''}</span></button>)}
+          {user
+            ? (peopleByVenue[selected.id]||[]).filter(x=>!x.isOwn).map(person=><button key={person.id} type="button" className="linkup-action" onClick={()=>wave(person,selected)}><PictoWave /><span>Wave {person.avatar_name||''}</span></button>)
+            : <button type="button" className="linkup-action" onClick={() => requireJoin('wave', selected)}><PictoWave /><span>Wave</span></button>}
           <button type="button" className={`linkup-action${isHere(selected) ? ' is-active is-active--here' : ''}`} aria-pressed={isHere(selected)} onClick={() => checkIn(selected)}><PictoHere /><span>{isHere(selected) || (counts[selected.id]||0) ? 'I am here' : 'Be first'}</span></button>
           <button type="button" className={`linkup-action${isGoing(selected) ? ' is-active is-active--going' : ''}${isHere(selected) ? ' is-dim' : ''}`} aria-pressed={isGoing(selected)} onClick={() => toggleGoing(selected)}><PictoGoing /><span>Going</span></button>
           {isHere(selected) && <button type="button" className="linkup-action is-active is-active--leave" onClick={() => leave(selected)}><PictoLeave /><span>Leave</span></button>}
           {!(counts[selected.id]||0) && !isHere(selected) && <button type="button" className={`linkup-action${notify.includes(selected.id) ? ' is-active is-active--notify' : ''}`} aria-pressed={notify.includes(selected.id)} onClick={() => toggleNotify(selected)}><PictoBell /><span>Notify</span></button>}
           <a className="linkup-action" href={`https://wa.me/?text=${encodeURIComponent(`Link up with me at ${selected.name}, ${selected.city} on ZaNiheza:\nhttps://zaniheza.com/link-up/${encodeURIComponent(selected.slug || '')}?c=${encodeURIComponent(selected.city)}&v=${encodeURIComponent(vibeOf(selected))}`)}`} target="_blank" rel="noreferrer"><PictoInvite /><span>Invite</span></a>
           <Link className="linkup-action" to={`/feed?city=${city}`}><PictoEvents /><span>Events</span></Link></span></div></div>}
-        <button type="button" id="linkup-setup" className="btn btn--outline linkup-setup-toggle" onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? 'Close setup and Add venue' : 'Link Up setup and Add venue'}</button>{setupOpen && <div className="linkup-sheet-backdrop" onClick={() => setSetupOpen(false)}><div className="grid linkup__panels linkup-setup-layer linkup-sheet" role="dialog" aria-modal="true" aria-label="Link Up setup and Add venue" onClick={(e) => e.stopPropagation()}><span className="linkup-sheet__handle" aria-hidden="true" /><button type="button" className="linkup-sheet__close" aria-label="Close setup" onClick={() => setSetupOpen(false)}>×</button>
+        <button type="button" id="linkup-setup" className="btn btn--outline linkup-setup-toggle" onClick={() => { if (!setupOpen && requireJoin('add-venue', null)) return; setSetupOpen(!setupOpen); }}>{setupOpen ? 'Close setup and Add venue' : 'Link Up setup and Add venue'}</button>{setupOpen && <div className="linkup-sheet-backdrop" onClick={() => setSetupOpen(false)}><div className="grid linkup__panels linkup-setup-layer linkup-sheet" role="dialog" aria-modal="true" aria-label="Link Up setup and Add venue" onClick={(e) => e.stopPropagation()}><span className="linkup-sheet__handle" aria-hidden="true" /><button type="button" className="linkup-sheet__close" aria-label="Close setup" onClick={() => setSetupOpen(false)}>×</button>
           <div className="card"><h2>I am open to Link Up</h2>
             <button type="button" className={`linkup-switch ${optIn ? 'is-on' : ''}`} aria-pressed={optIn} onClick={() => saveSettings(!optIn)}><span /></button>
             <p>{optIn ? 'Visible' : 'Invisible'}</p></div>
@@ -596,7 +630,31 @@ export default function LinkUp() {
             <span className="linkup-vibe-picker" role="group" aria-label="Venue vibe">{VIBES7.map((x) => <button key={x.name} type="button" className={newVibe === x.name ? 'is-on' : ''} aria-pressed={newVibe === x.name} onClick={() => { setNewVibe(x.name); setVibeTouched(true); }}><span className="linkup-vibe__ring linkup-vibe__ring--sm" style={{ background: x.accent, color: x.ink }}><x.Icon /></span>{x.name}{suggestedVibe === x.name && !vibeTouched ? ' · Suggested' : newVibe === x.name ? ' ✓' : ''}</button>)}</span>
             <button type="button" className="btn btn--amber" onClick={addVenue}>{newVibe ? (suggestedVibe && !vibeTouched ? `Confirm ${newVibe} and add venue` : `Add venue · ${newVibe}`) : 'Add venue'}</button></div>
         </div></div>}
-        {waves.length>0 && <div className="card"><h2>Waves {waves.length}</h2>{waves.slice(0,5).map(w=><p key={w.id}>{w.name} · {w.venue}</p>)}</div>}{msg && <p className="linkup__msg" role="status">{msg}</p>}
+        {joinPrompt && (() => {
+          const v = joinPrompt.venue;
+          const copy = {
+            checkin: [`Check in${v ? ` at ${v.name}` : ''}`, 'Join free to check in and let your people find you there.'],
+            going: [`Say Going${v ? ` to ${v.name}` : ''}`, 'Join free to save your plan and see who else is going.'],
+            wave: ['Wave to members here', 'Join free to Wave and say hello before you link up.'],
+            people: ['See who is here', 'Members see names and avatars. Join free to see who is out tonight.'],
+            'add-venue': ['Add a venue', 'Join free to put your spot on the Link Up map.'],
+            notify: [`Get notified${v ? ` about ${v.name}` : ''}`, 'Join free and we will tell you when people check in.'],
+            goingTab: ['Your Going plans', 'Join free to save plans.'],
+            history: ['Your Link Up history', 'Join free to keep your history.'],
+          }[joinPrompt.action] || ['Join ZaNiheza', 'Join free to link up in real life.'];
+          const next = v?.slug ? `/link-up/${encodeURIComponent(v.slug)}?c=${encodeURIComponent(v.city || city)}` : '/link-up';
+          return <div className="linkup-sheet-backdrop" onClick={() => setJoinPrompt(null)}><div className="card linkup-join-sheet linkup-sheet" role="dialog" aria-modal="true" aria-label={copy[0]} onClick={(e) => e.stopPropagation()}><span className="linkup-sheet__handle" aria-hidden="true" /><button type="button" className="linkup-sheet__close" aria-label="Keep exploring" onClick={() => setJoinPrompt(null)}>×</button>
+            <p className="linkup-join-sheet__eyebrow">Link Up · {v?.city || city}</p>
+            <h2>{copy[0]}</h2><p>{copy[1]}</p>
+            <div className="linkup-join-sheet__actions">
+              <Link className="btn btn--amber" to={`/join?next=${encodeURIComponent(next)}`}>Join free</Link>
+              <Link className="btn btn--outline" to={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link>
+              <button type="button" className="linkup-join-sheet__keep" onClick={() => setJoinPrompt(null)}>Keep exploring</button>
+            </div>
+            <p className="muted">Free to join. Your exact location is never shared, only the venue you check in to.</p>
+          </div></div>;
+        })()}
+        {user && waves.length>0 && <div className="card"><h2>Waves {waves.length}</h2>{waves.slice(0,5).map(w=><p key={w.id}>{w.name} · {w.venue}</p>)}</div>}{msg && <p className="linkup__msg" role="status">{msg}</p>}
       </div>
     </section>
   );
