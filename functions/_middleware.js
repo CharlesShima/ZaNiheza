@@ -61,15 +61,20 @@ const LOOKUPS = {
     }),
   },
   travelers: {
-    // Public traveler profiles only (public_members is public and finished profiles).
-    // The image is the member's own photo.
+    // Public member profiles only (public_members is public and finished profiles).
+    // Account type is Member, never traveler (legacy /travelers/ route only).
+    // The image is the member's own photo (avatar_url); logo fallback only if empty.
     query: (slug) => `public_members?slug=eq.${slug}&select=slug,first_name,avatar_url,home_city,country&limit=1`,
-    card: (r) => ({
-      title: `${r.first_name}${r.home_city ? `, traveler from ${r.home_city}` : ', traveler'} | ZaNiheza`,
-      description: `${r.first_name} is a ZaNiheza member${r.home_city ? ` from ${r.home_city}` : ''}. Join the plan and link up in person on ZaNiheza.`,
-      image: r.avatar_url,
-      type: 'profile',
-    }),
+    card: (r) => {
+      const name = String(r.first_name || 'Member').trim();
+      const city = String(r.home_city || '').trim();
+      return {
+        title: `${name}${city ? `, member in ${city}` : ''} | ZaNiheza`,
+        description: `${name} is a ZaNiheza member${city ? ` in ${city}` : ''}. Join the plan and link up in person on ZaNiheza.`,
+        image: String(r.avatar_url || '').trim() || null,
+        type: 'profile',
+      };
+    },
   },
 };
 
@@ -291,6 +296,10 @@ export async function onRequest(context) {
     const badgeTier = BADGE_SHARE[decodeURIComponent(rawSlug).toLowerCase()];
     if (badgeTier && (section === 'hosts' || section === 'travelers')) {
       card.description = `${card.description} ${badgeTier} badge on ZaNiheza.`;
+      // His avatar_url original is 3.4MB/3771px: WhatsApp rejects it and
+      // falls back to the logo. og-dj.jpg is that same avatar resized to
+      // 1200x630 (54KB). Interim until avatar uploads are compressed.
+      if (decodeURIComponent(rawSlug).toLowerCase() === 'dj') card.image = '/media/og-dj.jpg';
     }
     card.image = abs(card.image);
     const pageUrl = `${SITE}${url.pathname}`;
@@ -309,6 +318,8 @@ export async function onRequest(context) {
       html = setMeta(html, 'property', 'og:image', card.image);
       html = setMeta(html, 'name', 'twitter:image', card.image);
       html = setMeta(html, 'property', 'og:image:alt', card.title.replace(/ \| ZaNiheza$/, ''));
+      const imgType = /\.png(\?|$)/i.test(card.image) ? 'image/png' : /\.webp(\?|$)/i.test(card.image) ? 'image/webp' : 'image/jpeg';
+      html = setMeta(html, 'property', 'og:image:type', imgType);
       // The photo's real size isn't known here; leaving the main picture's 1200x630 would mislead apps
       html = html.replace(/\s*<meta\s+property="og:image:(width|height)"\s+content="[^"]*"\s*\/?>/gi, '');
     }
