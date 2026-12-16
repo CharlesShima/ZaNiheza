@@ -373,23 +373,22 @@ function FinishProfileChecklist({ host, checks }) {
     <section className="card stack optimize-host" aria-label="Finish your host profile">
       <div>
         <h2 style={{ fontSize: '1.4rem', margin: 0 }}>Finish your host profile</h2>
-        <p className="muted" style={{ margin: '.3rem 0 0' }}>{doneCount} of {checks.length} done. {host.status !== 'approved' ? 'While we check your ID within 24 hours, do the next one only. ' : ''}Tap an item and it opens exactly where you finish it. Then preview your host profile and add your first video and photos there, in that order. No skipping.</p>
+        <p className="muted" style={{ margin: '.3rem 0 0' }}>{doneCount} of {checks.length} done. {host.status !== 'approved' ? 'While we check your ID within 24 hours, do the next one only. ' : ''}Tap the Next item and it opens exactly where you finish it. Then preview your host profile and add your first video and photos there, in that order. No skipping.</p>
       </div>
       <ol className="optimize-checklist">
         {checks.map((c, i) => {
-          // No skipping (Charles, 15 Dec 2026): only the next step opens.
-          // Once the basic profile is done, Preview, first video and first
-          // photos are the Next steps, in that order, never "Later".
+          // No skipping (Charles, 15 Dec 2026): only the next step opens
+          // and is highlighted. Every incomplete step is labelled "Next",
+          // never "Later"; the ones after the next step stay muted/locked.
           const locked = !c.done && i > nextIdx;
-          const finalPhase = next.final;
-          const tag = c.done ? 'Done' : c === next ? 'Next →' : finalPhase && c.final ? 'Next' : 'Later';
+          const tag = c.done ? 'Done' : c === next ? 'Next →' : 'Next';
           const inner = (<>
             <span aria-hidden="true">{c.done ? '✓' : '•'}</span>
             <span>{c.label}</span>
             <small>{tag}</small>
           </>);
           return (
-            <li key={c.label} className={c.done ? 'is-done' : c === next || (finalPhase && c.final) ? 'is-next' : ''}>
+            <li key={c.label} className={c.done ? 'is-done' : c === next ? 'is-next' : ''}>
               {locked
                 ? <span className="optimize-checklist__locked" aria-disabled="true" title={`Finish “${next.label}” first`}>{inner}</span>
                 : <Link to={c.to} aria-label={`${c.done ? 'Edit' : c.action}: ${c.label}`}>{inner}</Link>}

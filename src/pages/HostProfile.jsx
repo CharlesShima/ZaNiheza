@@ -120,7 +120,7 @@ export default function HostProfile() {
                 <section className="card stack optimize-host" aria-label="Finish your host profile">
                   <h2 style={{ fontSize: '1.3rem', margin: 0 }}>{missing.length ? 'Your host profile is not complete yet' : 'This is your host profile preview'}</h2>
                   <p className="muted" style={{ margin: 0 }}>{missing.length
-                    ? `This is how travelers will see you. Add ${missing.join(' and ')} here, so your profile never shows without ${!hasVideo ? 'a video' : 'photos'}. Profile and cover photos do not count.`
+                    ? `This is how members will see you. Add ${missing.join(' and ')} here, so your profile never shows without ${!hasVideo ? 'a video' : 'photos'}. Profile and cover photos do not count.`
                     : 'Your first video and photos are in. Add more any time with the amber +.'}</p>
                   <div className="optimize-host__actions">
                     {!hasVideo && <button type="button" className="btn btn--amber btn--small" onClick={() => openUpload('video')}>Add your first video</button>}
