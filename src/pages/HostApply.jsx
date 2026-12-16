@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import ConfirmButton from '../components/ConfirmButton';
@@ -497,6 +497,14 @@ function IdPick({ label, hint, value, onChange }) {
   );
 }
 
+// Re-read the host row before any verification write. If the step was
+// already finished on another device, advance from server state instead of
+// writing a duplicate ID/selfie/pledge.
+async function freshHostState(hostId) {
+  const { data } = await supabase.from('hosts').select('*').eq('id', hostId).maybeSingle();
+  return { host: data, state: hostResumeState(data) };
+}
+
 export function IdUpload({ host, onSaved }) {
   const { user } = useAuth();
   const [type, setType] = useState(host.id_type || 'national_id');
@@ -505,10 +513,13 @@ export function IdUpload({ host, onSaved }) {
   const [err, setErr] = useState('');
   async function send(e) {
     e.preventDefault();
+    if (busy) return;
     if (!front?.file || !back?.file) { setErr('Add front and back of your ID.'); return; }
     if (!front.confirmed || !back.confirmed) { setErr('Check the photo warnings: retake, or tap Use anyway if everything is readable.'); return; }
     setBusy(true); setErr('');
     try {
+      const fresh = await freshHostState(host.id);
+      if (fresh.state.idSubmitted) { await onSaved?.(); setBusy(false); return; }
       const frontFile = front.file; const backFile = back.file;
       const [frontHash, backHash, frontFeatures, backFeatures] = await Promise.all([
         sha256Hex(frontFile), sha256Hex(backFile), extractIdFeatures(frontFile), extractIdFeatures(backFile),
@@ -558,9 +569,14 @@ export function LivenessStep({ host, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [cameraError, setCameraError] = useState(false);
   async function save({ at }) {
+    if (saving) return;
     setSaving(true); setErr('');
-    const { error } = await supabase.from('hosts').update({ liveness_at: at }).eq('id', host.id);
-    if (error) setErr(`Not saved: ${error.message}`); else await onSaved?.();
+    try {
+      const fresh = await freshHostState(host.id);
+      if (fresh.state.liveDone) { await onSaved?.(); setSaving(false); return; }
+      const { error } = await supabase.from('hosts').update({ liveness_at: at }).eq('id', host.id).is('liveness_at', null);
+      if (error) setErr(`Not saved: ${error.message}`); else await onSaved?.();
+    } catch (x) { setErr(`Not saved: ${x.message}`); }
     setSaving(false);
   }
   if (host.vet_liveness || host.liveness_at) return <p className="form-ok" role="status">Live check passed{host.liveness_at ? ` on ${formatDate(host.liveness_at)}` : ''}.</p>;
@@ -584,9 +600,14 @@ export function SafetyPledgeStep({ host, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   async function pledge() {
+    if (busy) return;
     setBusy(true); setErr('');
-    const { error } = await supabase.from('hosts').update({ safety_pledge_at: new Date().toISOString() }).eq('id', host.id);
-    if (error) setErr(`Not saved: ${error.message}`); else await onSaved?.();
+    try {
+      const fresh = await freshHostState(host.id);
+      if (fresh.state.pledgeDone) { await onSaved?.(); setBusy(false); return; }
+      const { error } = await supabase.from('hosts').update({ safety_pledge_at: new Date().toISOString() }).eq('id', host.id).is('safety_pledge_at', null);
+      if (error) setErr(`Not saved: ${error.message}`); else await onSaved?.();
+    } catch (x) { setErr(`Not saved: ${x.message}`); }
     setBusy(false);
   }
   if (host.vet_safety || host.safety_pledge_at) return <p className="form-ok" role="status">Agreed. Thank you for keeping travelers and yourself safe.</p>;
@@ -605,6 +626,44 @@ function Verification({ go }) {
   const ok = host.status === 'approved';
   const idDone = host.id_status === 'approved';
   const resume = hostResumeState(host);
+  const [crossDeviceNotice, setCrossDeviceNotice] = useState('');
+  const previousNext = useRef(resume.next);
+  const lastLocalSave = useRef(0);
+  async function handleSaved() {
+    lastLocalSave.current = Date.now();
+    await refresh();
+  }
+  // Cross-device sync: if ID/selfie/pledge is finished on web while this
+  // phone Verification screen stays open (or the reverse), refresh from
+  // server state and advance instead of leaving stale action screens.
+  useEffect(() => {
+    const rank = { profile: 0, id: 1, selfie: 2, pledge: 3, optimize: 4 };
+    if (rank[resume.next] > rank[previousNext.current] && Date.now() - lastLocalSave.current > 8000) {
+      setCrossDeviceNotice('Done on your other device — no need to do it again.');
+    }
+    previousNext.current = resume.next;
+  }, [resume.next]);
+  useEffect(() => {
+    if (resume.complete) return undefined;
+    let inFlight = false;
+    const sync = async () => {
+      if (inFlight || document.visibilityState === 'hidden') return;
+      inFlight = true;
+      try { await refresh(); } catch { /* next poll/focus retries */ }
+      inFlight = false;
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') sync(); };
+    const timer = setInterval(sync, 4000);
+    window.addEventListener('focus', sync);
+    window.addEventListener('pageshow', sync);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', sync);
+      window.removeEventListener('pageshow', sync);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [resume.complete, refresh]);
   // Land on the exact missing step (server state), e.g. QR phone handoff.
   useEffect(() => {
     if (resume.complete) return;
@@ -623,6 +682,7 @@ function Verification({ go }) {
         {resume.complete && !ok && <button type="button" className="btn btn--amber btn--small" style={{ justifySelf: 'start' }} onClick={() => go('settings')}>Optimize my host profile</button>}
       </section>
 
+      {crossDeviceNotice && <p className="form-ok" role="status">{crossDeviceNotice}</p>}
       <section className="card vstep">
         <StepHead n={1} done title="Application sent">Thanks for applying to host.</StepHead>
       </section>
@@ -637,7 +697,7 @@ function Verification({ go }) {
           {idDone ? 'Checked by ZaNiheza.' : resume.idSubmitted ? 'Your ID is saved — no need to redo it. We check within 24 hours.' : 'A photo of your ID.'}
         </StepHead>
         {host.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {host.id_note || 'We couldn’t read your ID.'}</p>}
-        {!resume.idSubmitted && <IdUpload host={host} onSaved={refresh} />}
+        {!resume.idSubmitted && <IdUpload host={host} onSaved={handleSaved} />}
       </section>
 
       <section className="card vstep" id="verify-selfie">
@@ -646,12 +706,12 @@ function Verification({ go }) {
             ? `Live check passed${host.liveness_at ? ` on ${formatDate(host.liveness_at)}` : ''}. A real person was in front of the camera.`
             : 'Turn your head left and right on camera, live — about 10 seconds.'}
         </StepHead>
-        {!resume.liveDone && <LivenessStep host={host} onSaved={refresh} />}
+        {!resume.liveDone && <LivenessStep host={host} onSaved={handleSaved} />}
       </section>
 
       <section className="card vstep" id="verify-pledge">
         <StepHead n={5} done={resume.pledgeDone} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
-        {!resume.pledgeDone && <SafetyPledgeStep host={host} onSaved={refresh} />}
+        {!resume.pledgeDone && <SafetyPledgeStep host={host} onSaved={handleSaved} />}
       </section>
 
       <ul className="verify-list">

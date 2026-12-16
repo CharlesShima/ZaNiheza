@@ -72,6 +72,9 @@ export default function Onboarding() {
   const [resumeCheck, setResumeCheck] = useState(resumeIntent && !authHost ? 'checking' : 'idle');
   const [resumeEmail, setResumeEmail] = useState(user?.email || '');
   const [switching, setSwitching] = useState(false);
+  const [crossDeviceNotice, setCrossDeviceNotice] = useState('');
+  const syncInFlight = useRef(false);
+  const lastLocalVerificationSave = useRef(0);
   const host = role === 'host';
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
   // Vibe is personal for matching, up to 3 (Dec 11 decision). Picking a vibe
@@ -178,6 +181,55 @@ export default function Onboarding() {
   useEffect(() => {
     if (host && (step === 3 || step === 4) && resume.complete) finalizeHost();
   }, [host, step, resume.complete]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Cross-device sync: the same host may finish ID/selfie/pledge on web
+  // while this phone screen stays open (or the reverse). Poll while a
+  // verification step is showing and re-check on focus/visibility, then
+  // advance from server state instead of leaving a stale Agree/Start screen.
+  useEffect(() => {
+    if (!host || step !== 3 || !user?.id || !hostRecord?.id || resume.complete) return undefined;
+    const rank = { profile: 0, id: 1, selfie: 2, pledge: 3, optimize: 4 };
+    const currentNext = resume.next;
+    let cancelled = false;
+    async function syncFromServer() {
+      if (cancelled || syncInFlight.current || document.visibilityState === 'hidden') return;
+      syncInFlight.current = true;
+      try {
+        const { data } = await supabase.from('hosts').select('*').eq('user_id', user.id).maybeSingle();
+        if (cancelled || !data) { syncInFlight.current = false; return; }
+        const nextState = hostResumeState(data);
+        setHostRecord(data);
+        if (nextState.next !== currentNext) {
+          resumeAppliedFor.current = `${data.id}:${nextState.next}`;
+          setRole('host');
+          if (rank[nextState.next] > rank[currentNext] && Date.now() - lastLocalVerificationSave.current > 8000) {
+            setCrossDeviceNotice('Done on your other device — no need to do it again.');
+          }
+          setStep(nextState.complete ? 4 : 3);
+          window.scrollTo(0, 0);
+          if (nextState.complete) refresh().catch(() => {});
+        }
+      } catch { /* next poll/focus retries */ }
+      syncInFlight.current = false;
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') syncFromServer(); };
+    const timer = setInterval(syncFromServer, 4000);
+    window.addEventListener('focus', syncFromServer);
+    window.addEventListener('pageshow', syncFromServer);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', syncFromServer);
+      window.removeEventListener('pageshow', syncFromServer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [host, step, user?.id, hostRecord?.id, resume.next, resume.complete]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleVerificationSaved() {
+    lastLocalVerificationSave.current = Date.now();
+    await fetchHostRecord();
+  }
 
   function next() {
     interacted.current = true;
@@ -437,25 +489,26 @@ export default function Onboarding() {
                 </p>
               </div>
               <p className="verify-status-small" role="status">ID check within 24 hours after submission. Offerings stay drafts until verified.</p>
+              {crossDeviceNotice && <p className="form-ok" role="status">{crossDeviceNotice}</p>}
               {!hostRecord ? (
                 <p className="note">Loading your host record… <button type="button" className="btn btn--outline btn--small" onClick={fetchHostRecord}>Try again</button></p>
               ) : resume.next === 'id' ? (
                 <>
                   <h2 style={{ margin: 0 }}>Step 2 — Your ID</h2>
                   {hostRecord.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {hostRecord.id_note || 'We couldn’t read your ID.'}</p>}
-                  <IdUpload host={hostRecord} onSaved={fetchHostRecord} />
+                  <IdUpload host={hostRecord} onSaved={handleVerificationSaved} />
                 </>
               ) : resume.next === 'selfie' ? (
                 <>
                   <p className="form-ok" role="status">Your ID is saved — no need to redo it. Continue to the live selfie.</p>
                   <h2 style={{ margin: 0 }}>Step 3 — Live selfie check</h2>
-                  <LivenessStep host={hostRecord} onSaved={fetchHostRecord} />
+                  <LivenessStep host={hostRecord} onSaved={handleVerificationSaved} />
                 </>
               ) : (
                 <>
                   <p className="form-ok" role="status">ID submitted for checking. Live check passed.</p>
                   <h2 style={{ margin: 0 }}>Step 4 — Safety pledge</h2>
-                  <SafetyPledgeStep host={hostRecord} onSaved={fetchHostRecord} />
+                  <SafetyPledgeStep host={hostRecord} onSaved={handleVerificationSaved} />
                 </>
               )}
               <button type="button" className="btn btn--text" style={{ justifySelf: 'start' }} onClick={() => { interacted.current = true; setStep(2); }}>‹ Back to profile and vibe</button>
@@ -466,6 +519,7 @@ export default function Onboarding() {
             <section className="onboard-done">
               <span className="onboard-check"><Check /></span>
               <h1>You’re in!</h1>
+              {host && crossDeviceNotice && <p className="form-ok" role="status">{crossDeviceNotice}</p>}
               <p className="lead">{host
                 ? 'All submitted. While we check your ID within 24 hours, optimize your host profile: add your best photo, a video, and finalize your page. Offerings stay drafts until verified.'
                 : 'Your matched Trips and hosts are ready in your dashboard.'}</p>
