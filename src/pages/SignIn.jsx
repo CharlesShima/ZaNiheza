@@ -8,7 +8,7 @@ import { IconCheck } from '../components/Icons';
 
 const COPY = {
   traveler: { title: 'Join as a traveler', line: 'Free. Your matches are ready after 2 quick questions.' },
-  host: { title: 'Join as a host', line: 'Free to apply. Then a coffee with our team to get verified.' },
+  host: { title: 'Join as a host', line: 'Free to apply. Then a coffee chat with our team to get verified.' },
 };
 
 // /join: "What brings you here?" first (traveler, host, or organizer → organizer.zaniheza.com), then sign-up.
