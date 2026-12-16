@@ -12,7 +12,7 @@ const Media = ({p,full}) => isVideo(p.url) ? <video src={p.url} muted={!full} lo
 const MAX_PHOTOS = 20;
 
 // Someone's albums on their public page: each with a title and photos with captions. Tap a photo for the slider.
-export function AlbumsView({ albums = [], ownerId = null }) {
+export function AlbumsView({ albums = [], ownerId = null, onMediaChange = null }) {
   const { user, host, profile, refresh } = useAuth();
   const [params] = useSearchParams();
   const [open, setOpen] = useState(null); // { album, index }
@@ -48,6 +48,7 @@ export function AlbumsView({ albums = [], ownerId = null }) {
         : await saveAlbum({ owner_id: user.id, title, photos: entries, sort_order: real.length });
       const next = existing ? data.map((x) => x.id === saved.id ? saved : x) : [...data, saved];
       setLocal(next);
+      onMediaChange?.();
       await syncGallery(user.id, host?.id, next.flatMap((x) => (x.photos || []).map((y) => y.url)), profile?.featured_photo || host?.featured_photo).catch(() => {});
       setSheet(false); setUpCaption(''); setUpCity(''); setUpFiles([]); chooseTab(sheetType === 'album' ? 'album' : sheetType); setSheetType(null);
     } catch (x) { setUpMsg(`Upload failed: ${x.message}`); }
@@ -63,9 +64,10 @@ export function AlbumsView({ albums = [], ownerId = null }) {
   // Owner = signed in as the profile owner. Visitors/signed-out see share only, never the plus.
   const isOwner = !!user && (ownerId ? user.id === ownerId : list.some((a) => a.owner_id === user.id));
   const addParam = params.get('add');
+  const addNonce = params.get('t');
   useEffect(() => {
     if (isOwner && ['video', 'photo', 'album'].includes(addParam)) { setSheet(true); setSheetType(addParam); chooseTab(addParam === 'album' ? 'album' : addParam); }
-  }, [isOwner, addParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOwner, addParam, addNonce]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!list.length && !isOwner) return null;
   return (
     <section className="albums" aria-label="Photo albums">

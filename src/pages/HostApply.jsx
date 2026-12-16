@@ -30,6 +30,7 @@ import { VIBES } from '../lib/categories';
 import { slugify, formatDate, formatPrice, formatTime, fromKigali } from '../lib/format';
 import { extractIdFeatures, selfFlags } from '../lib/idFeatures';
 import { hostResumeState, HOST_RESUME_LABEL } from '../lib/hostResume';
+import { hasPreviewedHost, hostMediaState } from '../lib/hostFinish';
 
 export function HostProfileForm({ compactIntro = false, focusSection = '' }) {
   const { user, profile, host, refresh } = useAuth();
@@ -334,35 +335,50 @@ function PublicPageCard({ host }) {
 
 
 // Finish-your-profile progress lives on Today (Charles, 15 Dec 2026), not in
-// Settings. Each item deep-links to the exact Settings section to complete it;
-// the video item opens the host video upload. Once all done it disappears.
-function hostProfileChecks(host, profile, hasVideo) {
+// Settings. Settings items deep-link to the exact section. The final steps
+// take the host to their own profile: preview it, then add the first video
+// and images there. The checklist only disappears once the profile has been
+// previewed AND a gallery video and gallery image exist (profile/cover
+// photos do not count), so nobody ends up with a host profile with no videos.
+function hostProfileChecks(host, profile, { previewed, hasVideo, hasPhoto }) {
   const settings = (section) => `/host?tab=settings&section=${section}`;
+  const page = `/hosts/${host.slug || host.id}`;
   return [
     { label: 'Profile photo', done: Boolean(host.photo_url || profile?.avatar_url), to: settings('photos'), action: 'Add photo' },
     { label: 'Cover photo', done: Boolean(host.cover_url || profile?.cover_url), to: settings('photos'), action: 'Add cover' },
     { label: 'About you', done: Boolean((host.bio || '').trim() && (host.tagline || profile?.tagline || '').trim()), to: settings('about'), action: 'Write about you' },
     { label: 'Where you host', done: Boolean(host.area && host.district && (host.province || findDistrict(host.district)?.province)), to: settings('place'), action: 'Add your area' },
     { label: 'How you host: categories, vibe, languages', done: Boolean(host.formats?.length && host.interests?.length), to: settings('hosting'), action: 'Choose how you host' },
-    { label: 'A video of you hosting', done: hasVideo, to: `/hosts/${host.slug || host.id}?add=video`, action: 'Add a video' },
+    { label: 'Preview your host profile', done: previewed, to: `${page}?preview=checklist`, action: 'Preview your host profile' },
+    { label: 'Add your first video', done: hasVideo, to: `${page}?add=video&from=checklist`, action: 'Add your first video', media: true },
+    { label: 'Add your first photos', done: hasPhoto, to: `${page}?add=photo&from=checklist`, action: 'Add your first photos', media: true },
   ];
 }
 
 function FinishProfileChecklist() {
   const { host, profile, user } = useAuth();
   const albums = useAsync(() => getAlbums(user.id).catch(() => []), [user.id]);
-  const media = (albums.data || []).flatMap((a) => a.photos || []);
-  const hasVideo = media.some((x) => /\.(mp4|webm|mov)(\?|$)/i.test(x.url || ''));
-  const checks = hostProfileChecks(host, profile, hasVideo);
+  // Preview is marked on the host page; re-read it when returning to Today.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setTick((t) => t + 1);
+    window.addEventListener('focus', bump);
+    document.addEventListener('visibilitychange', bump);
+    return () => { window.removeEventListener('focus', bump); document.removeEventListener('visibilitychange', bump); };
+  }, []);
+  const checks = hostProfileChecks(host, profile, {
+    previewed: hasPreviewedHost(host.id),
+    ...hostMediaState(host, albums.data || []),
+  });
   const next = checks.find((c) => !c.done);
-  // Complete (or only the video check still loading): no checklist, normal Today.
-  if (!next || (albums.loading && checks.filter((c) => !c.done).length === 1 && !hasVideo)) return null;
+  // Complete (or only the media check still loading): no checklist, normal Today.
+  if (!next || (albums.loading && checks.every((c) => c.done || c.media))) return null;
   const doneCount = checks.filter((c) => c.done).length;
   return (
     <section className="card stack optimize-host" aria-label="Finish your host profile">
       <div>
         <h2 style={{ fontSize: '1.4rem', margin: 0 }}>Finish your host profile</h2>
-        <p className="muted" style={{ margin: '.3rem 0 0' }}>{doneCount} of {checks.length} done. {host.status !== 'approved' ? 'While we check your ID within 24 hours, do the next one only. Tap an item and it opens exactly where you finish it.' : 'Tap an item and it opens exactly where you finish it.'}</p>
+        <p className="muted" style={{ margin: '.3rem 0 0' }}>{doneCount} of {checks.length} done. {host.status !== 'approved' ? 'While we check your ID within 24 hours, do the next one only. ' : ''}Tap an item and it opens exactly where you finish it. Last, preview your host profile and add your first video and photos there.</p>
       </div>
       <ol className="optimize-checklist">
         {checks.map((c) => (
