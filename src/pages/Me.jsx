@@ -136,7 +136,7 @@ function ReviewForm({ booking, onDone }) {
     setBusy(true); setErr('');
     const { error } = await supabase.from('reviews').insert({
       trip_id: booking.trip.id, user_id: user.id, rating, body, photos,
-      reviewer_name: (profile?.full_name || '').split(' ')[0] || 'Traveler',
+      reviewer_name: (profile?.full_name || '').split(' ')[0] || 'Member',
     });
     setBusy(false);
     if (error) setErr(`Not saved: ${error.message}`); else onDone();
@@ -410,7 +410,7 @@ export default function Me() {
   if (host && hostIntent && hostResumeState(host).complete && profile?.profile_done) {
     return <Navigate to="/host" replace />;
   }
-  if (!profile?.profile_done || (host && hostIntent)) return <Onboarding />;
+  if (!profile?.profile_done || hostIntent) return <Onboarding />;
 
   const current = tab || (profile?.profile_done ? 'overview' : 'profile');
   const upcoming = (trips.data || []).filter((t) => t.status === 'approved' && (!t.starts_at || new Date(t.starts_at) > new Date()));
@@ -437,13 +437,20 @@ export default function Me() {
   ];
   return (
     <>
-      <Seo title="Traveler dashboard" noindex />
-      <DashLayout role="traveler" subtitle={where ? `Traveling from ${where}` : 'Your matches, bookings and profile.'} items={items} current={current} onSelect={setTab}
+      <Seo title="Member dashboard" noindex />
+      <DashLayout role="member" subtitle={where ? `Member · ${where}` : 'Your matches, bookings and profile.'} items={items} current={current} onSelect={setTab}
         menuKey="overview" menuOnPhonesOnly backTo={(k) => (k === 'overview' ? null : 'overview')}
         switchTo={host ? { to: '/host', label: 'Switch to hosting' } : null}>
         {current === 'overview' && (
           <div className="stack" style={{ gap: '1rem' }}>
             <ProfileCard go={go} />
+            {!host && (
+              <section className="card stack" aria-label="Become a ZaNiheza Host">
+                <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Become a ZaNiheza Host</h2>
+                <p className="muted" style={{ margin: 0 }}>Turn your talent and local knowledge into income. Same account, hosting added when you are ready.</p>
+                <Link className="btn btn--amber" style={{ justifySelf: 'start' }} to="/me?as=host">Start hosting</Link>
+              </section>
+            )}
             <DashSection icon={<IconPlane />} title="My trips" open={isOpen('trips')} onToggle={() => toggleSec('trips')}>
               <UpcomingTrip bookings={bookings.data} go={go} />
               <GoingTo />
@@ -463,7 +470,7 @@ export default function Me() {
             <DashSection icon={<IconUsers />} title="People" open={isOpen('people')} onToggle={() => toggleSec('people')}>
               <DashRow title="Followers" sub="People who follow you" badge={followCounts.data?.followers || null} onClick={() => go('followers')} />
               <DashRow title="Following" sub="People you follow" badge={followCounts.data?.following || null} onClick={() => go('following')} />
-              <DashRow title="See the people" sub="Browse hosts and travelers" to="/people" />
+              <DashRow title="See the people" sub="Browse hosts and members" to="/people" />
             </DashSection>
             <DashSection icon={<IconFeed />} title="Messages & notifications" badge={unreadTotal || null} open={isOpen('messages')} onToggle={() => toggleSec('messages')}>
               {(conversations.data || []).length > 0 && <DashRow title="Messages" sub="Booking, Wave and group chats" badge={unreadMsgs.data || null} to="/messages" />}
@@ -509,7 +516,7 @@ export default function Me() {
         {current === 'following' && (
           <div className="stack" style={{ maxWidth: 640 }}>
             <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Following</h2>
-            <FollowingList userId={user.id} empty="You are not following anyone yet. Follow hosts and travelers you want to go with." />
+            <FollowingList userId={user.id} empty="You are not following anyone yet. Follow hosts and members you want to go with." />
           </div>
         )}
         {current === 'profile' && (

@@ -185,11 +185,11 @@ export default function Travelers() {
     <div>
       <div className="admin-head">
         <div>
-          <h1>Travelers <span className="count-pill">{rows ? list.length : '…'}</span></h1>
-          <p className="muted" style={{ margin: '.3rem 0 0', maxWidth: '70ch' }}>Everyone who joined (hosts too: a host account is a traveler account plus a host record; that’s not a duplicate). ⚠ marks the same name under more than one email.</p>
+          <h1>Members <span className="count-pill">{rows ? list.length : '…'}</span></h1>
+          <p className="muted" style={{ margin: '.3rem 0 0', maxWidth: '70ch' }}>Everyone who joined (hosts too: a host account is a member account plus a host record; that’s not a duplicate). ⚠ marks the same name under more than one email.</p>
         </div>
         <div className="admin-head__actions">
-          <input className="search" type="search" placeholder="Search name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search travelers" />
+          <input className="search" type="search" placeholder="Search name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search members" />
           <select value={show} onChange={(e) => setShow(e.target.value)} aria-label="Show">
             <option value="active">Active</option>
             <option value="archived">Archived</option>

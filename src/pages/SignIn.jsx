@@ -1,60 +1,56 @@
-import { useState } from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import AuthPanel from '../components/AuthPanel';
-import JoinChooser from '../components/JoinChooser';
+import Logo from '../components/Logo';
 import { useAuth } from '../lib/auth';
-import { IconCheck } from '../components/Icons';
 
-const COPY = {
-  traveler: { title: 'Join as a traveler', line: 'Free. Your matches are ready after 2 quick questions.' },
-  host: { title: 'Join as a host', line: 'Free to apply. Then a coffee chat with our team to get verified.' },
-};
-
-// /join: "What brings you here?" first (traveler, host, or organizer → organizer.zaniheza.com), then sign-up.
-// /login: straight to the sign-in buttons for people coming back.
+// One account, straight in. General Join free never asks "What brings you
+// here?" — everyone joins as a ZaNiheza Member and discovers the community.
+// Host intent only comes from a Become a host CTA (?as=host), which goes
+// straight to host onboarding after auth. Organizers use their own portal.
 export default function SignIn() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const { pathname } = useLocation();
   const { user, loading } = useAuth();
-  const as = ['traveler', 'host'].includes(params.get('as')) ? params.get('as') : null;
-  const [choosing, setChoosing] = useState(pathname === '/join' && !as && !params.get('next'));
-  const next = params.get('next') || (as ? `/me?as=${as}` : '/me');
+  const hostIntent = params.get('as') === 'host';
+  const next = params.get('next') || (hostIntent ? '/me?as=host' : '/me');
   if (!loading && user) return <Navigate to={next} replace />;
-  const pick = (role) => { setParams((p) => { p.set('as', role); return p; }, { replace: true }); setChoosing(false); };
-  const copy = COPY[as];
+  const joining = pathname === '/join';
   return (
     <>
-      <Seo title={pathname === '/join' ? 'Join free' : 'Sign in'} description="Join ZaNiheza free with Google or email — travel with people, not crowds." />
+      <Seo title={joining ? 'Join free' : 'Sign in'} description="Join ZaNiheza free. Meet people. Link up at events. Go together." />
       <div className="signin">
         <section className="signin-art">
           <picture>
             <source media="(max-width: 760px)" srcSet="/media/hero-kigali-mobile.webp" />
-            <img src="/media/hero-kigali.webp" alt="Young Rwandans walking and laughing together in Kigali" />
+            <img src="/media/hero-kigali.webp" alt="Young people walking and laughing together" />
           </picture>
           <div className="signin-art__text">
             <h1>Travel with people, <em>not crowds.</em></h1>
-            <p className="signin-kicker">{pathname === '/login' ? 'Welcome back' : 'When you join'}</p>
-            <ul className="signin-benefits">
-              <li><IconCheck /><span><b>Meet locals who share your interests</b>AI matches you with verified youth hosts.</span></li>
-              <li><IconCheck /><span><b>Go together</b>Small-group Trips and events, or book a host by the hour.</span></li>
-              <li><IconCheck /><span><b>Find your people before you land</b>See who’s traveling on your dates and follow them.</span></li>
-            </ul>
+            <p className="signin-kicker">Meet people. Link up at events. Go together.</p>
           </div>
         </section>
         <section className="signin-panel">
           <div className="signin-box">
-            <p className="signin-kicker signin-kicker--ink">Muraho!</p>
-            <h2>{copy ? copy.title : pathname === '/join' ? 'Join free' : 'Sign in'}</h2>
+            <Logo />
+            <h2>{hostIntent ? 'Become a ZaNiheza Host' : joining ? 'Welcome to ZaNiheza' : 'Welcome back'}</h2>
             <p className="muted">
-              {copy ? copy.line : pathname === '/login' ? 'Been here before? This signs you in.' : 'Been here before? This signs you in. New? It creates your account.'}{' '}
-              {(copy || pathname === '/join') && <button type="button" className="link-btn" onClick={() => setChoosing(true)}>{copy ? 'Change' : 'New here? Choose how you’ll join'}</button>}
+              {hostIntent
+                ? 'Free to apply. Then a coffee chat with our team to get verified. Same account, hosting added.'
+                : 'Meet people. Link up at events. Go together.'}
             </p>
             <AuthPanel key={next} next={next} big />
+            <p className="small center" style={{ marginTop: '1rem' }}>
+              {joining
+                ? <>Already a member? <Link to={`/login${params.get('next') ? `?next=${encodeURIComponent(params.get('next'))}` : ''}`}>Sign in</Link></>
+                : <>New here? <Link to="/join">Join free</Link></>}
+            </p>
+            <p className="small muted center" style={{ marginTop: '.5rem' }}>
+              Free to join. By continuing, you agree to our Terms of Service and Privacy Policy.
+            </p>
           </div>
         </section>
       </div>
-      {choosing && <JoinChooser onPick={pick} onClose={() => setChoosing(false)} />}
     </>
   );
 }

@@ -27,7 +27,7 @@ function VibeChips({ cats, max = 3 }) {
 }
 
 function RolePill({ p }) {
-  return <span className={`role-pill role-pill--${p.role}`}>{p.role === 'host' ? (p.alsoTravels ? 'Host & Traveler' : 'Host') : 'Traveler'}</span>;
+  return <span className={`role-pill role-pill--${p.role}`}>{p.role === 'host' ? 'Host' : 'Member'}</span>;
 }
 
 export default function PeopleGrid({ people }) {

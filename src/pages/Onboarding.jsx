@@ -13,7 +13,7 @@ import { supabase } from '../lib/supabase';
 import { joinGroups, requestAiMatches } from '../lib/api';
 import { friendlyError, normalizePhone, phoneLooksRight } from '../lib/phone';
 import { groupsOf } from '../lib/categories';
-import { JOIN_AS_KEY } from '../components/JoinChooser';
+const JOIN_AS_KEY = 'zn-join-as';
 import { hostResumeState, HOST_RESUME_LABEL } from '../lib/hostResume';
 import { HOST_CATEGORIES, TRAVEL_STYLES } from '../lib/content';
 import { PROVINCES, findDistrict, isLaunchDistrict } from '../lib/rwanda';
@@ -29,7 +29,7 @@ const VIBE_TILES = [
   ['Photography & content', 'Creators', PictoVibeCreators, '#6C4FD8', '#fff'],
   ['Nightlife', 'Nightlife', PictoVibeNightlife, '#D6336C', '#fff'],
 ];
-const STEPS = ['Choose', 'About you', 'Your vibe', 'You’re in'];
+const STEPS = ['About you', 'Your vibe', 'You’re in'];
 const HOST_STEPS = ['Profile', 'Your ID', 'Live selfie check', 'Safety pledge', 'You’re in'];
 const Lock = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>;
 const Shield = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>;
@@ -41,19 +41,16 @@ export default function Onboarding() {
   const { user, profile, host: authHost, refresh, signOut } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  // Chosen before sign-up ("What brings you here?"), so new members skip straight to the questions
-  const chosen = (() => {
-    const p = params.get('as');
-    if (p === 'host' || p === 'traveler') return p;
-    try { const s = localStorage.getItem(JOIN_AS_KEY); return s === 'host' || s === 'traveler' ? s : null; } catch { return null; }
-  })();
+  // No role screen: everyone joins as a Member. Host intent only from a
+  // Become a host CTA (?as=host) or an existing host record.
+  const chosen = params.get('as') === 'host' ? 'host' : null;
   // Server-state resume: an existing host record wins over this device's
   // localStorage, so web -> QR -> phone lands on the exact missing step.
   const initialResume = hostResumeState(authHost);
   const resumeStep = (r) => (r.next === 'profile' ? 1 : r.next === 'optimize' ? 4 : 3);
-  const hostIntent = chosen === 'host' || params.get('resume') || (authHost && params.get('as') !== 'traveler');
-  const [step, setStep] = useState(authHost && hostIntent ? resumeStep(initialResume) : chosen ? 1 : 0);
-  const [role, setRole] = useState(authHost && hostIntent ? 'host' : chosen);
+  const hostIntent = chosen === 'host' || params.get('resume') || Boolean(authHost);
+  const [step, setStep] = useState(authHost && hostIntent ? resumeStep(initialResume) : 1);
+  const [role, setRole] = useState(hostIntent ? 'host' : 'member');
   const [v, setV] = useState({
     full_name: authHost?.name || profile?.full_name || '', avatar_url: authHost?.photo_url || profile?.avatar_url || '', avatar_illustration: profile?.avatar_illustration || '', photo_hash: authHost?.photo_hash || null, phone: profile?.phone || '', home_city: authHost?.home_city || '', country: authHost?.home_country || '',
     province: authHost?.province || '', district: authHost?.district || '', area: authHost?.area || '', languages: authHost?.languages?.length ? authHost.languages : profile?.languages?.length ? profile.languages : ['English'],
@@ -236,7 +233,6 @@ export default function Onboarding() {
   function next() {
     interacted.current = true;
     setErr('');
-    if (step === 0 && !role) return;
     if (step === 1) {
       const fe = {}; const phone = normalizePhone(v.phone);
       if (!v.full_name.trim()) fe.full_name = 'Add your name.';
@@ -317,14 +313,14 @@ export default function Onboarding() {
 
   const resumeGate = resumeIntent && !hostRecord && resumeCheck !== 'found' && resumeCheck !== 'new';
   const displaySteps = host ? HOST_STEPS : STEPS;
-  const displayStep = host ? (step <= 2 ? 0 : step === 3 ? Math.min(verifySub + 1, 3) : 4) : step;
+  const displayStep = host ? (step <= 2 ? 0 : step === 3 ? Math.min(verifySub + 1, 3) : 4) : Math.max(0, step - 1);
   return (
     <>
       <Seo title="Welcome" noindex />
       <div className="container onboard">
         <nav className="onboard-locked" aria-label="Dashboard, unlocks after setup">
           {['Overview', 'Matches', 'Bookings', 'Profile'].map((x) => <span key={x}><Lock />{x}</span>)}
-          <small>{host ? 'Profile, ID, live selfie, pledge' : 'Unlocks after 3 quick steps'}</small>
+          <small>{host ? 'Profile, ID, live selfie, pledge' : 'Unlocks after 2 quick steps'}</small>
         </nav>
         <main className="onboard-main">
           <ol className="onboard-steps" aria-label="Setup steps" style={{ gridTemplateColumns: `repeat(${displaySteps.length}, minmax(0, 1fr))` }}>
@@ -361,42 +357,6 @@ export default function Onboarding() {
                 </>
               )}
             </section>
-          )}
-
-          {!resumeGate && step === 0 && (
-            <div className="role-pop">
-              <div className="role-pop__box" role="dialog" aria-modal="true" aria-labelledby="role-title">
-                <p className="role-pop__kicker">Welcome to ZaNiheza</p>
-                <h1 id="role-title">Muraho{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}! What brings you here?</h1>
-                <p className="muted" style={{ margin: 0 }}>Pick one to start. Two quick questions next, then you’ll see your first matches.</p>
-                <div className="role-pop__cards">
-                  <button type="button" aria-pressed={role === 'traveler'} onClick={() => setRole('traveler')}>
-                    <span className="role-pop__head"><strong>I’m traveling</strong><span className="role-pop__tag">Free</span></span>
-                    <span className="muted">Meet locals, go together, wherever you’re headed.</span>
-                    <span className="role-pop__list">
-                      <span><b>Meet locals who share your interests</b>, matched by AI</span>
-                      <span><b>Go together:</b> small-group Trips and events, or book a host by the hour</span>
-                      <span><b>Find travel buddies</b> going on your dates</span>
-                      <span><b>Free to join.</b> You only pay when you book</span>
-                    </span>
-                  </button>
-                  <button type="button" aria-pressed={host} onClick={() => setRole('host')}>
-                    <span className="role-pop__head"><strong>I want to host</strong><span className="role-pop__tag role-pop__tag--earn">Earn</span></span>
-                    <span className="muted">Show travelers the town you love, and get paid.</span>
-                    <span className="role-pop__list role-pop__list--amber">
-                      <span><b>Earn from your town:</b> Trips, events, or by the hour</span>
-                      <span><b>Your own page</b>, followers and reviews</span>
-                      <span><b>Verified and supported</b> by ZaNiheza</span>
-                      <span><b>You set your plans</b>; we bring the travelers</span>
-                    </span>
-                  </button>
-                </div>
-                <div className="role-pop__foot">
-                  <span className="small muted">Many hosts travel too. You can add the other anytime.</span>
-                  <button type="button" className="btn btn--amber" disabled={!role} onClick={next}>Continue</button>
-                </div>
-              </div>
-            </div>
           )}
 
           {!resumeGate && step === 1 && (

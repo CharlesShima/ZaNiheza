@@ -40,7 +40,7 @@ export default function DashLayout({ role, kicker, subtitle, items, current, onS
           </div>
           <div className="dash-actions">
             <nav className="dash-switch" aria-label="Choose dashboard">
-              <Link to="/me" className={role === 'traveler' ? 'is-on' : ''} aria-current={role === 'traveler' ? 'page' : undefined}>Traveling</Link>
+              <Link to="/me" className={role === 'member' ? 'is-on' : ''} aria-current={role === 'member' ? 'page' : undefined}>Member</Link>
               <Link to={host ? '/host' : '/hosts'} className={role === 'host' ? 'is-on' : ''} aria-current={role === 'host' ? 'page' : undefined}>{host ? 'Hosting' : 'Become a host'}</Link>
             </nav>
             <button type="button" className="dash-logout" onClick={signOut}>Log out</button>
@@ -49,7 +49,7 @@ export default function DashLayout({ role, kicker, subtitle, items, current, onS
       </section>
 
       <div className="container dash-body">
-        <nav className="dash-side" aria-label={role === 'host' ? 'Host menu' : 'Traveler menu'}>
+        <nav className="dash-side" aria-label={role === 'host' ? 'Host menu' : 'Member menu'}>
           {items.map((i) => (
             <button key={i.key} type="button" className={[current === i.key ? 'is-on' : '', i.accent ? 'dash-side__accent' : ''].join(' ').trim()} aria-current={current === i.key ? 'page' : undefined} onClick={() => select(i.key)}>
               {i.accent ? null : i.icon}<span>{i.label}</span>

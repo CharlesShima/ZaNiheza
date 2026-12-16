@@ -58,7 +58,7 @@ function Layout() {
           {link('/admin', 'Overview')}
           {link('/admin/analytics', 'Analytics')}
           <span className="side-group">People</span>
-          {link('/admin/travelers', 'Travelers')}
+          {link('/admin/travelers', 'Members')}
           {link('/admin/hosts', 'Hosts')}
           {link('/admin/id-checks', 'ID checks')}
           {link('/admin/organizers', 'Organizers')}

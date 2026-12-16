@@ -31,15 +31,18 @@ export function AlbumsView({ albums = [], ownerId = null, onMediaChange = null }
   const [tab, setTab] = useState(() => smartTab(albums));
   const tabTouched = useRef(false);
   const chooseTab = (t) => { tabTouched.current = true; setTab(t); };
-  const [upCaption, setUpCaption] = useState(''); const [upCity, setUpCity] = useState('');
+  const [upCaption, setUpCaption] = useState(''); const [upCity, setUpCity] = useState(''); const [upActivity, setUpActivity] = useState('');
   const [upFiles, setUpFiles] = useState([]); const [upBusy, setUpBusy] = useState(false); const [upMsg, setUpMsg] = useState('');
   async function saveUpload() {
+    if (!upActivity) { setUpMsg('Pick the activity this shows — ZaNiheza videos showcase activities, travel and social moments.'); return; }
+    if (!upCaption.trim()) { setUpMsg('Add a caption: what are you doing, where, with who?'); return; }
+    if (!upCity.trim()) { setUpMsg('Add the city or place.'); return; }
     if (!upFiles.length) { setUpMsg('Choose a file first.'); return; }
     setUpBusy(true); setUpMsg('');
     try {
       const urls = [];
       for (const f of upFiles) urls.push(await uploadImage(f, `members/${user.id}`));
-      const entries = urls.map((url) => ({ url, caption: upCaption.trim(), city: upCity.trim() }));
+      const entries = urls.map((url) => ({ url, caption: upCaption.trim(), city: upCity.trim(), activity: upActivity }));
       const real = data.filter((a) => a.id !== 'charles-videos');
       const title = sheetType === 'album' ? (upCaption.trim() || 'New album') : sheetType === 'video' ? 'My videos' : 'My photos';
       const existing = sheetType === 'album' ? null : real.find((a) => a.title === title);
@@ -50,7 +53,7 @@ export function AlbumsView({ albums = [], ownerId = null, onMediaChange = null }
       setLocal(next);
       onMediaChange?.();
       await syncGallery(user.id, host?.id, next.flatMap((x) => (x.photos || []).map((y) => y.url)), profile?.featured_photo || host?.featured_photo).catch(() => {});
-      setSheet(false); setUpCaption(''); setUpCity(''); setUpFiles([]); chooseTab(sheetType === 'album' ? 'album' : sheetType); setSheetType(null);
+      setSheet(false); setUpCaption(''); setUpCity(''); setUpActivity(''); setUpFiles([]); chooseTab(sheetType === 'album' ? 'album' : sheetType); setSheetType(null);
     } catch (x) { setUpMsg(`Upload failed: ${x.message}`); }
     setUpBusy(false);
   }
@@ -84,14 +87,21 @@ export function AlbumsView({ albums = [], ownerId = null, onMediaChange = null }
           <button type="button" onClick={() => setSheetType('photo')}><PictoPhoto /><span>Photo</span></button>
           <button type="button" onClick={() => setSheetType('album')}><PictoAlbum /><span>Album</span></button>
         </div> : <div className="plus-sheet__form">
-          <label>{sheetType === 'album' ? 'Album name / description' : 'Description'}<input value={upCaption} onChange={(e) => setUpCaption(e.target.value)} maxLength={120} placeholder="Where are you? What are you doing?" /></label>
-          <label>City<input value={upCity} onChange={(e) => setUpCity(e.target.value)} maxLength={60} placeholder="e.g. Kigali, Lagos, Vancouver" /></label>
+          <p className="small muted" style={{ margin: 0 }}>Show the activity, the place, the people. ZaNiheza is for travel and social moments, not anything-goes posting. Posts that break the community rules can be reported and removed.</p>
+          <label>Activity / vibe (required)
+            <select value={upActivity} onChange={(e) => setUpActivity(e.target.value)} required>
+              <option value="">What does this show?</option>
+              {['Nightlife','Food','Culture','Coffee','Hiking','Posh','Creators','Trip / travel moment','Event / meetup'].map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+          <label>{sheetType === 'album' ? 'Album name / description' : 'Caption'} (required)<input value={upCaption} onChange={(e) => setUpCaption(e.target.value)} maxLength={120} placeholder="What are you doing, where, with who?" required /></label>
+          <label>City / place (required)<input value={upCity} onChange={(e) => setUpCity(e.target.value)} maxLength={60} placeholder="e.g. Kigali, Lagos, Vancouver" required /></label>
           <label className="btn btn--outline btn--small" style={{ cursor: 'pointer', textAlign: 'center' }}>{upFiles.length ? `${upFiles.length} file${upFiles.length > 1 ? 's' : ''} chosen` : `Choose ${sheetType === 'video' ? 'video' : 'photos'}`}
             <input type="file" hidden multiple={sheetType !== 'video'} accept={sheetType === 'video' ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp,video/mp4,video/webm'} onChange={(e) => setUpFiles([...(e.target.files || [])])} /></label>
           {upMsg && <p className="form-error" role="alert" style={{ margin: 0 }}>{upMsg}</p>}
           <div style={{ display: 'flex', gap: '.6rem' }}>
             <button type="button" className="btn btn--outline btn--small" onClick={() => setSheetType(null)}>Back</button>
-            <p className="small muted">Music coming soon. Your video sound stays yours for now.</p><button type="button" className="btn btn--amber btn--small" disabled={upBusy || !upFiles.length} onClick={saveUpload}>{upBusy ? 'Saving…' : 'Add to my profile'}</button>
+            <p className="small muted">Music coming soon. Your video sound stays yours for now.</p><button type="button" className="btn btn--amber btn--small" disabled={upBusy || !upFiles.length || !upActivity || !upCaption.trim() || !upCity.trim()} onClick={saveUpload}>{upBusy ? 'Saving…' : 'Add to my profile'}</button>
           </div>
         </div>}
       </div>}

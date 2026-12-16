@@ -30,7 +30,7 @@ export default function Team() {
 
   return (
     <div>
-      <div className="admin-head"><div><h1>Team <span className="count-pill">{rows.length}</span></h1><p className="muted" style={{ margin: '.3rem 0 0' }}>ZaNiheza staff only. Travelers and hosts are in their own tabs.</p></div></div>
+      <div className="admin-head"><div><h1>Team <span className="count-pill">{rows.length}</span></h1><p className="muted" style={{ margin: '.3rem 0 0' }}>ZaNiheza staff only. Members and hosts are in their own tabs.</p></div></div>
       <form className="card" onSubmit={addMember} style={{ display: 'flex', gap: '.75rem', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
         <label style={{ flex: '1 1 260px' }}>Add a team member by email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
         <button className="btn btn--navy">Make advisor</button>

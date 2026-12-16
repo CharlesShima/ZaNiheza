@@ -46,14 +46,14 @@ export default function TravelerProfile() {
 
   return (
     <>
-      <Seo title={`${m.first_name} on ZaNiheza`} description={`${m.first_name} is a ZaNiheza traveler${from ? ` from ${from}` : ''}.`} image={m.avatar_url} />
+      <Seo title={`${m.first_name} on ZaNiheza`} description={`${m.first_name} is a ZaNiheza member${from ? ` from ${from}` : ''}.`} image={m.avatar_url} />
       <ProfileHero
         userId={m.id}
         cover={m.cover_url || m.featured_photo || albums.data?.[0]?.photos?.[0]?.url}
         photo={m.avatar_url}
         illustration={m.avatar_illustration || null}
         name={m.first_name}
-        badge={<span className="ev-badge">Traveler</span>}
+        badge={<span className="ev-badge">Member</span>}
         place={[from, dates && `In Rwanda ${dates}`].filter(Boolean).join(' · ')}
         tagline={m.tagline}
         stats={[
