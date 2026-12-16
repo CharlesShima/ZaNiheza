@@ -37,7 +37,7 @@ const Check = () => <svg width="56" height="56" viewBox="0 0 24 24" fill="none" 
 
 // First thing new members see in their dashboard: 3 quick steps, then everything unlocks
 export default function Onboarding() {
-  const { user, profile, host: authHost, refresh } = useAuth();
+  const { user, profile, host: authHost, refresh, signOut } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   // Chosen before sign-up ("What brings you here?"), so new members skip straight to the questions
@@ -66,6 +66,12 @@ export default function Onboarding() {
   const resumeAppliedFor = useRef(authHost && hostIntent ? `${authHost.id}:${initialResume.next}` : null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // QR resume must never silently show a blank Step 1: if this signed-in
+  // account has no host record, say so with the email and offer switch.
+  const resumeIntent = Boolean(params.get('resume'));
+  const [resumeCheck, setResumeCheck] = useState(resumeIntent && !authHost ? 'checking' : 'idle');
+  const [resumeEmail, setResumeEmail] = useState(user?.email || '');
+  const [switching, setSwitching] = useState(false);
   const host = role === 'host';
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
   // Vibe is personal for matching, up to 3 (Dec 11 decision). Picking a vibe
@@ -112,18 +118,49 @@ export default function Onboarding() {
 
   // Fresh server check on mount: auth cache on this device may predate the
   // host record created on web. Never trust localStorage for the step.
+  // On QR resume, ignore any cached "no host", refresh the session and
+  // retry once before declaring this account has no host application.
+  async function checkResumeHost() {
+    if (!user?.id || !hostIntent) return null;
+    if (resumeIntent) setResumeCheck('checking');
+    try { sessionStorage.removeItem('zn_me'); } catch { /* private mode */ }
+    const fetchFor = async (uid) => supabase.from('hosts').select('*').eq('user_id', uid).maybeSingle();
+    let { data, error } = await fetchFor(user.id);
+    if (!data) {
+      // Session may be stale or for the wrong account: refresh, re-read the
+      // server user, and retry the host fetch once with that identity.
+      await supabase.auth.refreshSession().catch(() => {});
+      const { data: fresh } = await supabase.auth.getUser().catch(() => ({ data: null }));
+      const freshUser = fresh?.user || user;
+      setResumeEmail(freshUser.email || user.email || '');
+      ({ data, error } = await fetchFor(freshUser.id));
+    } else {
+      setResumeEmail(user.email || '');
+    }
+    if (data) {
+      setResumeCheck('found');
+      if (resumeAppliedFor.current !== `${data.id}:${hostResumeState(data).next}`) applyServerResume(data);
+      else setHostRecord(data);
+      return data;
+    }
+    if (resumeIntent) setResumeCheck(error ? 'error' : 'missing');
+    return null;
+  }
   useEffect(() => {
     if (!user?.id || !hostIntent) return;
-    let cancelled = false;
-    supabase.from('hosts').select('*').eq('user_id', user.id).maybeSingle().then(({ data }) => {
-      if (!cancelled && data && resumeAppliedFor.current !== `${data.id}:${hostResumeState(data).next}`) applyServerResume(data);
-      else if (!cancelled && data) setHostRecord(data);
-    });
-    return () => { cancelled = true; };
+    checkResumeHost();
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function switchAccount() {
+    setSwitching(true);
+    try { sessionStorage.removeItem('zn_me'); } catch { /* private mode */ }
+    await signOut().catch(() => {});
+    navigate(`/login?next=${encodeURIComponent('/me?as=host&resume=verification')}`, { replace: true });
+  }
 
   // If the auth refresh delivers the host record after mount, resume then.
   useEffect(() => {
+    if (authHost && hostIntent) setResumeCheck('found');
     if (authHost && hostIntent && resumeAppliedFor.current !== `${authHost.id}:${hostResumeState(authHost).next}`) applyServerResume(authHost);
   }, [authHost?.id, authHost?.id_status, authHost?.liveness_at, authHost?.safety_pledge_at]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -220,6 +257,7 @@ export default function Onboarding() {
     window.scrollTo(0, 0);
   }
 
+  const resumeGate = resumeIntent && !hostRecord && resumeCheck !== 'found' && resumeCheck !== 'new';
   const displaySteps = host ? HOST_STEPS : STEPS;
   const displayStep = host ? (step <= 2 ? 0 : step === 3 ? Math.min(verifySub + 1, 3) : 4) : step;
   return (
@@ -238,8 +276,36 @@ export default function Onboarding() {
             <i style={{ width: `${((displayStep + 1) / displaySteps.length) * 100}%` }} />
           </div>
           <p className="small muted" style={{ margin: '.4rem 0 0' }}>Step {displayStep + 1} of {displaySteps.length} — {displaySteps[displayStep]}</p>
+          {(hostIntent || host) && (resumeEmail || user?.email) && (
+            <p className="small" role="status" style={{ margin: '.35rem 0 0' }}>Signed in as <strong>{resumeEmail || user.email}</strong></p>
+          )}
 
-          {step === 0 && (
+          {resumeGate && (
+            <section className="card stack" style={{ maxWidth: 720 }} role="alert">
+              {resumeCheck === 'checking' ? (
+                <>
+                  <h1 style={{ fontSize: '1.6rem', margin: 0 }}>Finding your host application…</h1>
+                  <p className="muted" style={{ margin: 0 }}>Checking the saved application for <strong>{resumeEmail || user?.email}</strong>. One moment — do not redo your profile or ID.</p>
+                </>
+              ) : (
+                <>
+                  <h1 style={{ fontSize: '1.6rem', margin: 0 }}>No host application found for {resumeEmail || user?.email}</h1>
+                  <p className="muted" style={{ margin: 0 }}>
+                    {resumeCheck === 'error'
+                      ? 'We could not check your saved application just now. Try again, or switch to the same account you used on web.'
+                      : 'This phone is signed in with a different account than the one used on web. Sign in with the same account used on web to continue your selfie check — your profile and ID are saved there.'}
+                  </p>
+                  <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap' }}>
+                    <button type="button" className="btn btn--amber" disabled={switching} onClick={switchAccount}>{switching ? 'Switching…' : 'Switch account'}</button>
+                    <button type="button" className="btn btn--outline" onClick={checkResumeHost}>Try again</button>
+                    <button type="button" className="btn btn--text" onClick={() => { setResumeCheck('new'); setRole('host'); setStep(1); }}>Start a new host application with this account</button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {!resumeGate && step === 0 && (
             <div className="role-pop">
               <div className="role-pop__box" role="dialog" aria-modal="true" aria-labelledby="role-title">
                 <p className="role-pop__kicker">Welcome to ZaNiheza</p>
@@ -275,7 +341,7 @@ export default function Onboarding() {
             </div>
           )}
 
-          {step === 1 && (
+          {!resumeGate && step === 1 && (
             <section className="card stack" style={{ maxWidth: 720 }}>
               <h1 style={{ fontSize: '2rem', margin: 0 }}>About you</h1>
               <PhotoField label="Your photo — recommended" value={v.avatar_url} onChange={(url, m) => setV((x) => ({ ...x, avatar_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
@@ -326,7 +392,7 @@ export default function Onboarding() {
             </section>
           )}
 
-          {step === 2 && (
+          {!resumeGate && step === 2 && (
             <section className="card stack" style={{ maxWidth: 720 }}>
               <div>
                 <h1 style={{ fontSize: '2rem', margin: 0 }}>Your vibe</h1>
@@ -359,7 +425,7 @@ export default function Onboarding() {
             </section>
           )}
 
-          {host && step === 3 && (
+          {!resumeGate && host && step === 3 && (
             <section className="card stack" style={{ maxWidth: 760 }}>
               <div>
                 <h1 style={{ fontSize: '2rem', margin: 0 }}>{resume.next === 'selfie' ? 'Continue where you left off' : 'Now let’s verify your ID'}</h1>
@@ -396,7 +462,7 @@ export default function Onboarding() {
             </section>
           )}
 
-          {((!host && step === 3) || (host && step === 4)) && (
+          {!resumeGate && ((!host && step === 3) || (host && step === 4)) && (
             <section className="onboard-done">
               <span className="onboard-check"><Check /></span>
               <h1>You’re in!</h1>
@@ -436,7 +502,7 @@ export default function Onboarding() {
             </div>
           )}
           {err && <p className="form-error" role="alert">{err}</p>}
-          {step > 0 && step < 3 && (
+          {!resumeGate && step > 0 && step < 3 && (
             <div className="onboard-actions">
               {step > 0 && <button type="button" className="onboard-back" aria-label="Back" onClick={() => { interacted.current = true; setStep((s) => s - 1); setErr(''); }}>‹</button>}
               <button type="button" className="btn btn--amber btn--big" disabled={(step === 0 && !role) || busy} onClick={next}>{busy ? 'Saving…' : 'Continue'}</button>
