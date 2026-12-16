@@ -3,7 +3,8 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import ConfirmButton from '../components/ConfirmButton';
 import AuthPanel from '../components/AuthPanel';
-import PhotoField from '../components/PhotoField';
+import PhotoField, { analyse, BLUR_WARN, DARK_WARN } from '../components/PhotoField';
+import HostTypePick from '../components/HostTypePick';
 import { Loading, Pick, ReviewCard } from '../components/Common';
 import DashLayout from '../components/DashLayout';
 import { IconCalendar, IconHome, IconPin, IconTicket, IconUser, IconUsers, PictoBell, PictoBookMe, PictoEvents, PictoOfferings, PictoPayout, PictoReviews, PictoStats, PictoTrips, PictoVerification } from '../components/Icons';
@@ -32,7 +33,7 @@ export function HostProfileForm({ compactIntro = false }) {
     name: host?.name || profile?.full_name || '', photo_url: host?.photo_url || profile?.avatar_url || '',
     province: host?.province || findDistrict(host?.district)?.province || '', district: host?.district || '', area: host?.area || '',
     home_city: host?.home_city || '', home_country: host?.home_country || '', interests: host?.interests || [],
-    languages: host?.languages || [], formats: (host?.formats || []).filter((x) => HOST_CATEGORIES.includes(x)), three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
+    languages: host?.languages || [], formats: (host?.formats || []).filter((x) => HOST_CATEGORIES.includes(x)).slice(0, 2), three_places: host?.three_places?.length ? host.three_places : ['', '', ''],
     availability: host?.availability || '', bio: host?.bio || '',
     cover_url: host?.cover_url || '', tagline: host?.tagline || '',
   }));
@@ -44,7 +45,7 @@ export function HostProfileForm({ compactIntro = false }) {
 
   async function save(e) {
     e.preventDefault();
-    if (!v.district || !v.formats.length) { setMsg('Choose your district and at least one host category: Local Guides, DJs, Travel Creators or Culinary Hosts.'); return; }
+    if (!v.district || !v.formats.length || v.formats.length > 2) { setMsg('Choose your district and 1 or 2 host categories: Local Guides, DJs, Travel Creators or Culinary Hosts.'); return; }
     const p = normalizePhone(phone);
     if (!p || !phoneLooksRight(p)) { setMsg('Add your phone (WhatsApp) number with the country code, e.g. +250 788 123 456. Hosts need one so we and your guests can reach you.'); return; }
     if (busy) return;
@@ -65,7 +66,7 @@ export function HostProfileForm({ compactIntro = false }) {
   }
 
   return (
-    <form className="form card" onSubmit={save}>
+    <form className="form card" id="host-profile-form" onSubmit={save}>
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{host ? 'Your host page' : 'Create your host profile'}</h2>
       <section className="host-photos" aria-label="Profile and cover photos">
         <PhotoField label="Cover photo" sizeHint="Recommended 1600 × 900 landscape · minimum 1000 × 500" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" variant="banner" actionLabel={v.cover_url ? 'Change cover' : 'Add cover photo'} />
@@ -120,7 +121,7 @@ export function HostProfileForm({ compactIntro = false }) {
       </div>
       <label>One line that sells you <span className="hint">(optional, up to 120 characters, in your own words)</span><input maxLength={120} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. I show you the Kigali I grew up in: the markets, the hills, the aunties who feed everyone" /></label>
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
-      <Pick legend="How you’d host" hint="(pick all that fit)" options={HOST_CATEGORIES} value={v.formats} onChange={set('formats')} />
+      <HostTypePick value={v.formats} onChange={set('formats')} />
       <Pick legend="Your vibe" hint="(puts you in Communities like Hikers, Foodies or Posh)" options={VIBES} value={v.interests} onChange={set('interests')} />
       <fieldset>
         <legend>My town in 3 places <span className="hint">(the places you’d show a friend)</span></legend>
@@ -375,7 +376,9 @@ function nextStep(host) {
   if (host.status === 'approved') return null;
   if (!host.vet_profile) return ['settings', 'Add a photo, a few lines about you and your phone'];
   if (host.id_status === 'rejected') return ['verification', 'Upload your ID again'];
-  if (host.id_status === 'submitted') return ['verification', 'We’re checking your ID (within 24 hours once checked)'];
+  if (host.id_status === 'submitted' && !(host.vet_liveness || host.liveness_at)) return ['verification', 'Do the live selfie check'];
+  if (host.id_status === 'submitted' && !(host.vet_safety || host.safety_pledge_at)) return ['verification', 'Agree to the safety pledge'];
+  if (host.id_status === 'submitted') return null;
   if (host.id_status !== 'approved') return ['verification', 'Upload your ID'];
   if (!host.vet_liveness) return ['verification', 'Do the live selfie check'];
   if (!host.vet_safety) return ['verification', 'Agree to the safety pledge'];
@@ -383,13 +386,26 @@ function nextStep(host) {
 }
 
 function VerificationBanner({ host, onOpen }) {
+  const submitted = ['submitted', 'approved'].includes(host.id_status) && (host.vet_liveness || host.liveness_at) && (host.vet_safety || host.safety_pledge_at) && host.vet_profile;
   const ok = host.status === 'approved';
+  const key = `zn_verify_status_dismissed_${host.id}_${ok ? 'approved' : 'submitted'}`;
+  const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  if (ok || submitted) {
+    if (dismissed) return null;
+    return (
+      <div className="verify-status-small verify-status-small--dismissible" role="status">
+        <span>{ok ? 'Verified host. Your page is live.' : 'ID submitted. We check within 24 hours; badge shows after checking.'}</span>
+        <button type="button" aria-label="Dismiss verification status" onClick={() => { setDismissed(true); try { localStorage.setItem(key, '1'); } catch { /* private mode */ } }}>×</button>
+      </div>
+    );
+  }
   const next = nextStep(host);
+  if (!next) return null;
   return (
-    <button type="button" className={`verify-banner${ok ? ' verify-banner--ok' : ''}`} onClick={onOpen}>
+    <button type="button" className="verify-banner" onClick={onOpen}>
       <span className="verify-banner__icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg></span>
-      <span><b>{ok ? 'You’re a verified host' : `Get verified: ${next[1]}`}</b><span>{ok ? 'Your page is live and you can create Trips, events and Book-me rates.' : 'Finish ID, live selfie check and safety pledge. Badge can show after 24 hours once checked; offerings stay drafts until verified.'}</span></span>
-      <span className="verify-banner__go">{ok ? 'Details →' : 'Continue →'}</span>
+      <span><b>Get verified: {next[1]}</b><span>Finish the missing step. Offerings stay drafts until verified.</span></span>
+      <span className="verify-banner__go">Continue →</span>
     </button>
   );
 }
@@ -409,6 +425,79 @@ export async function sha256Hex(file) {
   } catch { return null; }
 }
 
+function IdPick({ label, hint, value, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => () => { if (value?.preview) URL.revokeObjectURL(value.preview); }, [value?.preview]);
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErr('');
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    if (!isPdf && !/^image\/(jpeg|png|webp)$/.test(file.type)) { setErr('Please use a JPG, PNG, WebP image or PDF.'); return; }
+    if (file.size > 15 * 1024 * 1024) { setErr('This file is over 15 MB. Please choose a smaller file.'); return; }
+    if (isPdf) {
+      onChange({ file, preview: null, pdf: true, warnings: [], confirmed: true });
+      return;
+    }
+    setBusy(true);
+    try {
+      const a = await analyse(file);
+      const warnings = [];
+      if (Math.min(a.width, a.height) < 600 || Math.max(a.width, a.height) < 1000) warnings.push(`This photo is small (${a.width} × ${a.height}). Move closer so the ID fills the frame and text stays readable.`);
+      if (a.blur < BLUR_WARN) warnings.push('This looks blurry. Hold steady, tap to focus, and keep all four corners in frame.');
+      if (a.brightness < DARK_WARN) warnings.push('This looks dark. Move into brighter, even light.');
+      if (a.glare > 0.08) warnings.push('There may be glare on the ID. Tilt it slightly away from the light so no white shine covers the text or photo.');
+      onChange({ file, preview: URL.createObjectURL(file), pdf: false, warnings, confirmed: warnings.length === 0 });
+    } catch {
+      setErr('We couldn’t open this image. Please retake it as JPG or PNG, or use a PDF.');
+    }
+    setBusy(false);
+  }
+  return (
+    <div className={`id-pick${value ? ' is-set' : ''}`}>
+      <b>{label}</b>
+      {!value ? (
+        <>
+          <span>{hint}</span>
+          <label className="btn btn--amber btn--small id-pick__action">{busy ? 'Checking photo…' : 'Take or choose photo'}
+            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" capture="environment" className="sr-only" onChange={pick} disabled={busy} />
+          </label>
+        </>
+      ) : value.pdf ? (
+        <>
+          <span className="id-pick__pdf">PDF selected: {value.file.name}</span>
+          <span>We can’t preview a PDF here. Make sure every page is clear, all four corners show, and there is no glare. Our team opens it for checking.</span>
+          <label className="btn btn--outline btn--small id-pick__action">Choose another
+            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" className="sr-only" onChange={pick} />
+          </label>
+        </>
+      ) : (
+        <>
+          <img className="id-pick__preview" src={value.preview} alt={`Preview of ${label.toLowerCase()}`} />
+          {value.warnings.length ? (
+            <>
+              {value.warnings.map((w) => <span key={w} className="id-pick__warning" role="status">{w}</span>)}
+              {!value.confirmed && <span className="small muted">Retake for a clearer ID, or use it anyway if you can read everything.</span>}
+            </>
+          ) : <span className="id-pick__ok">Looks clear. Check all four corners and readable text.</span>}
+          <div className="id-pick__actions">
+            <label className="btn btn--outline btn--small">Retake
+              <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" capture="environment" className="sr-only" onChange={pick} />
+            </label>
+            {value.warnings.length > 0 && !value.confirmed && (
+              <button type="button" className="btn btn--navy btn--small" onClick={() => onChange({ ...value, confirmed: true })}>Use anyway</button>
+            )}
+            {value.confirmed && <span className="id-pick__ready">Ready ✓</span>}
+          </div>
+        </>
+      )}
+      {err && <span className="form-error" role="alert">{err}</span>}
+    </div>
+  );
+}
+
 export function IdUpload({ host, onSaved }) {
   const { user } = useAuth();
   const [type, setType] = useState(host.id_type || 'national_id');
@@ -417,21 +506,18 @@ export function IdUpload({ host, onSaved }) {
   const [err, setErr] = useState('');
   async function send(e) {
     e.preventDefault();
-    if (!front || !back) { setErr('Add front and back of your ID.'); return; }
+    if (!front?.file || !back?.file) { setErr('Add front and back of your ID.'); return; }
+    if (!front.confirmed || !back.confirmed) { setErr('Check the photo warnings: retake, or tap Use anyway if everything is readable.'); return; }
     setBusy(true); setErr('');
     try {
-      // Duplicate check against ZaNiheza's own submitted IDs: hash the files in
-      // the browser. Only the SHA-256 hash is stored (never an ID number); a
-      // matching hash flags the record for admin review, never auto-rejects.
+      const frontFile = front.file; const backFile = back.file;
       const [frontHash, backHash, frontFeatures, backFeatures] = await Promise.all([
-        sha256Hex(front), sha256Hex(back), extractIdFeatures(front), extractIdFeatures(back),
+        sha256Hex(frontFile), sha256Hex(backFile), extractIdFeatures(frontFile), extractIdFeatures(backFile),
       ]);
       const idFeatures = { front: frontFeatures, back: backFeatures };
       const idFakeFlags = [...selfFlags(idFeatures, 'front'), ...selfFlags(idFeatures, 'back')];
-      const frontPath = await uploadPrivateId(front, user.id, 'id-front'); const backPath = await uploadPrivateId(back, user.id, 'id-back');
+      const frontPath = await uploadPrivateId(frontFile, user.id, 'id-front'); const backPath = await uploadPrivateId(backFile, user.id, 'id-back');
       const old = [host.id_front_path, host.id_back_path];
-      // Approved hosts are public-readable, so hashes/features never go on
-      // hosts. They live in private host_id_checks (RLS: owner + staff read).
       const attempts = [
         { id_type: type, id_front_path: frontPath, id_back_path: backPath, id_status: 'submitted' },
         { id_type: type, id_front_path: frontPath, id_status: 'submitted' },
@@ -443,8 +529,6 @@ export function IdUpload({ host, onSaved }) {
       }
       if (error) throw error;
       if (data?.id_status !== 'submitted') throw new Error('Your ID was uploaded but not recorded. Please try again or contact muraho@zaniheza.com.');
-      // Graceful until the private-table migration is installed: the ID
-      // submission itself still counts, duplicate/commonality flags wait.
       await supabase.from('host_id_checks').upsert({
         host_id: host.id, user_id: user.id, id_front_hash: frontHash, id_back_hash: backHash,
         id_features: idFeatures, id_fake_flags: idFakeFlags, submitted_at: new Date().toISOString(),
@@ -454,20 +538,17 @@ export function IdUpload({ host, onSaved }) {
     } catch (x) { setErr(`Not sent: ${x.message}`); }
     setBusy(false);
   }
-  const pick = (setter) => (e) => setter(e.target.files?.[0] || null);
+  const ready = front?.confirmed && back?.confirmed;
   return (
     <form className="form stack" onSubmit={send}>
       <label>Type of ID<select value={type} onChange={(e) => setType(e.target.value)}>{ID_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <div className="id-picks">
-        <label className={`id-pick${front ? ' is-set' : ''}`}>
-          <input type="file" accept="image/*,application/pdf,.pdf" className="sr-only" onChange={pick(setFront)} />
-          <b>Front of your ID</b><span>{front ? front.name : 'Photo and name side. Image or PDF, all four corners, no glare.'}</span>
-        </label>
-        <label className={`id-pick${back ? ' is-set' : ''}`}><input type="file" accept="image/*,application/pdf,.pdf" className="sr-only" onChange={pick(setBack)} /><b>Back of your ID</b><span>{back ? back.name : 'Barcode side. Image or PDF, all four corners.'}</span></label>
+        <IdPick label="Front of your ID" hint="Photo and name side. Fill the frame, all four corners, no glare." value={front} onChange={setFront} />
+        <IdPick label="Back of your ID" hint="Barcode side. Fill the frame, all four corners, no glare." value={back} onChange={setBack} />
       </div>
       <p className="small muted" style={{ margin: 0 }}>Private: only you and the ZaNiheza team can open this. We delete the photo once we’ve checked it and keep only “ID checked”, the date, and a file fingerprint so the same ID cannot be reused on another account.</p>
       {err && <p className="form-error" role="alert">{err}</p>}
-      <button className="btn btn--amber" style={{ justifySelf: 'start' }} disabled={busy}>{busy ? 'Sending…' : 'Send my ID for checking'}</button>
+      <button className="btn btn--amber" style={{ justifySelf: 'start' }} disabled={busy || !ready}>{busy ? 'Sending…' : ready ? 'Send my ID for checking' : 'Add clear front and back'}</button>
     </form>
   );
 }
@@ -528,7 +609,7 @@ function Verification({ go }) {
         <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{ok ? 'You’re verified' : 'Get verified'}</h2>
         <p style={{ margin: 0 }}>{ok
           ? 'Your host page is public with the Verified badge, and you can create Trips, events and Book-me rates.'
-          : 'Everything happens here, online. Submitted for checking: your verification badge can show after 24 hours, once our team has checked your ID. Until then your dashboard is open on Today and your offerings stay drafts.'}</p>
+          : 'Everything happens here, online. Offerings stay drafts until verified.'}</p>
       </section>
 
       <section className="card vstep">
@@ -542,7 +623,7 @@ function Verification({ go }) {
 
       <section className="card vstep">
         <StepHead n={3} done={idDone} title="Your ID">
-          {idDone ? 'Checked by ZaNiheza.' : host.id_status === 'submitted' ? 'Submitted for checking. Your verification badge can show after 24 hours, once we have checked it. You will see the result here.' : 'A photo of your ID.'}
+          {idDone ? 'Checked by ZaNiheza.' : host.id_status === 'submitted' ? 'Submitted. We check within 24 hours.' : 'A photo of your ID.'}
         </StepHead>
         {host.id_status === 'rejected' && <p className="note" style={{ margin: 0 }}><strong>Please send it again.</strong> {host.id_note || 'We couldn’t read your ID.'}</p>}
         {(host.id_status === 'none' || host.id_status === 'rejected') && <IdUpload host={host} onSaved={refresh} />}
@@ -657,7 +738,7 @@ function OfferingsHub({ go, tick }) {
       <section className="stack" aria-label="Create" style={{ gap: '.9rem' }}>
         <div className="offerings-section-head"><h3>Create</h3><p>Pick one to build.</p></div>
         <CreateOptions go={go} />
-        {host.status !== 'approved' && <p className="note" style={{ margin: 0 }}><strong>Not verified yet?</strong> Build drafts now. Offerings go live once you are verified; your badge can show after 24 hours once your ID is checked.</p>}
+        {host.status !== 'approved' && <p className="verify-status-small" role="status">Build drafts now. Offerings go live once verified.</p>}
       </section>
 
       <section className="stack" aria-label="Your inventory" style={{ gap: '.9rem' }}>
@@ -822,7 +903,7 @@ function PayoutForm() {
 }
 
 function HostSettings() {
-  const { host } = useAuth();
+  const { host, profile } = useAuth();
   const [params] = useSearchParams();
   const [tab, setTab] = useState(params.get('payout') ? 'payout' : 'page');
   return (
@@ -838,6 +919,17 @@ function HostSettings() {
       </div>
       {tab === 'page' ? (
         <>
+          {params.get('optimize') && (
+            <section className="card stack optimize-host" aria-label="Optimize your host profile">
+              <h3 style={{ margin: 0 }}>While we check your ID within 24 hours</h3>
+              <p style={{ margin: 0 }}>Optimize your host profile now: add your best photo and cover below, add a video, and finalize your page so travelers are ready to meet you once verified.</p>
+              <div className="optimize-host__actions">
+                <a className="btn btn--amber btn--small" href="#host-profile-form">Add photo and finalize</a>
+                {profile?.slug && <Link className="btn btn--outline btn--small" to={`/travelers/${profile.slug}`}>Add a video</Link>}
+                {host.slug && <Link className="btn btn--outline btn--small" to={`/hosts/${host.slug}`}>Preview host page</Link>}
+              </div>
+            </section>
+          )}
           <PublicPageCard host={host} />
           <HostProfileForm />
         </>
@@ -1039,6 +1131,15 @@ export default function HostApply() {
   const conversations = useAsync(() => (user ? getConversations().catch(() => []) : Promise.resolve([])), [user?.id]);
   useEffect(() => { if (host) setMode('hosting'); }, [host]);
   useEffect(() => { if (tab === 'create') setCreateOpen(true); }, [tab]);
+  useEffect(() => {
+    if (!user || !host || tab !== 'overview') return;
+    try {
+      if (localStorage.getItem('zn_host_optimize_pending') === user.id) {
+        localStorage.removeItem('zn_host_optimize_pending');
+        setParams({ tab: 'settings', optimize: '1' }, { replace: true });
+      }
+    } catch { /* private mode */ }
+  }, [user, host, tab, setParams]);
   if (loading) return <div className="container section"><Loading /></div>;
 
   // Not a host yet: the application page

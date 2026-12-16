@@ -29,8 +29,8 @@ export async function analyse(file) {
   ctx.drawImage(bitmap, 0, 0, w, h);
   const px = ctx.getImageData(0, 0, w, h).data;
   const g = new Float32Array(w * h);
-  let sum = 0;
-  for (let i = 0; i < w * h; i += 1) { g[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]; sum += g[i]; }
+  let sum = 0; let bright = 0;
+  for (let i = 0; i < w * h; i += 1) { g[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]; sum += g[i]; if (g[i] > 245) bright += 1; }
   let n = 0; let mean = 0; let m2 = 0;
   for (let y = 1; y < h - 1; y += 1) {
     for (let x = 1; x < w - 1; x += 1) {
@@ -39,7 +39,7 @@ export async function analyse(file) {
       n += 1; const d = lap - mean; mean += d / n; m2 += d * (lap - mean);
     }
   }
-  return { width, height, blur: m2 / Math.max(1, n), brightness: sum / (w * h) };
+  return { width, height, blur: m2 / Math.max(1, n), brightness: sum / (w * h), glare: bright / Math.max(1, w * h) };
 }
 
 async function sha256(file) {

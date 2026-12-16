@@ -6,6 +6,7 @@ import PlaceField from '../components/PlaceField';
 import { Pick } from '../components/Common';
 import { PictoVibeCoffee, PictoVibeCreators, PictoVibeCulture, PictoVibeFood, PictoVibeHiking, PictoVibeNightlife, PictoVibePosh } from '../components/Icons';
 import { IdUpload, LivenessStep, SafetyPledgeStep } from './HostApply';
+import HostTypePick from '../components/HostTypePick';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { joinGroups, requestAiMatches } from '../lib/api';
@@ -49,7 +50,7 @@ export default function Onboarding() {
   const [v, setV] = useState({
     full_name: authHost?.name || profile?.full_name || '', avatar_url: authHost?.photo_url || profile?.avatar_url || '', avatar_illustration: profile?.avatar_illustration || '', photo_hash: authHost?.photo_hash || null, phone: profile?.phone || '', home_city: authHost?.home_city || '', country: authHost?.home_country || '',
     province: authHost?.province || '', district: authHost?.district || '', area: authHost?.area || '', languages: authHost?.languages?.length ? authHost.languages : profile?.languages?.length ? profile.languages : ['English'],
-    interests: authHost?.interests || profile?.interests || [], towns: [], formats: (authHost?.formats || []).filter((x) => HOST_CATEGORIES.includes(x)),
+    interests: authHost?.interests || profile?.interests || [], towns: [], formats: (authHost?.formats || []).filter((x) => HOST_CATEGORIES.includes(x)).slice(0, 2),
     tagline: authHost?.tagline || profile?.tagline || '', travel_style: profile?.travel_style || '', rwanda_from: profile?.rwanda_from || '', rwanda_to: profile?.rwanda_to || '',
   });
   const [hostRecord, setHostRecord] = useState(authHost || null);
@@ -83,7 +84,7 @@ export default function Onboarding() {
     finalized.current = true;
     await supabase.from('profiles').update({ profile_done: true }).eq('id', user.id);
     joinGroups(user.id, groupsOf({ interests: v.interests, formats: v.formats })).catch(() => {});
-    try { localStorage.removeItem(JOIN_AS_KEY); localStorage.removeItem('zn_host_onboarding'); } catch { /* private mode */ }
+    try { localStorage.removeItem(JOIN_AS_KEY); localStorage.removeItem('zn_host_onboarding'); localStorage.setItem('zn_host_optimize_pending', user.id); } catch { /* private mode */ }
     await refresh();
     setStep(4);
     window.scrollTo(0, 0);
@@ -112,7 +113,7 @@ export default function Onboarding() {
 
   async function save() {
     if (!v.interests.length) { setErr('Pick at least one vibe — it is how Ineza matches you.'); return; }
-    if (host && !v.formats.length) { setErr('Choose at least one host category: Local Guides, DJs, Travel Creators or Culinary Hosts.'); return; }
+    if (host && (!v.formats.length || v.formats.length > 2)) { setErr('Choose 1 or 2 host categories: Local Guides, DJs, Travel Creators or Culinary Hosts.'); return; }
     if (busy) return; // a double tap can't send twice
     setBusy(true);
     // 1. Profile (the phone number is checked here: one account per number).
@@ -275,7 +276,7 @@ export default function Onboarding() {
                 ))}
               </div>
               {host
-                ? <Pick legend="How you’d host" hint="(pick all that fit)" options={HOST_CATEGORIES} value={v.formats} onChange={set('formats')} />
+                ? <HostTypePick value={v.formats} onChange={set('formats')} />
                 : (
                   <>
                     <PlaceField label="Towns you’d love to see" value={v.towns} onChange={set('towns')} placeholder="Type a town or city…" />
@@ -300,11 +301,10 @@ export default function Onboarding() {
                 <h1 style={{ fontSize: '2rem', margin: 0 }}>Now let’s verify your ID</h1>
                 <p className="muted" style={{ margin: '.3rem 0 0' }}>
                   Step 2 Your ID, Step 3 Live selfie check, Step 4 Safety pledge. All submitted here, in one flow.
-                  Submitted for checking: your verification badge can show after 24 hours, once our team has checked it.
-                  Your dashboard then opens on Today; offerings stay drafts until verified.
                   {!v.avatar_url && ' Add a profile photo in Settings to complete your profile for the badge.'}
                 </p>
               </div>
+              <p className="verify-status-small" role="status">ID check within 24 hours after submission. Offerings stay drafts until verified.</p>
               {!hostRecord ? (
                 <p className="note">Loading your host record… <button type="button" className="btn btn--outline btn--small" onClick={fetchHostRecord}>Try again</button></p>
               ) : verifySub === 0 ? (
@@ -335,7 +335,7 @@ export default function Onboarding() {
               <span className="onboard-check"><Check /></span>
               <h1>You’re in!</h1>
               <p className="lead">{host
-                ? 'All submitted. Your ID is with our team for checking, and your verification badge can show after 24 hours once checked. Your dashboard is open on Today; offerings stay drafts until verified.'
+                ? 'All submitted. While we check your ID within 24 hours, optimize your host profile: add your best photo, a video, and finalize your page. Offerings stay drafts until verified.'
                 : 'Your matched Trips and hosts are ready in your dashboard.'}</p>
               {!host && (
                 <div className="card" style={{ maxWidth: 720, textAlign: 'left', width: '100%' }}>
@@ -350,7 +350,7 @@ export default function Onboarding() {
                   <p className="small muted" style={{ margin: '.4rem 0 0' }}>Your first AI match is built from your vibe and towns.</p>
                 </div>
               )}
-              <button type="button" className="btn btn--amber btn--big" onClick={async () => { await refresh(); navigate(host ? '/host' : '/me', { replace: true }); }}>{host ? 'Go to my dashboard' : 'See my matches'}</button>
+              <button type="button" className="btn btn--amber btn--big" onClick={async () => { try { localStorage.removeItem('zn_host_optimize_pending'); } catch { /* private mode */ } await refresh(); navigate(host ? '/host?tab=settings&optimize=1' : '/me', { replace: true }); }}>{host ? 'Optimize my host profile' : 'See my matches'}</button>
             </section>
           )}
 

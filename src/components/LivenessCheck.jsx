@@ -31,15 +31,15 @@ function loadFaceMesh() {
 }
 
 const STEP_LABELS = {
-  center: { strong: 'Look straight', span: 'Centre your face in the oval and hold still.' },
-  left: { strong: 'Turn left', span: 'Slowly turn your head to your left, like you’re looking over your shoulder.' },
-  right: { strong: 'Turn right', span: 'Now turn all the way to your right.' },
+  center: { strong: 'Look straight', span: 'Put your face inside the tall oval and hold still.' },
+  left: { strong: 'Turn left', span: 'Easy turn to your left. Small and slow is enough.' },
+  right: { strong: 'Turn right', span: 'Easy turn to your right. Small and slow is enough.' },
   center2: { strong: 'Back to centre', span: 'Face the camera again — this is the frame we keep.' },
 };
 const BASE_STEPS = [
-  { id: 'center', title: 'Look straight at the camera', sub: 'Centre your face in the oval and hold still.', arrow: '', hold: 850, test: (m) => m.centered && m.sizeOk && Math.abs(m.yaw) < 14 },
-  { id: 'left', title: 'Turn your head left', sub: 'Slowly turn to your left — keep going until the dot reaches the green zone, then hold.', arrow: '←  Turn left', hold: 600, test: (m) => m.yaw > 26 },
-  { id: 'right', title: 'Now turn your head right', sub: 'Turn all the way to your right, past centre, into the other green zone — then hold.', arrow: 'Turn right  →', hold: 600, test: (m) => m.yaw < -26 },
+  { id: 'center', title: 'Look straight at the camera', sub: 'Put your face inside the tall oval. Too close or too far? We will tell you.', arrow: '', hold: 850, test: (m) => m.centered && m.sizeOk && Math.abs(m.yaw) < 14 },
+  { id: 'left', title: 'Turn your head left', sub: 'Easy turn left, like checking beside you. Hold when the oval turns green.', arrow: '←  Turn left', hold: 500, test: (m) => m.yaw > 20 },
+  { id: 'right', title: 'Now turn your head right', sub: 'Easy turn right, past centre. Hold when the oval turns green.', arrow: 'Turn right  →', hold: 500, test: (m) => m.yaw < -20 },
   { id: 'center2', title: 'Back to centre', sub: 'Face the camera again and hold still — smile if you like, this frame is your selfie.', arrow: '', hold: 850, test: (m) => m.centered && m.sizeOk && Math.abs(m.yaw) < 14 },
 ];
 
@@ -152,17 +152,21 @@ export default function LivenessCheck({ onPassed }) {
     const pitchRaw = ((nose.y - midEyeY) / Math.max(0.05, faceW)) * 60 - 18;
     st.smoothYaw = st.smoothYaw * 0.65 + yawRaw * 0.35;
     st.smoothPitch = st.smoothPitch * 0.7 + pitchRaw * 0.3;
-    const centered = nose.x > 0.36 && nose.x < 0.64 && nose.y > 0.28 && nose.y < 0.70;
-    const sizeOk = faceW > 0.20 && faceW < 0.68;
+    const centered = nose.x > 0.38 && nose.x < 0.62 && nose.y > 0.30 && nose.y < 0.68;
+    const sizeOk = faceW > 0.18 && faceW < 0.72;
     const m = { yaw: st.smoothYaw, pitch: st.smoothPitch, centered, sizeOk, faceW };
     setYaw(st.smoothYaw);
     const list = st.stepsList || BASE_STEPS;
     if (st.stepIndex < 0 || st.stepIndex >= list.length) return;
     const step = list[st.stepIndex];
     if (!sizeOk) {
-      setHint(faceW <= 0.20 ? 'Move a little closer' : 'Move a little further back');
+      setHint(faceW <= 0.18 ? 'Too far — move a little closer' : 'Too close — move a little further back');
     } else if (!centered && (step.id === 'center' || step.id === 'center2')) {
-      setHint('Move your face into the oval');
+      // Video is mirrored for the user, so guide in screen directions.
+      if (nose.x < 0.38) setHint('Move right, into the oval');
+      else if (nose.x > 0.62) setHint('Move left, into the oval');
+      else if (nose.y < 0.30) setHint('Move down a little');
+      else setHint('Move up a little');
     } else {
       setHint('');
     }
@@ -251,7 +255,7 @@ export default function LivenessCheck({ onPassed }) {
     applyStep(0, list);
     setTimeout(() => {
       if (stateRef.current.running && stateRef.current.stepIndex >= 0) {
-        setInfo('Still going? Turn slowly, go a little further than feels natural, and hold in the green zone. You can stop and start again any time.');
+        setInfo('Still going? Easy turns are enough. Turn slowly, hold when the oval turns green, and keep your face inside the tall oval.');
       }
     }, 45000);
     (async function loop() {
@@ -276,7 +280,7 @@ export default function LivenessCheck({ onPassed }) {
         {(phase === 'idle' || phase === 'error') && (
           <div className="live-check__placeholder">
             <div className="live-check__ring" aria-hidden="true">☺</div>
-            <p><strong>Your face goes here</strong>Hold your phone at eye level, in good light, and follow the prompts.</p>
+            <p><strong>Your face goes in the tall oval</strong>Hold your phone at eye level, in good light. Easy left and right turns.</p>
           </div>
         )}
         {phase === 'running' && (
