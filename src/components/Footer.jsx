@@ -26,6 +26,9 @@ export default function Footer() {
           <OrgLink to="/">Organizers</OrgLink>
           <Link to="/help">Help Center</Link>
           <Link to="/contact">Contact us</Link>
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/safety">Safety</Link>
         </nav>
         <div className="footer-slim__social">
           <Social className="social-icons social-icons--light" />

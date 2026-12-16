@@ -34,6 +34,9 @@ const Blog = lazy(() => import('./pages/Blog'));
 const BlogPost = lazy(() => import('./pages/BlogPost'));
 const Contact = lazy(() => import('./pages/Contact'));
 const Help = lazy(() => import('./pages/Help'));
+const Terms = lazy(() => import('./pages/Legal').then(m => ({ default: m.Terms })));
+const Privacy = lazy(() => import('./pages/Legal').then(m => ({ default: m.Privacy })));
+const Safety = lazy(() => import('./pages/Legal').then(m => ({ default: m.Safety })));
 const WhatsOn = lazy(() => import('./pages/WhatsOn'));
 const BookingResult = lazy(() => import('./pages/BookingResult'));
 const NotFound = lazy(() => import('./pages/NotFound'));
@@ -128,6 +131,9 @@ export default function App() {
         <Route path="blog/:slug" element={<BlogPost />} />
         <Route path="contact" element={<Contact />} />
         <Route path="help" element={<Help />} />
+        <Route path="terms" element={<Terms />} />
+        <Route path="privacy" element={<Privacy />} />
+        <Route path="safety" element={<Safety />} />
         <Route path="faq" element={<Navigate to="/help" replace />} />
         <Route path="booking/success" element={<BookingResult />} />
         {/* Old addresses */}

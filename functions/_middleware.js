@@ -111,6 +111,9 @@ const PAGES = {
   '/blog': ['Blog | ZaNiheza', 'Stories, tips and hidden gems only locals know, plus what is new at ZaNiheza.'],
   '/help': ['Help Center | ZaNiheza', 'Answers about joining, Trips, events, hosting, verification and payments.'],
   '/link-up': ['Link Up | ZaNiheza', 'Link up with your people tonight. Venue bubbles, adult avatars and verified plans, in any city.'],
+  '/terms': ['Terms of Service | ZaNiheza', 'ZaNiheza terms for members and hosts on the social planning app for real-life hangouts.'],
+  '/privacy': ['Privacy Policy | ZaNiheza', 'How ZaNiheza handles member and host information, Link Up check-ins, ID checks, and cookies.'],
+  '/safety': ['Safety | ZaNiheza', 'ZaNiheza safety guidance for members and hosts meeting through plans and Link Up.'],
   '/contact': ['Contact us | ZaNiheza', 'Get in touch with the ZaNiheza team.'],
 };
 

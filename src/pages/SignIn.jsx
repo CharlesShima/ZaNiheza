@@ -43,7 +43,7 @@ export default function SignIn() {
                 : <>New here? <Link to="/join">Join free</Link></>}
             </p>
             <p className="small muted center" style={{ marginTop: '.5rem' }}>
-              Free to join. By continuing, you agree to our Terms of Service and Privacy Policy.
+              Free to join. By continuing, you agree to our <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>.
             </p>
           </div>
         </section>

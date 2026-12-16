@@ -779,11 +779,11 @@ export function SafetyPledgeStep({ host, onSaved }) {
     } catch (x) { setErr(`Not saved: ${x.message}`); }
     setBusy(false);
   }
-  if (host.vet_safety || host.safety_pledge_at) return <p className="form-ok" role="status">Agreed. Thank you for keeping travelers and yourself safe.</p>;
+  if (host.vet_safety || host.safety_pledge_at) return <p className="form-ok" role="status">Agreed. Thank you for keeping members and yourself safe.</p>;
   return (
     <>
       <ol className="pledge">{SAFETY_PLEDGE.map((x) => <li key={x}>{x}</li>)}</ol>
-      <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I agree to the ZaNiheza safety pledge</label>
+      <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I agree to the ZaNiheza <Link to="/safety" target="_blank" rel="noreferrer">safety pledge</Link> and <Link to="/terms" target="_blank" rel="noreferrer">Terms</Link></label>
       <button type="button" className="btn btn--navy btn--small" style={{ justifySelf: 'start' }} disabled={!agree || busy} onClick={pledge}>{busy ? 'Saving…' : 'Agree'}</button>
       {err && <p className="form-error" role="alert">{err}</p>}
     </>
@@ -881,7 +881,7 @@ function Verification({ go }) {
       </section>
 
       <section className="card vstep" id="verify-pledge">
-        <StepHead n={5} done={resume.pledgeDone} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
+        <StepHead n={5} done={resume.pledgeDone} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping members and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
         {!resume.pledgeDone && <SafetyPledgeStep host={host} onSaved={handleSaved} />}
       </section>
 
