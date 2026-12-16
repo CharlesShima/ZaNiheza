@@ -67,6 +67,24 @@ export function HostProfileForm({ compactIntro = false }) {
   return (
     <form className="form card" onSubmit={save}>
       <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{host ? 'Your host page' : 'Create your host profile'}</h2>
+      <section className="host-photos" aria-label="Profile and cover photos">
+        <PhotoField label="Cover photo" sizeHint="Recommended 1600 × 900 landscape · minimum 1000 × 500" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" variant="banner" actionLabel={v.cover_url ? 'Change cover' : 'Add cover photo'} />
+        <PhotoField label="Profile photo" sizeHint="Recommended 800 × 800" value={v.photo_url} onChange={(url, m) => setV((x) => ({ ...x, photo_url: url, photo_hash: m?.hash || null }))} userId={user.id} variant="overlap" actionLabel={v.photo_url ? 'Change profile photo' : 'Add profile photo'} avatarName={v.name || profile?.full_name || '?'} />
+        <details className="photo-help">
+          <summary aria-label="Help choosing profile and cover photos"><span aria-hidden="true">?</span> Photo help</summary>
+          <div className="photo-help__body">
+            <p><strong>Profile photo:</strong> a clear photo of you, recommended <strong>800 × 800</strong>. Travelers use it to recognize you in person.</p>
+            <p><strong>Cover photo:</strong> a wide landscape photo across the top of your page, recommended <strong>1600 × 900</strong> (minimum 1000 × 500). A photo of you hosting works best.</p>
+            <ul>
+              <li>Keep faces and heads away from the edges. Phones crop the sides.</li>
+              <li>Keep the important part near the center, in the phone-safe area.</li>
+              <li>No text, logos, or posters. Real people and places work best.</li>
+              <li>Use JPG, PNG, or WebP.</li>
+            </ul>
+            <p>More answers in the <Link to="/help">Help Center</Link>.</p>
+          </div>
+        </details>
+      </section>
       <div className="form-grid">
         <label>Name<input required value={v.name} onChange={(e) => set('name')(e.target.value)} /></label>
         <label>Phone (WhatsApp)<input type="tel" inputMode="tel" autoComplete="tel" required value={phone} placeholder="+250 788 123 456" onChange={(e) => setPhone(e.target.value)} onBlur={() => setPhone(normalizePhone(phone))} /><span className="hint">Private: only the ZaNiheza team sees it.</span></label>
@@ -100,8 +118,6 @@ export function HostProfileForm({ compactIntro = false }) {
         <label>Where you’re from: city <span className="hint">(optional)</span><input value={v.home_city} placeholder="e.g. Lagos" onChange={(e) => set('home_city')(e.target.value)} /></label>
         <label>Country<input value={v.home_country} placeholder="e.g. Nigeria, or Rwanda" onChange={(e) => set('home_country')(e.target.value)} /></label>
       </div>
-      <PhotoField label="Profile photo" value={v.photo_url} onChange={(url, m) => setV((x) => ({ ...x, photo_url: url, photo_hash: m?.hash || null }))} userId={user.id} />
-      <PhotoField label="Cover photo for your page (recommended: a photo of you hosting works best)" value={v.cover_url} onChange={set('cover_url')} userId={user.id} round={false} kind="cover" />
       <label>One line that sells you <span className="hint">(optional, up to 120 characters, in your own words)</span><input maxLength={120} value={v.tagline} onChange={(e) => set('tagline')(e.target.value)} placeholder="e.g. I show you the Kigali I grew up in: the markets, the hills, the aunties who feed everyone" /></label>
       <Pick legend="Languages" options={LANGUAGES} value={v.languages} onChange={set('languages')} />
       <Pick legend="How you’d host" hint="(pick all that fit)" options={HOST_CATEGORIES} value={v.formats} onChange={set('formats')} />

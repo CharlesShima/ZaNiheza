@@ -51,7 +51,7 @@ async function sha256(file) {
 
 // `kind`: 'person' (profile and host photos: 800 × 800 minimum, clear and bright) or 'cover' (event/Trip photos).
 // onChange(url, { hash }) — the hash lets the database spot the same photo used by two accounts.
-export default function PhotoField({ label, value, onChange, userId, round = true, kind = round ? 'person' : 'cover' }) {
+export default function PhotoField({ label, value, onChange, userId, round = true, kind = round ? 'person' : 'cover', variant = 'default', actionLabel, sizeHint, avatarName = '?' }) {
   const rules = KINDS[kind] || KINDS.person;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -93,15 +93,16 @@ export default function PhotoField({ label, value, onChange, userId, round = tru
     setBusy(false);
   }
 
+  const action = actionLabel || (value ? 'Change photo' : 'Upload a photo');
   return (
-    <div className="label">
-      <span>{label}</span>
-      {kind === 'person' && !value && !check && <span className="hint photo-rule">A clear, bright photo of you, ideally doing something you love. Not blurry, not a close-up passport-style headshot, at least 800 × 800 pixels.</span>}
+    <div className={`label photo-field photo-field--${variant}`}>
+      <span className="photo-field__label">{label}{sizeHint && <span className="hint photo-field__size">{sizeHint}</span>}</span>
+      {variant === 'default' && kind === 'person' && !value && !check && <span className="hint photo-rule">A clear, bright photo of you, ideally doing something you love. Not blurry, not a close-up passport-style headshot, at least 800 × 800 pixels.</span>}
       {check ? (
         <div className="photo-check">
           <div className="photo-check__preview">
-            <img src={check.preview} alt="Preview of your photo" className={kind === 'person' ? 'photo-check__img photo-check__img--round' : 'photo-check__img'} />
-            <span className="small muted">{kind === 'person' ? 'This is how it shows on your card.' : 'This is how it shows on the card.'}</span>
+            <img src={check.preview} alt="Preview of your photo" className={variant === 'banner' ? 'photo-check__img photo-check__img--banner' : kind === 'person' ? 'photo-check__img photo-check__img--round' : 'photo-check__img'} />
+            <span className="small muted">{variant === 'banner' ? 'This is how your cover shows across the top of your page.' : kind === 'person' ? 'This is how it shows on your card.' : 'This is how it shows on the card.'}</span>
           </div>
           {check.warnings.map((w) => <p key={w} className="note" style={{ margin: 0 }}>{w}</p>)}
           <div className="photo-check__actions">
@@ -113,13 +114,33 @@ export default function PhotoField({ label, value, onChange, userId, round = tru
           </div>
         </div>
       ) : (
-        <div className="photo-input">
-          {round ? <Avatar src={value} name="?" size="avatar--lg" /> : value ? <img src={value} alt="" style={{ width: 160, borderRadius: 12 }} /> : null}
-          <label className="btn btn--outline btn--small" style={{ display: 'inline-flex' }}>
-            {value ? 'Change photo' : 'Upload a photo'}
-            <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
-          </label>
-        </div>
+        variant === 'banner' ? (
+          <div className="photo-banner">
+            {value
+              ? <img src={value} alt="Your cover photo" className="photo-banner__img" />
+              : <div className="photo-banner__empty" aria-hidden="true"><strong>Cover photo</strong><span>A wide photo of you hosting, your town, or your people</span><span>1600 × 900 landscape works best</span></div>}
+            <label className="btn btn--amber btn--small photo-banner__action">
+              {action}
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
+            </label>
+          </div>
+        ) : variant === 'overlap' ? (
+          <div className="photo-overlap">
+            <Avatar src={value} name={avatarName} size="avatar--lg photo-overlap__avatar" />
+            <label className="btn btn--outline btn--small photo-overlap__action">
+              {action}
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
+            </label>
+          </div>
+        ) : (
+          <div className="photo-input">
+            {round ? <Avatar src={value} name={avatarName} size="avatar--lg" /> : value ? <img src={value} alt="" style={{ width: 160, borderRadius: 12 }} /> : null}
+            <label className="btn btn--outline btn--small" style={{ display: 'inline-flex' }}>
+              {action}
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
+            </label>
+          </div>
+        )
       )}
       {err && <span className="form-error" role="alert">{err}</span>}
     </div>
