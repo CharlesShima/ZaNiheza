@@ -287,6 +287,11 @@ export async function onRequest(context) {
     if (!row) return response;
 
     const card = lookup.card(row);
+    const BADGE_SHARE = { 'dj-phil-peter': 'Pioneer', dj: 'Pioneer' };
+    const badgeTier = BADGE_SHARE[decodeURIComponent(rawSlug).toLowerCase()];
+    if (badgeTier && (section === 'hosts' || section === 'travelers')) {
+      card.description = `${card.description} ${badgeTier} badge on ZaNiheza.`;
+    }
     card.image = abs(card.image);
     const pageUrl = `${SITE}${url.pathname}`;
     const desc = cut(card.description, 200);

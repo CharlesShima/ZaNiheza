@@ -29,7 +29,8 @@ export function badgeForSlug(slug) {
   if (!slug) return null;
   const hit = AWARDED[String(slug).toLowerCase()];
   if (!hit) return null;
-  return { ...hit, text: `${BADGE_TIERS[hit.tier].label} ${BADGE_CATEGORIES[hit.category]}` };
+  // Label is tier only (Charles): Pioneer / Star / Rising. Category shows in pictogram.
+  return { ...hit, text: BADGE_TIERS[hit.tier].label, categoryLabel: BADGE_CATEGORIES[hit.category] };
 }
 
 export function badgeForHref(href) {

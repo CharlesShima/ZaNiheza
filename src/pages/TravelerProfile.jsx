@@ -9,7 +9,7 @@ import { useAsync } from '../lib/useAsync';
 import { getAlbums, getFollowCounts, getFollowedHosts, getGoing, getPublicList, getReviewsBy, getSavedCount, getTraveler } from '../lib/api';
 import ProfileHero from '../components/ProfileHero';
 import { badgeForSlug } from '../lib/badges';
-import { HostBadgeDisc, HostBadgePill } from '../components/HostBadge';
+import { HostBadgeDisc, HostBadgePill, HostBadgeShare } from '../components/HostBadge';
 import { AlbumsEditor, AlbumsView } from '../components/Albums';
 import { useAuth } from '../lib/auth';
 import { CATEGORIES, categoriesOf } from '../lib/categories';
@@ -48,14 +48,14 @@ export default function TravelerProfile() {
 
   return (
     <>
-      <Seo title={`${m.first_name} on ZaNiheza`} description={`${m.first_name} is a ZaNiheza member${from ? ` from ${from}` : ''}.`} image={m.avatar_url} />
+      <Seo title={`${m.first_name} on ZaNiheza`} description={`${m.first_name} is a ZaNiheza member${from ? ` from ${from}` : ''}.${badgeForSlug(slug) ? ` ${badgeForSlug(slug).text} badge on ZaNiheza.` : ''}`} image={m.avatar_url} />
       <ProfileHero
         userId={m.id}
         cover={m.cover_url || m.featured_photo || albums.data?.[0]?.photos?.[0]?.url}
         photo={m.avatar_url}
         illustration={m.avatar_illustration || null}
         name={m.first_name}
-        badge={<><span className="ev-badge">Member</span>{badgeForSlug(slug) && <><HostBadgeDisc badge={badgeForSlug(slug)} size={44} /><HostBadgePill badge={badgeForSlug(slug)} /></>}</>}
+        badge={<><span className="ev-badge">Member</span>{badgeForSlug(slug) && <><HostBadgeDisc badge={badgeForSlug(slug)} size={44} /><HostBadgePill badge={badgeForSlug(slug)} /><HostBadgeShare badge={badgeForSlug(slug)} name={m.first_name} url={`https://zaniheza.com/travelers/${slug}`} own={user?.id === m.id} /></>}</>}
         place={[from, dates && `In Rwanda ${dates}`].filter(Boolean).join(' · ')}
         tagline={m.tagline}
         stats={[
