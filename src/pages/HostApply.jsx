@@ -13,7 +13,7 @@ import { IconCalendar, IconHome, IconPin, IconTicket, IconUser, IconUsers, Picto
 import EventForm, { CopyLink, inviteUrl } from '../components/EventForm';
 import GalleryField from '../components/GalleryField';
 import PhotosField from '../components/PhotosField';
-import { cancelEvent, deleteMyEvent, deleteMyTrip, getAlbums, getAllHostBookings, getConversations, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
+import { cancelEvent, deleteMyEvent, deleteMyTrip, getAlbums, getAllHostBookings, getConversations, getHostAnalytics, getHostEvents, getHostRates, getMyHostGroups, getReviews, removeJoiner, saveHostRates, stopGroup } from '../lib/api';
 import HostStats from '../components/HostStats';
 import LivenessCheck from '../components/LivenessCheck';
 import SelfiePhoneHandoff from '../components/SelfiePhoneHandoff';
@@ -30,7 +30,7 @@ import { VIBES } from '../lib/categories';
 import { slugify, formatDate, formatPrice, formatTime, fromKigali } from '../lib/format';
 import { extractIdFeatures, selfFlags } from '../lib/idFeatures';
 import { hostResumeState, HOST_RESUME_LABEL } from '../lib/hostResume';
-import { hasPreviewedHost, hostMediaState } from '../lib/hostFinish';
+import { hasPreviewedHost, hostHasRealActivity, hostMediaState, hostSecurityState, hostTodayStage } from '../lib/hostFinish';
 
 export function HostProfileForm({ compactIntro = false, focusSection = '' }) {
   const { user, profile, host, refresh } = useAuth();
@@ -287,6 +287,15 @@ export function MyTrips({ tick, onCreate, compact = false }) {
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 export function VettingTracker({ host, compact = false }) {
+  // Once security is approved the five steps collapse to one line: Passed.
+  if (hostSecurityState(host).passed) {
+    return (
+      <section className="card stack" aria-label="Vetting progress">
+        <h2 style={{ fontSize: '1.4rem', margin: 0 }}>✓ Security passed</h2>
+        <p style={{ margin: 0 }}>You are verified. Create something to host is open.</p>
+      </section>
+    );
+  }
   const done = VETTING_STEPS.map(([k]) => Boolean(host[k]));
   const nextIdx = done.indexOf(false);
   const count = done.filter(Boolean).length;
@@ -411,29 +420,7 @@ function HostOverview({ go }) {
   const reviews = useAsync(() => getReviews({ hostId: host.id }), [host.id]);
   const events = useAsync(() => getHostEvents(host.id).catch(() => []), [host.id]);
   const booked = useAsync(() => getAllHostBookings().catch(() => []), [host.id]);
-  // New/incomplete host: Today is only the Finish checklist, Preview host
-  // page, then Create something to host (Charles, 15 Dec 2026). No zero
-  // statistics, upcoming, reviews or public-page/overview blocks until the
-  // profile is complete and the account is active. While the media check is
-  // still loading, keep the simple Today rather than flashing 0 0 0 stats.
-  const profileComplete = checks.every((c) => c.done);
-  if (!profileComplete || albums.loading) {
-    return (
-      <div className="stack" style={{ gap: '1.5rem' }}>
-        <FinishProfileChecklist host={host} checks={checks} />
-        <section className="card stack">
-          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Preview your host page</h2>
-          <p className="muted" style={{ margin: 0 }}>See exactly how travelers will see you, then add your first video and photos there.</p>
-          <Link className="btn btn--navy btn--small" style={{ justifySelf: 'start' }} to={`/hosts/${host.slug || host.id}?preview=checklist`}>Preview my host page</Link>
-        </section>
-        <section className="card stack today-create">
-          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Create something to host</h2>
-          <CreateOptions go={go} />
-          <p className="small muted" style={{ margin: 0 }}>{host.status === 'approved' ? 'ZaNiheza reviews public Trips, events and rates before they go live.' : 'Save drafts now. They go live once you’re verified.'}</p>
-        </section>
-      </div>
-    );
-  }
+  const analytics = useAsync(() => getHostAnalytics(365).catch(() => null), [host.id]);
   const list = trips.data || [];
   const upcoming = list.filter((t) => t.status === 'approved' && t.starts_at && new Date(t.starts_at) > new Date());
   const upcomingEvents = (events.data || []).filter((e) => e.status === 'approved' && new Date(e.starts_at) > new Date());
@@ -442,34 +429,103 @@ function HostOverview({ go }) {
   const revs = reviews.data || [];
   const avg = revs.length ? (revs.reduce((n, r) => n + r.rating, 0) / revs.length).toFixed(1) : null;
   const due = list.filter((t) => t.host_payout === 'due').length;
+  // Today sequence (Charles, 15 Dec 2026), never overwhelming, never 0 0 0:
+  // Stage 1 new/incomplete or security not passed: checklist only (preview,
+  // first video and photos are inside it), no Create, no stats/overview.
+  // While the ID is being checked the checklist can still finish the media,
+  // but Create stays locked behind a small status line.
+  // Stage 2 security passed + profile finished: Create something to host is
+  // the main action, still no zero stats.
+  // Stage 3 hosting/using the account with real activity (> 0 views,
+  // bookings, reviews…): stats/overview sections appear, non-zero only.
+  // While checks load, stay on the earlier stage rather than flashing zeros.
+  const profileComplete = checks.every((c) => c.done);
+  const security = hostSecurityState(host);
+  const hasRealActivity = hostHasRealActivity({
+    analytics: analytics.data, upcoming: upcoming.length + upcomingEvents.length,
+    seats, reviews: revs.length, payoutsDue: due,
+  });
+  const stage = albums.loading ? 1 : hostTodayStage({ profileComplete, securityPassed: security.passed, hasRealActivity });
+  const securityStatus = security.passed ? null : (
+    <div className="note" role="status">
+      {security.idChecking
+        ? 'ID submitted. We check it within 24 hours. Finish your checklist meanwhile — Create something to host unlocks once security is passed.'
+        : !security.liveDone
+          ? <>One security step left: the live selfie check. <button type="button" className="btn btn--outline btn--small" onClick={() => go('verification')}>Do it now</button> Create unlocks once security is passed.</>
+          : !security.pledgeDone
+            ? <>One security step left: the safety pledge. <button type="button" className="btn btn--outline btn--small" onClick={() => go('verification')}>Agree now</button> Create unlocks once security is passed.</>
+            : <>Security is not passed yet. <button type="button" className="btn btn--outline btn--small" onClick={() => go('verification')}>See verification</button> Create unlocks once it is.</>}
+    </div>
+  );
+  if (stage === 1) {
+    return (
+      <div className="stack" style={{ gap: '1.5rem' }}>
+        <FinishProfileChecklist host={host} checks={checks} />
+        {profileComplete && (
+          <section className="card stack">
+            <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Your host profile is finished</h2>
+            <p className="muted" style={{ margin: 0 }}>Preview it any time. Create something to host unlocks once security is passed.</p>
+            <Link className="btn btn--navy btn--small" style={{ justifySelf: 'start' }} to={`/hosts/${host.slug || host.id}?preview=checklist`}>Preview my host page</Link>
+          </section>
+        )}
+        {securityStatus}
+      </div>
+    );
+  }
+  const createCard = (
+    <section className="card stack today-create">
+      <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Create something to host</h2>
+      <CreateOptions go={go} />
+      <p className="small muted" style={{ margin: 0 }}>ZaNiheza reviews public Trips, events and rates before they go live.</p>
+    </section>
+  );
+  if (stage === 2) {
+    return (
+      <div className="stack" style={{ gap: '1.5rem' }}>
+        {host.status === 'waitlist' || host.status === 'paused' || host.status === 'rejected' ? <StatusNote /> : null}
+        {createCard}
+        <PublicPageCard host={host} />
+      </div>
+    );
+  }
+  // Stage 3: real activity exists, so stats show — but only the non-zero
+  // ones. A stat that is still 0 stays hidden, never 0 0 0.
+  const views = [analytics.data?.page?.views, analytics.data?.trips?.views, analytics.data?.events?.views]
+    .reduce((s, x) => s + (Number(x) || 0), 0);
+  const statCards = [
+    { value: upcoming.length + upcomingEvents.length, label: 'upcoming Trips and events' },
+    { value: seats, label: 'people booked' },
+    { value: views, label: 'views of your page, Trips and events' },
+    ...(revs.length ? [{ value: avg, label: `average from ${revs.length} review${revs.length > 1 ? 's' : ''}` }] : []),
+    { value: due, label: 'payouts due' },
+  ].filter((c) => Number(c.value) > 0);
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
       {host.status === 'waitlist' || host.status === 'paused' || host.status === 'rejected' ? <StatusNote /> : <VerificationBanner host={host} onOpen={() => go('verification')} />}
-      <div className="stat-cards">
-        <div className="stat-card"><b>{upcoming.length + upcomingEvents.length}</b><span>upcoming Trips and events</span></div>
-        <div className="stat-card"><b>{seats}</b><span>people booked</span></div>
-        <div className="stat-card"><b>{avg || 'New'}</b><span>{revs.length ? `average from ${revs.length} review${revs.length > 1 ? 's' : ''}` : 'no reviews yet'}</span></div>
-        <div className="stat-card"><b>{due}</b><span>payouts due</span></div>
-      </div>
+      {statCards.length > 0 && (
+        <div className="stat-cards">
+          {statCards.map((c) => <div key={c.label} className="stat-card"><b>{c.value}</b><span>{c.label}</span></div>)}
+        </div>
+      )}
       <PublicPageCard host={host} />
-      <section className="card stack today-create">
-        <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Create something to host</h2>
-        <CreateOptions go={go} />
-        <p className="small muted" style={{ margin: 0 }}>{host.status === 'approved' ? 'ZaNiheza reviews public Trips, events and rates before they go live.' : 'Save drafts now. They go live once you’re verified.'}</p>
-      </section>
-      <div className="today-bottom">
-        <section className="card stack today-compact">
-          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Next Trips</h2>
-          {upcoming.length ? (
-            <ul className="data-list">{upcoming.slice(0, 4).map((t) => <li key={t.id}><span><strong>{t.title}</strong><br /><span className="small">{formatDate(t.starts_at)}</span></span><span className="small">{t.seats_booked} / {t.capacity} booked</span></li>)}</ul>
-          ) : <p className="muted" style={{ margin: 0 }}>No upcoming Trips yet.</p>}
-        </section>
-        <section className="card stack today-compact">
-          <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Reviews</h2>
-          <p className="muted" style={{ margin: 0 }}>{revs.length ? `${avg} average from ${revs.length} review${revs.length > 1 ? 's' : ''}.` : 'No reviews yet. Only travelers who went on your Trip can review you.'}</p>
-          <button className="btn btn--outline btn--small" style={{ justifySelf: 'start' }} onClick={() => go('reviews')}>See my reviews</button>
-        </section>
-      </div>
+      {createCard}
+      {(upcoming.length > 0 || revs.length > 0) && (
+        <div className="today-bottom">
+          {upcoming.length > 0 && (
+            <section className="card stack today-compact">
+              <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Next Trips</h2>
+              <ul className="data-list">{upcoming.slice(0, 4).map((t) => <li key={t.id}><span><strong>{t.title}</strong><br /><span className="small">{formatDate(t.starts_at)}</span></span><span className="small">{t.seats_booked} / {t.capacity} booked</span></li>)}</ul>
+            </section>
+          )}
+          {revs.length > 0 && (
+            <section className="card stack today-compact">
+              <h2 style={{ fontSize: '1.3rem', margin: 0 }}>Reviews</h2>
+              <p className="muted" style={{ margin: 0 }}>{avg} average from {revs.length} review{revs.length > 1 ? 's' : ''}.</p>
+              <button className="btn btn--outline btn--small" style={{ justifySelf: 'start' }} onClick={() => go('reviews')}>See my reviews</button>
+            </section>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -738,7 +794,8 @@ export function SafetyPledgeStep({ host, onSaved }) {
 function Verification({ go }) {
   const { host, refresh } = useAuth();
   const ok = host.status === 'approved';
-  const idDone = host.id_status === 'approved';
+  const security = hostSecurityState(host);
+  const idDone = security.idApproved;
   const resume = hostResumeState(host);
   const [crossDeviceNotice, setCrossDeviceNotice] = useState('');
   const previousNext = useRef(resume.next);
@@ -787,9 +844,9 @@ function Verification({ go }) {
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <section className="card stack">
-        <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{ok ? 'You’re verified' : 'Get verified'}</h2>
-        <p style={{ margin: 0 }}>{ok
-          ? 'Your host page is public with the Verified badge, and you can create Trips, events and Book-me rates.'
+        <h2 style={{ fontSize: '1.6rem', margin: 0 }}>{security.passed ? '✓ Security passed' : 'Get verified'}</h2>
+        <p style={{ margin: 0 }}>{security.passed
+          ? 'You are verified. Your host page is public with the Verified badge, and Create something to host is open: Trips, events and Book-me rates.'
           : resume.complete
             ? 'All submitted. While we check your ID within 24 hours, optimize your host profile: add your best photo and a video.'
             : `Continue where you left off: ${HOST_RESUME_LABEL[resume.next]}. Your earlier steps are saved. Offerings stay drafts until verified.`}</p>
@@ -797,6 +854,7 @@ function Verification({ go }) {
       </section>
 
       {crossDeviceNotice && <p className="form-ok" role="status">{crossDeviceNotice}</p>}
+      {!security.passed && (<>
       <section className="card vstep">
         <StepHead n={1} done title="Application sent">Thanks for applying to host.</StepHead>
       </section>
@@ -827,6 +885,8 @@ function Verification({ go }) {
         <StepHead n={5} done={resume.pledgeDone} title="Safety pledge">{host.vet_safety ? 'Agreed. Thank you for keeping travelers and yourself safe.' : 'Five promises every ZaNiheza host makes.'}</StepHead>
         {!resume.pledgeDone && <SafetyPledgeStep host={host} onSaved={handleSaved} />}
       </section>
+
+      </>)}
 
       <ul className="verify-list">
         <li>Your page: <b>{ok ? 'Live' : 'Goes live once verified'}</b></li>

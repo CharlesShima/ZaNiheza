@@ -19,6 +19,49 @@ export function hasPreviewedHost(hostId) {
   try { return localStorage.getItem(hostPreviewKey(hostId)) === '1'; } catch { return false; }
 }
 
+// Security passed (Charles, 15 Dec 2026): ID approved by the team (not
+// merely submitted), live selfie done, safety pledge agreed. vet_id mirrors
+// id_status = 'approved' in the database trigger.
+export function hostSecurityState(host) {
+  const liveDone = Boolean(host?.vet_liveness || host?.liveness_at);
+  const pledgeDone = Boolean(host?.vet_safety || host?.safety_pledge_at);
+  // Auto-pass: an already-approved host with selfie + pledge has passed,
+  // even if an ID flag lags behind the record.
+  const idApproved = host?.id_status === 'approved' || Boolean(host?.vet_id)
+    || (host?.status === 'approved' && liveDone && pledgeDone);
+  const idChecking = !idApproved && host?.id_status === 'submitted';
+  return { idApproved, liveDone, pledgeDone, idChecking, passed: idApproved && liveDone && pledgeDone };
+}
+
+// Today sequence (Charles, 15 Dec 2026), so a new account is never
+// overwhelmed and never shows 0 0 0:
+//   Stage 1 — new/incomplete or security not passed: checklist only.
+//   Stage 2 — security passed + profile finished: Create something to host.
+//   Stage 3 — hosting/using the account with real activity (> 0 views,
+//             bookings, reviews…): stats/overview sections appear.
+export function hostTodayStage({ profileComplete, securityPassed, hasRealActivity }) {
+  if (!profileComplete || !securityPassed) return 1;
+  return hasRealActivity ? 3 : 2;
+}
+
+// Any real number worth showing? Views, followers, bookings, revenue,
+// reviews, upcoming offerings, payouts due. All zeros = not yet.
+export function hostHasRealActivity({ analytics, upcoming = 0, seats = 0, reviews = 0, payoutsDue = 0 } = {}) {
+  const d = analytics || {};
+  const views = [d.page?.views, d.trips?.views, d.events?.views]
+    .reduce((s, x) => s + (Number(x) || 0), 0);
+  const bookingCount = Object.values(d.bookings || {}).reduce((s, x) => s + (Number(x) || 0), 0);
+  const revenue = (d.revenue_by_type || []).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  return views > 0
+    || (Number(d.followers) || 0) > 0
+    || bookingCount > 0
+    || revenue > 0
+    || upcoming > 0
+    || seats > 0
+    || reviews > 0
+    || payoutsDue > 0;
+}
+
 // Gallery media only: album entries plus the legacy host gallery, minus the
 // profile/cover photos so those never satisfy the first-video/photos steps.
 export function hostMediaState(host, albums = []) {

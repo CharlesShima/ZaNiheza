@@ -2,7 +2,8 @@ import { formatDate, formatPrice } from '../lib/format';
 import { DIFFICULTY, HOST_FORMATS, TRIP_FORMATS, INTERESTS, LANGUAGES, TOWNS, VETTING_STEPS } from '../lib/content';
 import { ALL_DISTRICTS, PROVINCES, hostPlace } from '../lib/rwanda';
 import { supabase } from '../lib/supabase';
-import HostDuplicate from './HostDuplicate';
+import HostExtras from './HostExtras';
+import { hostSecurityState } from '../lib/hostFinish';
 
 const yes = (v) => (v ? 'Yes' : 'No');
 const CURRENCIES = ['USD', 'RWF', 'EUR', 'GBP'];
@@ -83,7 +84,7 @@ export const CONFIGS = {
   },
   hosts: {
     table: 'hosts', title: 'Hosts', singular: 'host',
-    intro: 'Hosts verify themselves online: profile (with phone), ID and safety pledge. Check IDs in Admin > ID checks; approving the ID verifies the host automatically. If you checked someone’s ID another way (e.g. in person), set “ID check” to approved and Status to approved here, then Save. Applicants outside the launch areas arrive as waitlist.',
+    intro: 'Hosts verify themselves online: profile (with phone), ID, live selfie and safety pledge. Check IDs in Admin > ID checks. Once the security checks are done, open the host and tap “Pass security / Approve host”: verification completes, their page goes live and Create unlocks. Applicants outside the launch areas arrive as waitlist.',
     // Each host's sign-in email and phone (team only), and the name of a possible duplicate
     enrich: async (rows) => {
       const { data } = await supabase.from('admin_host_contacts').select('*');
@@ -91,13 +92,13 @@ export const CONFIGS = {
       const names = Object.fromEntries(rows.map((r) => [r.id, r.name]));
       return rows.map((r) => ({ ...r, email: c[r.id]?.email || '', phone: c[r.id]?.phone || '', duplicate_name: r.possible_duplicate_of ? names[r.possible_duplicate_of] || 'another host' : '' }));
     },
-    Extra: HostDuplicate,
+    Extra: HostExtras,
     columns: [
       { key: 'name', label: 'Host', render: (r) => (r.possible_duplicate_of && r.status !== 'rejected' ? `${r.name} ⚠ possible duplicate` : r.name) },
       { key: 'email', label: 'Email' },
       { key: 'place', label: 'Hosts in', sortValue:(r)=>hostPlace(r), render: (r) => hostPlace(r) },
       { key: 'district', label: 'District' },
-      { key: 'vetting', label: 'Verification', sortValue:(r)=>VETTING_STEPS.filter(([k])=>r[k]).length, render: (r) => `${VETTING_STEPS.filter(([k]) => r[k]).length} of ${VETTING_STEPS.length}${r.id_status === 'submitted' ? ' · ID waiting' : r.id_status === 'rejected' ? ' · ID sent back' : ''}` },
+      { key: 'vetting', label: 'Verification', sortValue:(r)=>VETTING_STEPS.filter(([k])=>r[k]).length, render: (r) => (hostSecurityState(r).passed ? '✓ Passed' : `${VETTING_STEPS.filter(([k]) => r[k]).length} of ${VETTING_STEPS.length}${r.id_status === 'submitted' ? ' · ID waiting' : r.id_status === 'rejected' ? ' · ID sent back' : ''}`) },
       { key: 'status', label: 'Status' },
       { key: 'slug', label: 'Page', render: (r) => (r.slug ? `/hosts/${r.slug}` : '') },
     ],
@@ -107,7 +108,7 @@ export const CONFIGS = {
       { key: 'status', label: 'Status', type: 'select', options: ['pending', 'waitlist', 'approved', 'paused', 'rejected'], default: 'pending', help: 'Approved = verified: page live with the Verified badge. Needs “ID check” approved first. Use paused or rejected to take a page down.' },
       { key: 'id_status', label: 'ID check', type: 'select', options: ['none', 'submitted', 'approved', 'rejected'], default: 'none', help: 'Normally set from Admin > ID checks. Choose approved here only if you checked their ID another way.' },
       { key: 'is_featured', label: 'Featured on Become a host', type: 'checkbox', default: false, help: 'Shows them in the photo slider at zaniheza.com/hosts. Pick 3 at most; they need a photo.' },
-      { key: 'verification', label: 'Verification', type: 'readonly', wide: true, render: (r) => VETTING_STEPS.map(([k, l]) => `${r[k] ? '✓' : '○'} ${l}`).join('   ') + (r.id_reviewed_at ? `   (ID checked ${formatDate(r.id_reviewed_at)})` : '') },
+      { key: 'verification', label: 'Verification', type: 'readonly', wide: true, render: (r) => (hostSecurityState(r).passed ? '✓ Passed   ' : '') + VETTING_STEPS.map(([k, l]) => `${r[k] ? '✓' : '○'} ${l}`).join('   ') + (r.id_reviewed_at ? `   (ID checked ${formatDate(r.id_reviewed_at)})` : '') },
       { key: 'province', label: 'Province', type: 'select', options: ['', ...PROVINCES.map((p) => p.name)], default: '' },
       { key: 'district', label: 'District', type: 'select', options: ['', ...ALL_DISTRICTS.map((d) => d.name)], default: '', help: 'The town shown to travelers updates automatically (Kigali districts show as Kigali).' },
       { key: 'area', label: 'Area or neighbourhood', placeholder: 'e.g. Kinigi' },
