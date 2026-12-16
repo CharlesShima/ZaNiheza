@@ -23,13 +23,12 @@ const VIBE_ICONS = {
 const SITE = (import.meta.env.VITE_SITE_URL || 'https://zaniheza.com').replace(/\/$/, '');
 const vibeLabel = (cat) => (cat.label === 'Cultural enthusiasts' ? 'Culture' : cat.label === 'Coffee mates' ? 'Coffee' : cat.label);
 
-// Our circle (Charles, 15 Dec 2026): the seven vibe photos orbit, connected
-// by a dashed ring, with Link Up in the MIDDLE. Tiles counter-rotate so
-// photos stay upright; hovering or tabbing pauses the ring.
+// Our circle (Charles, 15 Dec 2026): seven equal vibe photos in a clean
+// ring around Link Up in the MIDDLE. No dotted orbit line, no spotlight
+// scaling — tidy spacing on phone, pictograms kept.
 function HeroRing({ user }) {
   return (
     <div className="hero-ring home-ring" role="group" aria-label="Our seven vibes, Link Up in the middle">
-      <span className="home-ring__orbit" aria-hidden="true" />
       <div className="hero-ring__tiles">
         {CATEGORIES.map((cat, i) => {
           const angle = -90 + (i * 360) / CATEGORIES.length;

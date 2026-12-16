@@ -2802,8 +2802,11 @@ a.stack-card--0 { cursor: pointer; }
 .home-hero__sub{max-width:52ch;margin:1rem auto 0}
 .home-hero__ctas{justify-content:center}
 @media(max-width:600px){.home-hero__ctas .btn{flex:1 1 auto}}
-.home-ring{margin-top:2.25rem}
-.home-ring__orbit{position:absolute;inset:11%;border:2px dashed rgba(254,172,44,.45);border-radius:50%;pointer-events:none}
+.home-ring{margin-top:2.25rem;width:min(460px,92vw);--r:min(165px,33vw)}
+.home-ring .hero-ring__tiles,.home-ring .hero-ring__spin,.home-ring .hero-ring__spot,.home-ring .hero-ring__photo{animation:none}
+.home-ring .hero-ring__spin{transform:rotate(var(--a-neg))}
+.home-ring .hero-ring__link{width:clamp(64px,17vw,88px)}
+.home-ring .hero-ring__photo{box-shadow:0 8px 22px rgba(0,0,0,.28)}
 .home-ring__vibe svg{width:17px;height:17px}
 .home-ring__center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:.15rem;background:var(--navy);border:3px solid var(--amber);border-radius:50%;width:clamp(96px,24vw,128px);height:clamp(96px,24vw,128px);justify-content:center;color:#fff;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .home-ring__center svg{width:46px;height:46px}

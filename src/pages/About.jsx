@@ -59,7 +59,7 @@ export default function About() {
           <div className="container about-hero-grid">
             <div>
               <span className="about-eyebrow">About ZaNiheza</span>
-              <h1>Our mission is to make travel <em>fun</em> and create a better future for the <em>youth.</em></h1>
+              <h1>Our mission is to make life happen <em>together</em> and create a better future for the <em>youth.</em></h1>
               <p className="lede">ZaNiheza is the social planning app for real-life hangouts. Ineza matches you with people who share your vibe. Join the plan, chat, and link up in person, with youth local hosts when you want a guide.</p>
               <div className="hero-ctas">
                 <Link to="/join" className="btn btn--amber">Join free</Link>
@@ -237,7 +237,7 @@ export default function About() {
         <section className="about-block" aria-labelledby="about-close">
           <div className="container">
             <div className="about-close">
-              <h2 id="about-close">Make travel fun. <em>Build a better future for the youth.</em></h2>
+              <h2 id="about-close">Make life happen <em>together.</em> Build a better future for the <em>youth.</em></h2>
               <p>Join free, pick your vibe, get matched. Or become a host and host the plans only you can.</p>
               <div className="hero-ctas">
                 <Link to="/join" className="btn btn--amber">Join free</Link>
